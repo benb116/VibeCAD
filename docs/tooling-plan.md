@@ -173,6 +173,26 @@ The bar: Ben runs one command, gets a repo, and in the first sessions Claude can
 
 ### Next: by the first tagged prototype
 
+**Status (11 Dec 2026).** Built and tested here, not yet run end to end on GitHub:
+
+| Step | State |
+| --- | --- |
+| 10 PR visual diff, 11 static viewer | Built (see [Visual review](#visual-review-built)). A KiCanvas board and schematic tab is in progress in its own thread. The CI jobs (`preview`, `publish-preview`) have not run on a real PR yet. |
+| 12 library import, BOM completeness | Built: `part-import`, `check bom`. |
+| 13 distributor MCP servers, BOM refresh | Built, but unverified against the live APIs. Not done: scheduled refresh in CI, distributor BOM upload formats. |
+| 14 fab capability data, design rules | Not started. |
+| 15 fab profiles | Profiles and `tools/build fab` built. Not done: `fab.yml`. |
+| 16 release, 17 status, 18 3D diff and picked views, 19 traceability and budgets, 20 skills | Not started (the boolean 3D diff in 18 shipped with step 10; Claude-picked views and the written walkthrough did not). |
+
+**Proposed next tasks,** each independent enough for its own thread, in order:
+
+1. **Shake out the unverified pieces on a real project.** `copier update` MagicAightBall to this template, open a PR, and fix what breaks: the `kicad` test job and the electrical build in the dev image, `preview` and `publish-preview` with Pages on, `bom-refresh` against the live APIs, and `fab` zips. Everything else rests on these, and none has run on GitHub yet.
+2. **`release.yml`, release guarantees, changelog and the release skill (16).** Must exist before the first order; reuses the fab packages.
+3. **Fab capability data and design-rule checks (14),** with `fab.yml` and the scheduled BOM refresh and distributor BOM uploads, so a quote can be prepared before a release.
+4. **Claude-picked views and a change walkthrough in the PR comment (18),** plus named-feature highlighting in the viewer (the design-intent lint from section 6).
+5. **`tools/status` and the session-start hook (17),** then the design-review skill, which reads the PR comment from step 4.
+
+
 **Built so far from this list (step 12 and the first half of 13):** `.mcp.json` with supplier MCP servers chosen by `sourcing.mcp` (default the keyless hosted `pcbparts`; `partuno` and `nexar` for your own keys), `tools/build bom-refresh` (DigiKey, Mouser and LCSC stock, price, lifecycle and cost target, snapshot in `build/sourcing/`), `tools/build check bom` (MPN completeness), and `tools/build part-import C<n>` (easyeda2kicad into `electrical/lib/`). Setup and keys: `docs/vendors/sourcing.md` in the template. Not verified against the live APIs yet (the build environment could not reach them); unit tests use recorded response shapes. Still open: scheduled BOM refresh in CI, distributor BOM upload formats, McMaster.
 
 Ordered by when the dogfood project will feel the gap.
