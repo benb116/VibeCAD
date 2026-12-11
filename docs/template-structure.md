@@ -102,7 +102,7 @@ my-widget/
 
   tools/
     status                  release status: what's unreleased on each line, and whether the next release would pass
-    build                   one entry point: `tools/build {electrical|mechanical|firmware|docs|fab} [--for <profile>]`
+    build                   one entry point: `tools/build {electrical|mechanical|firmware|docs|viewer|diff|fab} [--for <profile>]`
     profiles/               fab export profiles per vendor, one TOML each (jlcpcb-pcba, pcbway, digikey-bom, jlc3dp, ...); `tools/build fab --list`
 
   .claude/
@@ -113,9 +113,10 @@ my-widget/
     release-rules.toml      optional extra release rules per stage (waivable by a decision)
     outputs.toml            every generated file: kind (docs | fab), inputs, command
     workflows/
-      build.yml             checks + documentation outputs on every PR and push, only for what changed
+      build.yml             checks + documentation outputs on every PR and push, only for what changed;
+                            also the visual diff comment (2-3 images + link to the viewer) and the Pages preview
       fab.yml               fab packages on a `fab` label or a manual run
-      diff.yml              visual diff comment on PRs (2-3 images + link to the full viewer)
+      preview-cleanup.yml   removes a closed PR's published preview
       release.yml           on a version tag: rebuild everything, verify, publish a GitHub Release
     pull_request_template.md   what changed physically, requirements touched, decisions added
 

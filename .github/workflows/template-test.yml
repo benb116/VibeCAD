@@ -13,7 +13,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install -r template/project/tools/requirements.txt copier==9.19.1 pytest
+      - run: pip install -r template/project/tools/requirements.txt copier==9.19.1 pytest playwright
+      - run: playwright install --with-deps chromium   # for the viewer's browser test
       - run: python -m pytest tests -q
   kicad:
     # Builds the pinned dev image (this also tests the Dockerfile) and runs the KiCad steps in it

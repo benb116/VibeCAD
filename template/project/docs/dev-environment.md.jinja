@@ -8,5 +8,13 @@ KiCad 9.0.9, the Python packages in `tools/requirements.txt` (build123d, pydanti
 - **CI:** `.github/workflows/build.yml` runs every job in the same image.
 - **Claude Code cloud sessions:** put `scripts/setup-cloud.sh` in the environment's setup script and allow
   the hosts it needs (KiCad PPA at launchpad, PyPI). Without the PPA, Claude can still run the Python checks.
+- **Review (visual diff and 3D viewer):** on every same-repo PR the `preview` job runs `tools/build diff` and
+  `publish-preview` posts one comment (at most three before/after/changes images, a table of changed
+  parts, parameters and BOM lines, and a link to the viewer) and publishes the viewer to the `gh-pages`
+  branch under `pr/<number>/`; `latest/` follows main. One-time setup: Settings > Pages > deploy from branch
+  `gh-pages`. Pages sites are public even for private repos unless the organisation has private Pages
+  (GitHub Enterprise Cloud); without Pages, download the `site` artifact of the run and serve it with
+  `python -m http.server`. Locally: `tools/build viewer` or `tools/build diff --base origin/main`, then
+  serve `build/site/`.
 - **Updating a pin:** edit `tools/requirements.txt` or the KiCad tag in the VibeCAD dev-image Dockerfile,
   publish a new image, and bump `dev_image` via `copier update`.

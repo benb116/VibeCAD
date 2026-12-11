@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VibeCAD viewer</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; --bg:#f6f8fa; --fg:#1f2328; --mut:#656d76; --line:#d0d7de; --panel:#fff; --add:#2da44e; --del:#d1242f; --acc:#0969da; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --mut:#8d96a0; --line:#30363d; --panel:#161b22; --acc:#4493f8; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--fg); display:flex; height:100vh; }
+  aside { width:300px; flex:none; border-right:1px solid var(--line); background:var(--panel); overflow:auto; padding:12px; display:flex; flex-direction:column; gap:14px; }
+  main { flex:1; position:relative; min-width:0; }
+  canvas { display:block; width:100%; height:100%; }
+  h1 { font-size:15px; margin:0; } h2 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--mut); margin:0 0 6px; }
+  select, button, input[type=range] { width:100%; font:inherit; color:inherit; }
+  select, button { padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); }
+  button { cursor:pointer; } button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .seg { display:flex; } .seg button { border-radius:0; margin-left:-1px; } .seg button:first-child { border-radius:6px 0 0 6px; margin:0; } .seg button:last-child { border-radius:0 6px 6px 0; }
+  .seg button:disabled { opacity:.4; cursor:default; }
+  label.row { display:flex; gap:6px; align-items:center; padding:2px 0; cursor:pointer; }
+  .sw { width:10px; height:10px; border-radius:2px; flex:none; }
+  .mut { color:var(--mut); font-size:12px; } .add { color:var(--add); } .del { color:var(--del); }
+  #hud { position:absolute; left:12px; bottom:12px; padding:6px 10px; background:var(--panel); border:1px solid var(--line); border-radius:6px; font-size:13px; }
+  #msg[hidden], #hud[hidden] { display:none; }
+  #msg { position:absolute; inset:0; display:grid; place-items:center; color:var(--mut); pointer-events:none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<aside>
+  <h1>VibeCAD viewer</h1>
+  <section><h2>Model</h2><select id="scene"></select></section>
+  <section><h2>Version</h2>
+    <div class="seg" id="mode">
+      <button data-mode="head">After</button><button data-mode="base">Before</button><button data-mode="diff">Changes</button>
+    </div>
+    <div id="legend" class="mut" style="margin-top:6px"></div>
+  </section>
+  <section><h2>Parts</h2><div id="parts"></div></section>
+  <section><h2>Section</h2>
+    <div class="seg" id="axis"><button data-axis="x">X</button><button data-axis="y">Y</button><button data-axis="z">Z</button><button data-axis="">Off</button></div>
+    <input type="range" id="cut" min="0" max="1" step="0.001" value="0.5" style="margin-top:8px">
+    <label class="row mut"><input type="checkbox" id="flip"> flip side</label>
+  </section>
+  <section><h2>Tools</h2>
+    <div class="seg"><button id="measure">Measure</button><button id="reset">Reset view</button></div>
+    <div class="mut" style="margin-top:6px">Measure: click two points on the model. Orbit: drag. Pan: right drag. Zoom: wheel.</div>
+  </section>
+  <section id="changes"></section>
+</aside>
+<main><canvas id="c"></canvas><div id="msg">Loading…</div><div id="hud" hidden></div></main>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const $ = (id) => document.getElementById(id);
+const PALETTE = ["#8aa4c8", "#c88a8a", "#8ac89a", "#c8bd8a", "#a98ac8", "#8ac3c8"];
+const COLORS = { added: "#2da44e", removed: "#d1242f", context: "#b8bec6" };
+const MM = 1000;                              // glTF is in metres, the design in millimetres
+
+const renderer = new THREE.WebGLRenderer({ canvas: $("c"), antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.localClippingEnabled = true;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(getComputedStyle(document.body).backgroundColor);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100000);
+camera.up.set(0, 0, 1);                       // CAD frame: Z up
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x778899, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(0.5, -0.8, 1); scene.add(sun);
+const group = new THREE.Group(); scene.add(group);
+const clip = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
+const loader = new GLTFLoader();
+
+let manifest, current, mode = "head", axis = "", box = new THREE.Box3(), measuring = false, pts = [];
+const hidden = new Set();
+
+function resize() {
+  const m = $("c").parentElement; renderer.setSize(m.clientWidth, m.clientHeight, false);
+  camera.aspect = m.clientWidth / m.clientHeight; camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize); resize();
+(function tick() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(tick); })();
+
+function material(color, opts = {}) {
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide,
+    clippingPlanes: axis ? [clip] : [], ...opts });
+}
+
+function nodeColor(name, i) {
+  if (mode === "diff") return COLORS[name] || COLORS.context;
+  return PALETTE[i % PALETTE.length];
+}
+
+async function load() {
+  group.clear(); pts = []; clearMeasure();
+  const s = current, url = `models/${mode}/${s.name}.glb`;
+  $("msg").textContent = "Loading…"; $("msg").hidden = false;
+  let gltf;
+  try { gltf = await loader.loadAsync(url); } catch (e) { $("msg").textContent = `No ${mode === "base" ? "before" : mode === "diff" ? "changes" : "after"} model for ${s.name}.`; return; }
+  $("msg").hidden = true;
+  const root = gltf.scene; root.scale.setScalar(MM); group.add(root);
+  // The exporter adds a Z-up to Y-up rotation on the scene node; undo it to stay in the CAD frame.
+  root.traverse((o) => { if (o.name === s.name && o !== root) o.quaternion.identity(); });
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const top = nameOf(o), i = Math.max(0, s.nodes.indexOf(top));
+    o.userData.node = top;
+    const c = nodeColor(top, i);
+    o.material = material(c, mode === "diff" && top === "context" ? { transparent: true, opacity: 0.22, depthWrite: false } : {});
+    o.visible = !hidden.has(top);
+  });
+  root.updateMatrixWorld(true);
+  box = new THREE.Box3().setFromObject(root);
+  fitView(); drawParts(); updateClip();
+}
+function nameOf(o) { let n = o; while (n.parent && n.parent.type !== "Scene" && n.parent.name !== current.name) n = n.parent; return n.name || o.name; }
+
+function fitView() {
+  const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2 || 1;
+  controls.target.copy(c);
+  camera.position.copy(c).add(new THREE.Vector3(1, -1.4, 0.9).normalize().multiplyScalar(r * 3.6));
+  camera.near = r / 100; camera.far = r * 100; camera.updateProjectionMatrix();
+}
+
+function drawParts() {
+  const el = $("parts"); el.innerHTML = "";
+  const names = mode === "diff" ? ["context", "added", "removed"] : current.nodes;
+  names.forEach((n, i) => {
+    const l = document.createElement("label"); l.className = "row";
+    const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: !hidden.has(n) });
+    cb.onchange = () => { cb.checked ? hidden.delete(n) : hidden.add(n); group.traverse((o) => { if (o.userData.node === n) o.visible = cb.checked; }); };
+    const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = nodeColor(n, i);
+    l.append(cb, sw, document.createTextNode(n)); el.append(l);
+  });
+}
+
+function updateClip() {
+  group.traverse((o) => { if (o.isMesh) { o.material.clippingPlanes = axis ? [clip] : []; o.material.needsUpdate = true; } });
+  $("cut").disabled = $("flip").disabled = !axis;
+  if (!axis) return;
+  const i = { x: 0, y: 1, z: 2 }[axis], lo = box.min.getComponent(i), hi = box.max.getComponent(i);
+  const d = lo + (hi - lo) * Number($("cut").value), sign = $("flip").checked ? -1 : 1;
+  clip.normal.set(0, 0, 0).setComponent(i, -sign); clip.constant = sign * d;
+}
+
+// Measure: two clicks on the model give the straight-line distance in mm.
+const ray = new THREE.Raycaster(), markers = new THREE.Group(); scene.add(markers);
+function clearMeasure() { markers.clear(); $("hud").hidden = true; }
+renderer.domElement.addEventListener("click", (e) => {
+  if (!measuring) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const hit = ray.intersectObjects(group.children, true).find((h) => h.object.visible && (!axis || clip.distanceToPoint(h.point) >= 0));
+  if (!hit) return;
+  if (pts.length >= 2) { pts = []; clearMeasure(); }
+  pts.push(hit.point.clone());
+  const size = box.getSize(new THREE.Vector3()).length() / 150;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 8), new THREE.MeshBasicMaterial({ color: 0xf59e0b, depthTest: false }));
+  m.position.copy(hit.point); m.renderOrder = 10; markers.add(m);
+  if (pts.length === 2) {
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xf59e0b, depthTest: false }));
+    line.renderOrder = 10; markers.add(line);
+    const d = pts[0].distanceTo(pts[1]), v = pts[1].clone().sub(pts[0]);
+    $("hud").textContent = `${d.toFixed(2)} mm   (Δx ${Math.abs(v.x).toFixed(2)}, Δy ${Math.abs(v.y).toFixed(2)}, Δz ${Math.abs(v.z).toFixed(2)})`;
+    $("hud").hidden = false;
+  }
+});
+
+function setMode(m) {
+  if (m === "base" && !current.base || m === "diff" && !current.diff) m = "head";
+  if (m === "head" && !current.head) m = current.base ? "base" : "head";
+  mode = m;
+  document.querySelectorAll("#mode button").forEach((b) => { b.classList.toggle("on", b.dataset.mode === mode);
+    b.disabled = (b.dataset.mode === "base" && !current.base) || (b.dataset.mode === "diff" && !current.diff) || (b.dataset.mode === "head" && !current.head && !current.base); });
+  $("legend").innerHTML = mode === "diff" ? `<span class="add">■ added</span> &nbsp; <span class="del">■ removed</span> &nbsp; ■ unchanged (faded)` : "";
+  hash(); load();
+}
+
+function setScene(name) {
+  current = manifest.scenes.find((s) => s.name === name) || manifest.scenes[0];
+  $("scene").value = current.name; hidden.clear();
+  const ch = current.changes || [];
+  $("changes").innerHTML = ch.length ? `<h2>Changes since ${manifest.base || "the base"}</h2>` + ch.map((c) =>
+    `<div>${c.node}: ${c.kind === "moved" ? `moved ${c.moved_mm} mm` : c.kind} <span class="add">+${c.added_mm3} mm³</span> <span class="del">−${c.removed_mm3} mm³</span></div>`).join("") : "";
+  setMode(mode);
+}
+function hash() { history.replaceState(null, "", `#scene=${current.name}&mode=${mode}`); }
+
+$("scene").onchange = (e) => setScene(e.target.value);
+document.querySelectorAll("#mode button").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
+document.querySelectorAll("#axis button").forEach((b) => b.onclick = () => {
+  axis = b.dataset.axis; document.querySelectorAll("#axis button").forEach((x) => x.classList.toggle("on", x === b && axis)); updateClip(); });
+$("cut").oninput = $("flip").onchange = updateClip;
+$("measure").onclick = () => { measuring = !measuring; $("measure").classList.toggle("on", measuring); renderer.domElement.style.cursor = measuring ? "crosshair" : ""; if (!measuring) clearMeasure(); };
+$("reset").onclick = fitView;
+
+manifest = await (await fetch("manifest.json")).json();
+for (const s of manifest.scenes) $("scene").append(new Option(s.name + (s.diff ? "  •  changed" : ""), s.name));
+const q = new URLSearchParams(location.hash.slice(1));
+mode = q.get("mode") || (manifest.scenes.some((s) => s.diff) ? "diff" : "head");
+setScene(q.get("scene") || (manifest.scenes.find((s) => s.diff) || manifest.scenes[0]).name);
+window.__viewer = { scene, camera, group };   // for tests and scripting
+</script>
+</body>
+</html>

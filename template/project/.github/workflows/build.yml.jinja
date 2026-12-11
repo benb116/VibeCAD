@@ -157,3 +157,105 @@ jobs:
               -f description="Outputs of ${GITHUB_SHA::7}, checked in this run"
           fi
           [ "$ok" = true ]
+
+  preview:
+    # Visual diff and 3D viewer. Not part of the required "checks": it is a review aid. Same-repo
+    # PRs get the diff against the merge base; pushes to main get the plain viewer ("latest").
+    needs: [changes, build]
+    if: >-
+      needs.build.result == 'success' &&
+      ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    container:
+      image: [[ dev_image ]]
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/download-artifact@v7   # the outputs this run just built, not the stale committed ones
+        with:
+          name: generated
+          path: .
+      - name: Visual diff and viewer
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            tools/build diff --base "$(git merge-base "$BASE" HEAD)" --out build/site
+          else
+            tools/build viewer --out build/site
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: site
+          path: build/site
+          include-hidden-files: true
+
+  publish-preview:
+    # Publishes the site to the gh-pages branch (pr/<number>/ or latest/) and keeps one visual diff
+    # comment on the PR. One-time setup: Settings > Pages > deploy from branch gh-pages (docs/dev-environment.md).
+    needs: preview
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: preview-pages
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: site
+          path: site
+      - name: Publish to gh-pages
+        run: |
+          set -euo pipefail
+          dest=${PR:+pr/$PR}; dest=${dest:-latest}
+          owner=${GITHUB_REPOSITORY_OWNER,,}; repo=${GITHUB_REPOSITORY#*/}
+          echo "URL=https://$owner.github.io/$repo/$dest/" >> "$GITHUB_ENV"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git config --global user.name "vibecad-bot"; git config --global user.email "vibecad-bot@users.noreply.github.com"
+          for attempt in 1 2 3 4; do
+            rm -rf pages
+            if git ls-remote --exit-code --heads "$remote" gh-pages >/dev/null 2>&1; then
+              git clone -q --depth 1 --branch gh-pages "$remote" pages
+            else
+              mkdir pages; git -C pages init -q -b gh-pages; git -C pages remote add origin "$remote"
+            fi
+            rm -rf "pages/$dest"; mkdir -p "pages/$dest"; cp -r site/. "pages/$dest/"
+            touch pages/.nojekyll
+            git -C pages add -A
+            git -C pages commit -q -m "Preview $dest at ${GITHUB_SHA::7}" || break
+            git -C pages push -q origin gh-pages && break
+            sleep $((attempt * 3))
+          done
+          # Best effort: turn Pages on for the branch if nobody has yet (needs admin rights).
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages" -f "source[branch]=gh-pages" -f "source[path]=/" >/dev/null 2>&1 || true
+      - name: Comment on the PR
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          marker='<!-- vibecad-visual-diff -->'
+          # Image and viewer links in the summary are relative to the site: point them at the published copy.
+          { echo "$marker"
+            sed -E "s#\]\((diff-[0-9]+\.png|index\.html)#](${URL}\1#g" site/summary.md
+            echo
+            echo "<sub>Updated for ${GITHUB_SHA::7}. Needs GitHub Pages on the gh-pages branch; otherwise download the \`site\` artifact of the run and serve it with \`python -m http.server\`.</sub>"
+          } > comment.md
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+                 --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@comment.md >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@comment.md >/dev/null
+          fi

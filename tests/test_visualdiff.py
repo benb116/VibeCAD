@@ -1,0 +1,171 @@
+"""Visual diff (tools/build diff) and the static viewer (tools/build viewer), on the rendered example."""
+import functools
+import http.server
+import json
+import os
+import subprocess
+import sys
+import threading
+
+import pytest
+from conftest import ANSWER_SETS, git_init, overlay_example, render
+
+BUILD = [sys.executable, "tools/build"]
+
+
+def sh(cwd, *args):
+    return subprocess.run([*BUILD, *args], cwd=cwd, capture_output=True, text=True)
+
+
+def commit(proj, msg="change"):
+    subprocess.run(["git", "add", "-A"], cwd=proj, check=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", msg], cwd=proj, check=True)
+
+
+@pytest.fixture()
+def proj(tmp_path):
+    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "firmware_toolchain": "none"})
+    overlay_example(dst)
+    from build123d import Box, Pos, export_step
+
+    (dst / "generated").mkdir(exist_ok=True)
+    export_step(Pos(120, -115, 0.8) * Box(40, 30, 1.6), str(dst / "generated" / "board.step"))
+    git_init(dst)
+    return dst
+
+
+def change_geometry(proj):
+    f = proj / "params/system.toml"
+    f.write_text(f.read_text().replace("wall_mm = 2.0", "wall_mm = 2.5").replace("cavity_height_mm = 12.0", "cavity_height_mm = 14.0"))
+
+
+def test_diff_of_a_geometry_change(proj):
+    change_geometry(proj)
+    r = sh(proj, "diff", "--base", "HEAD", "--out", "build/site", "--url-base", "https://x.test/pr/7/")
+    assert r.returncode == 0, r.stdout + r.stderr
+    site = proj / "build/site"
+    images = sorted(site.glob("diff-*.png"))
+    assert 1 <= len(images) <= 3 and all(i.stat().st_size > 5000 for i in images)
+    md = (site / "summary.md").read_text()
+    assert "![" in md and "https://x.test/pr/7/diff-1.png" in md
+    assert "| `enclosure.wall_mm` | `2.0` | `2.5` |" in md
+    assert "| base | modified |" in md and "| lid | modified |" in md
+    assert "(https://x.test/pr/7/index.html#scene=" in md
+    data = json.loads((site / "diff.json").read_text())
+    base = next(s for s in data["scenes"] if s["name"] == "base")
+    node = base["nodes"][0]
+    assert node["added_mm3"] > 100 and node["removed_mm3"] > 10
+    # the base worktree is cleaned up and the checkout is untouched
+    assert not (proj / "build/diff-base").exists()
+    assert subprocess.run(["git", "worktree", "list"], cwd=proj, capture_output=True, text=True).stdout.count("\n") == 1
+
+
+def test_no_change_means_no_images(proj):
+    r = sh(proj, "diff", "--base", "HEAD")
+    assert r.returncode == 0, r.stdout + r.stderr
+    site = proj / "build/site"
+    assert not list(site.glob("diff-*.png"))
+    assert "No visible change" in (site / "summary.md").read_text()
+
+
+def test_images_are_capped_and_cover_each_domain(proj):
+    import pymupdf as fitz
+    import numpy as np
+    from PIL import Image
+
+    img = proj / "generated/images"
+    img.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.full((200, 200, 3), 90, dtype=np.uint8)).save(img / "board_top.png")
+    doc = fitz.open()
+    doc.new_page(width=300, height=200).insert_text((20, 40), "R1 10k", fontsize=18)
+    doc.save(proj / "generated/schematic.pdf")
+    (proj / "generated/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,0603,1,RC0603\n")
+    commit(proj, "generated files")
+    change_geometry(proj)
+    Image.fromarray(np.full((200, 200, 3), 90, dtype=np.uint8)).save(img / "board_top.png")
+    a = np.full((200, 200, 3), 90, dtype=np.uint8)
+    a[40:120, 60:140] = (30, 160, 60)
+    Image.fromarray(a).save(img / "board_top.png")
+    doc = fitz.open()
+    p = doc.new_page(width=300, height=200)
+    p.insert_text((20, 40), "R1 22k", fontsize=18)
+    p.insert_text((20, 100), "R2 1k", fontsize=18)
+    doc.save(proj / "generated/schematic.pdf")
+    (proj / "generated/bom.csv").write_text(
+        "Refs,Value,Footprint,Qty,MPN\nR1,22k,0603,1,RC0603-22\nR2,1k,0603,1,RC0603-1\n")
+    r = sh(proj, "diff", "--base", "HEAD")
+    assert r.returncode == 0, r.stdout + r.stderr
+    data = json.loads((proj / "build/site/diff.json").read_text())
+    kinds = [i["kind"] for i in data["images"]]
+    assert len(kinds) == 3
+    assert {"mechanical", "board", "schematic"} <= set(kinds)
+    assert len(data["bom"]) >= 2
+    md = (proj / "build/site/summary.md").read_text()
+    assert "**BOM**" in md and "22k" in md
+
+
+def test_viewer_site(proj):
+    r = sh(proj, "viewer", "--out", "build/site")
+    assert r.returncode == 0, r.stdout + r.stderr
+    site = proj / "build/site"
+    manifest = json.loads((site / "manifest.json").read_text())
+    names = {s["name"] for s in manifest["scenes"]}
+    assert {"base", "lid", "assembly-widget"} <= names
+    for n in names:
+        assert (site / "models/head" / f"{n}.glb").stat().st_size > 500
+    assert (site / "index.html").exists() and (site / "vendor/three.module.min.js").exists()
+    asm = next(s for s in manifest["scenes"] if s["name"] == "assembly-widget")
+    assert asm["nodes"] == ["base", "board", "lid"]
+
+
+@pytest.fixture()
+def served(proj):
+    change_geometry(proj)
+    r = sh(proj, "diff", "--base", "HEAD")
+    assert r.returncode == 0, r.stdout + r.stderr
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a, **k):
+            pass
+
+    handler = functools.partial(Quiet, directory=str(proj / "build/site"))
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}/index.html"
+    srv.shutdown()
+
+
+def test_viewer_in_a_browser(served):
+    pw = pytest.importorskip("playwright.sync_api")
+    with pw.sync_playwright() as p:
+        try:
+            b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None, args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        except Exception as ex:  # no browser installed
+            pytest.skip(f"no chromium: {ex}")
+        page = b.new_page(viewport={"width": 1200, "height": 800})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.goto(served + "#scene=assembly-widget&mode=diff")
+        page.wait_for_function("window.__viewer && window.__viewer.group.children.length === 1", timeout=20000)
+        page.wait_for_timeout(1000)
+        assert "assembly-widget" in page.inner_text("#changes") or "board" in page.inner_text("#changes")
+        # the canvas shows something: not one flat colour
+        shot = page.locator("#c").screenshot()
+        from PIL import Image
+        import io
+
+        colours = Image.open(io.BytesIO(shot)).convert("RGB").getcolors(maxcolors=100000)
+        assert len(colours) > 20
+        # after / before switch, section and measure work
+        page.click("button[data-mode=base]")
+        page.wait_for_function("window.__viewer.group.children.length === 1")
+        page.click("button[data-axis=y]")
+        page.click("#measure")
+        page.click("#parts input >> nth=0")
+        page.click("#parts input >> nth=0")
+        page.mouse.click(750, 400)
+        page.mouse.click(790, 430)
+        page.wait_for_selector("#hud", state="visible", timeout=5000)
+        assert " mm" in page.inner_text("#hud")
+        assert errors == []
+        b.close()

@@ -7,3 +7,4 @@ numpy==2.5.3
 pillow==13.0.0
 platformio==6.2.0
 easyeda2kicad==1.0.1
+pymupdf==2.2

@@ -177,8 +177,8 @@ The bar: Ben runs one command, gets a repo, and in the first sessions Claude can
 
 Ordered by when the dogfood project will feel the gap.
 
-10. **Basic PR visual diff:** before/after renders and KiCad layer diffs, 2–3 images and a parameters/parts table. This is the first thing review will miss.
-11. **Static web viewer** on GitHub Pages, linked from each PR. With named features, it's the minimum review layer that the [CAD decision](cad-comparison.md) depends on.
+10. **Basic PR visual diff:** before/after renders and board and schematic diffs, 2–3 images and a parameters/parts table. This is the first thing review will miss. **Built** (`tools/build diff`, `tools/vibecad/visualdiff.py`); see [Visual review](#visual-review-built).
+11. **Static web viewer** on GitHub Pages, linked from each PR. With named features, it's the minimum review layer that the [CAD decision](cad-comparison.md) depends on. **Built** (`tools/build viewer`, `viewer.py`); named-feature highlighting is still to do.
 12. **Library import** (symbol, footprint, 3D model by MPN) and **BOM completeness** checks, as soon as real parts go on the board.
 13. **Distributor MCP servers** (start with the two the dogfood project uses, wrapping existing servers) and the **BOM refresh** with stock and price flags.
 14. **Fab capability data and design-rule checks** for the chosen board house and print service (`.kicad_dru`, minimum wall).
@@ -188,6 +188,15 @@ Ordered by when the dogfood project will feel the gap.
 18. **Geometric 3D diff** and Claude-picked views in the PR comment.
 19. **Requirements traceability** and mass/cost budget checks.
 20. **Remaining skills:** trade study, design review, firmware, bench results, template update. Interactive BOM for hand assembly.
+
+### Visual review (built)
+
+Steps 10 and 11 landed together, in `template/project/tools/vibecad/` (`visualdiff.py`, `viewer.py`, `raster.py`) and the `preview` and `publish-preview` jobs of `build.yml`.
+
+- **Reuse decisions.** [KiRI](https://github.com/leoheck/kiri) and [KiCad-Diff](https://github.com/Gasman2014/KiCad-Diff) are wrappers around `kicad-cli` SVG plots with a per-layer slider UI, built for a local browser rather than a PR comment; wrapping them would add a Python/JS stack for something the committed outputs already give us. The board and schematic images are therefore a pixel diff of the committed `generated/images/board_top.png` and `generated/schematic.pdf` (rendered with PyMuPDF) at the base and now: no KiCad needed in the diff job, and the bot's commits keep them current. KiRI-style per-layer diffs are the upgrade path when a board change needs them. For 3D, OCP CAD Viewer is an in-editor tool (VS Code), not a static page, and online3dviewer is a general STEP viewer that would not know about our before/after/changes models; the viewer is a small three.js page (three.js r170 vendored, MIT) on glTF exported with build123d, so it is a self-contained static folder.
+- **PR comment.** At most three images, each a before | after | changes triptych: the best mechanical change first, then the board, then the schematic, then further mechanical changes. Mechanical changes are a boolean diff of the base and head STEP shapes (added green, removed red, unchanged shown faded), from the view in which the changed volume projects largest. A part table, parameter table (`params/system.toml`) and BOM table follow, then a link to the viewer. A change nobody can see gets no image.
+- **Viewer.** After, Before and Changes modes per part or assembly, part visibility, section planes, two-point measure, deep links (`#scene=lid&mode=diff`). It is view-only; comments as a GitHub review are step 21.
+- **Not done yet.** Claude-picked views and the written walkthrough (step 18), per-layer board diffs, named-feature highlighting, overlaying two versions with an opacity slider, the PR comment for KiCad-only PRs in the viewer (the schematic and board show as images only). The renders are orthographic software renders (`raster.py`), not shaded to CAD-viewer quality.
 
 ### Later: once the loop works
 

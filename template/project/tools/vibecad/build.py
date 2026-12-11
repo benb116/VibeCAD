@@ -87,6 +87,12 @@ def main(argv: list[str] | None = None) -> int:
     ch = sub.add_parser("changes", help="print which domains changed (for CI)")
     ch.add_argument("--base")
     ch.add_argument("--all", action="store_true")
+    v = sub.add_parser("viewer", help="static 3D viewer of every part and assembly (STEP to glTF)")
+    v.add_argument("--out", type=Path, default=Path("build/site"))
+    df = sub.add_parser("diff", help="visual diff against a base revision: 2-3 images, tables, and the viewer with before/after")
+    df.add_argument("--base", required=True, help="git ref to compare against")
+    df.add_argument("--out", type=Path, default=Path("build/site"))
+    df.add_argument("--url-base", default="", help="URL prefix of the published output, for links in summary.md")
     sub.add_parser("bot", help="commit regenerated documentation outputs (CI)")
     a = ap.parse_args(argv)
 
@@ -132,6 +138,14 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "changes":
             for k, v in changes.run(root, a.base, a.all).items():
                 print(f"{k}={'true' if v else 'false'}")
+        elif a.cmd == "viewer":
+            from . import viewer  # imported here: needs numpy, which `tools/build docs` etc. do not
+
+            viewer.run(root, root / a.out)
+        elif a.cmd == "diff":
+            from . import visualdiff
+
+            visualdiff.run(root, a.base, root / a.out, a.url_base)
         elif a.cmd == "bot":
             return bot.main(root)
         elif a.cmd == "all":

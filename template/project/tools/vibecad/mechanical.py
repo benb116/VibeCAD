@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -109,6 +110,12 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
         from build123d import Compound
 
         export_step(Compound(children=[s for s in shapes.values()]), str(out / f"{f.stem}.step"))
+        # One STEP per node, named by its key, so diffs and the viewer can match nodes across revisions.
+        nodes = out / "assemblies" / f.stem
+        shutil.rmtree(nodes, ignore_errors=True)
+        nodes.mkdir(parents=True)
+        for key, shape in shapes.items():
+            export_step(shape, str(nodes / f"{key}.step"))
         log(f"mechanical: assembly {f.stem} built")
     return parts, assemblies, findings
 

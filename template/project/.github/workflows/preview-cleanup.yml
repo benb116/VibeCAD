@@ -1,0 +1,31 @@
+# Removes a PR's published preview (the visual diff and viewer on the gh-pages branch) when it closes.
+name: Preview cleanup
+on:
+  pull_request:
+    types: [closed]
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: preview-pages
+      cancel-in-progress: false
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git ls-remote --exit-code --heads "$remote" gh-pages >/dev/null 2>&1 || exit 0
+          git config --global user.name "vibecad-bot"; git config --global user.email "vibecad-bot@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            rm -rf pages; git clone -q --depth 1 --branch gh-pages "$remote" pages
+            [ -d "pages/pr/$PR" ] || exit 0
+            git -C pages rm -rq "pr/$PR"
+            git -C pages commit -q -m "Remove preview of PR $PR"
+            git -C pages push -q origin gh-pages && exit 0
+            sleep $((attempt * 3))
+          done
