@@ -105,6 +105,20 @@ def test_staleness(tmp_path):
     assert "stale" in str(outputs.check(p)[0])
 
 
+def test_pattern_with_no_matches_is_fresh_once_built(tmp_path):
+    """No parts yet: `docs` builds nothing for generated/images/parts/*.png, and that must not block a release."""
+    p = project(tmp_path)
+    (p / ".github").mkdir()
+    (p / ".github" / "outputs.toml").write_text(
+        '[[output]]\npath = "generated/parts/*.png"\nkind = "docs"\ninputs = ["params/system.toml"]\nrun = "true"\n')
+    out = outputs.load(p)[0]
+    assert outputs.status(p, out, {}) == "missing"
+    outputs.refresh(p, [out])
+    assert outputs.check(p) == []
+    edit_params(p, "width_mm = 40.0", "width_mm = 41.0")
+    assert "missing" in str(outputs.check(p)[0])
+
+
 DRC = {"violations": [
     {"type": "silk_over_copper", "description": "Silkscreen overlaps copper", "severity": "warning",
      "items": [{"description": "Text 'R1'"}]},

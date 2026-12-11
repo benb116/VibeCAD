@@ -69,8 +69,8 @@ def write_manifest(root: Path, data: dict[str, str]) -> None:
 
 def status(root: Path, out: Output, manifest: dict[str, str]) -> str:
     """fresh | stale | missing"""
-    if not expand(root, [out.path]):
-        return "missing"
+    if not expand(root, [out.path]) and not (manifest.get(out.path) == inputs_hash(root, out) and glob.has_magic(out.path)):
+        return "missing"  # a pattern that matched nothing last time it was built (no parts yet) is not missing
     return "fresh" if manifest.get(out.path) == inputs_hash(root, out) else "stale"
 
 
