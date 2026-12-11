@@ -1,7 +1,7 @@
 """Requirements traceability: docs/requirements.md -> the checks, budgets and bench notes that cover each one.
 
 The table's third column, "Verified by", is a comma-separated list of evidence:
-  * a check by name: kicad-params, fit, decisions, bom, board-rules, printability, features, erc, drc, firmware
+  * a check by name: kicad-params, pins, fit, decisions, bom, board-rules, printability, features, erc, drc, firmware
   * `budget:mass` or `budget:cost` (docs/budget.toml)
   * `bench:<file>` a note in docs/bench/ (manual evidence)
   * `manual` (a human signs it off; no evidence yet)
@@ -22,7 +22,7 @@ from .report import Finding
 
 NAME = "requirements"
 FILE = "docs/requirements.md"
-CHECK_TOKENS = ("kicad-params", "fit", "decisions", "bom", "board-rules", "printability", "features", "erc", "drc", "firmware")
+CHECK_TOKENS = ("kicad-params", "pins", "fit", "decisions", "bom", "board-rules", "printability", "features", "erc", "drc", "firmware")
 ID_RE = re.compile(r"^R\d+$")
 
 
