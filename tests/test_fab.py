@@ -123,3 +123,53 @@ def test_print_profile_needs_no_kicad(proj, monkeypatch):
     r = fab(proj, "--for", "home-fdm")
     assert r.returncode == 0, r.stdout + r.stderr
     assert (proj / "build/fab/home-fdm/parts/base.stl").stat().st_size > 0
+
+
+IBOM_STUB = '''#!/bin/sh
+# stands in for a Python with pcbnew: `-c "import pcbnew"` succeeds, `-m InteractiveHtmlBom...` writes the page
+if [ "$1" = "-c" ]; then exit 0; fi
+echo "$@" > "{log}"
+dest=""; name=""
+while [ $# -gt 0 ]; do
+  case "$1" in --dest-dir) dest="$2";; --name-format) name="$2";; esac
+  shift
+done
+echo "<html>ibom</html>" > "$dest/$name.html"
+'''
+
+
+def _fake_ibom(proj, tmp_path, monkeypatch, with_python=True):
+    pkg = tmp_path / "site" / "InteractiveHtmlBom"
+    pkg.mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path / "site"))
+    log = tmp_path / "ibom.args"
+    py = tmp_path / "bin" / "ibom-python"
+    py.write_text(IBOM_STUB.format(log=log))
+    py.chmod(py.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("IBOM_PYTHON", str(py) if with_python else str(tmp_path / "nope"))
+    return log
+
+
+def test_hand_assembly_writes_interactive_bom(proj, tmp_path, monkeypatch):
+    log = _fake_ibom(proj, tmp_path, monkeypatch)
+    r = fab(proj, "--for", "hand-assembly")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (proj / "build/fab/hand-assembly/ibom.html").read_text().startswith("<html>")
+    args = log.read_text()
+    assert "InteractiveHtmlBom.generate_interactive_bom" in args and "--no-browser" in args
+    assert "widget.kicad_pcb" in args and "MPN" in args
+    assert "ibom.html" in (proj / "build/fab/hand-assembly/MANIFEST.json").read_text()
+
+
+def test_interactive_bom_missing_pcbnew_is_a_warning(proj, tmp_path, monkeypatch):
+    _fake_ibom(proj, tmp_path, monkeypatch, with_python=False)
+    r = fab(proj, "--for", "hand-assembly")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "pcbnew" in r.stdout + r.stderr
+    assert not (proj / "build/fab/hand-assembly/ibom.html").exists()
+
+
+def test_hand_assembly_is_in_the_defaults_for_hand_assembly(proj):
+    r = subprocess.run([sys.executable, "tools/build", "fab", "--list"], cwd=proj, capture_output=True, text=True)
+    assert "* hand-assembly" in r.stdout

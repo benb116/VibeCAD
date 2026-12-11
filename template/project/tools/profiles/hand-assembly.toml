@@ -1,0 +1,7 @@
+title = "Interactive BOM for hand assembly"
+vendor = "You"
+kind = "assembly"
+upload = "Open ibom.html in a browser while soldering: click a row to light up its parts on the board, tick Placed as you go. Nothing to upload."
+
+[[steps]]
+type = "ibom"

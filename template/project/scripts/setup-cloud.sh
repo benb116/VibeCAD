@@ -16,3 +16,4 @@ if ! command -v kicad-cli >/dev/null; then
   fi
 fi
 python3 -m pip install -q -r "$(dirname "$0")/../tools/requirements.txt"
+python3 -m pip install -q --no-deps -r "$(dirname "$0")/../tools/requirements-nodeps.txt"

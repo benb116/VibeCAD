@@ -1,1 +1,1 @@
-Bench results: YYYY-MM-DD-topic.md plus photos and data. Reference material that informs the design and checks.
+Bench results: `YYYY-MM-DD-topic.md` (copy `TEMPLATE.md`) plus photos and data in a folder of the same name. Reference material that informs the design and checks; the `bench-results` skill writes them.

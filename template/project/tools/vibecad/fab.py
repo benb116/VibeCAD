@@ -16,7 +16,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from . import bomupload, electrical, mechanical
+from . import bomupload, electrical, ibom, mechanical
 from . import profiles as P
 from .pcb import _kid, _kids, parse_sexpr
 from .report import Finding
@@ -175,6 +175,8 @@ def build_profile(root: Path, prof: P.Profile) -> list[Finding]:
             findings += _pos(exe, pcb, out, s)
         elif s.type == "bom":
             findings += _bom(root, exe, sch, out, s, prof.name)
+        elif s.type == "ibom":
+            findings += ibom.build(electrical.project_files(root)[1], out, Path(s.filename).stem)
         elif s.type == "mechanical":
             findings += _mechanical(root, out, s)
         elif s.type == "copy":

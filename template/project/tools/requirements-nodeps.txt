@@ -1,0 +1,2 @@
+# Installed with --no-deps: iBOM declares wxPython (its KiCad GUI) as a dependency, which the command line does not need.
+InteractiveHtmlBom==2.12.0

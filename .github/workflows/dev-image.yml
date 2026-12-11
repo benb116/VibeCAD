@@ -4,7 +4,7 @@ name: Dev image
 on:
   push:
     branches: [main, master]
-    paths: [docker/dev/**, template/project/tools/requirements.txt, .github/workflows/dev-image.yml]
+    paths: [docker/dev/**, template/project/tools/requirements.txt, template/project/tools/requirements-nodeps.txt, .github/workflows/dev-image.yml]
   workflow_dispatch:
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/vibecad-dev

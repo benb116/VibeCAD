@@ -11,10 +11,11 @@ RUN apt-get update -q \
  && rm -rf /var/lib/apt/lists/*
 
 # The base image's Python may be older than the tooling needs (3.12+), so uv provisions it.
-COPY template/project/tools/requirements.txt /tmp/requirements.txt
+COPY template/project/tools/requirements.txt template/project/tools/requirements-nodeps.txt /tmp/
 RUN python3 -m venv /opt/uv && /opt/uv/bin/pip install --no-cache-dir uv==0.13.14 \
  && /opt/uv/bin/uv venv --python 3.12 /opt/venv \
- && /opt/uv/bin/uv pip install --python /opt/venv/bin/python -r /tmp/requirements.txt
+ && /opt/uv/bin/uv pip install --python /opt/venv/bin/python -r /tmp/requirements.txt \
+ && /opt/uv/bin/uv pip install --python /opt/venv/bin/python --no-deps -r /tmp/requirements-nodeps.txt
 ENV PATH="/opt/venv/bin:${PATH}" \
     MPLBACKEND=Agg
 

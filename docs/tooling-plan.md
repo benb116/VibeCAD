@@ -52,7 +52,7 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | Decisions index | Generates `docs/decisions/README.md` from headers. | Now |
 | Fab profiles | `tools/profiles/<vendor>.toml`, one small file per package, run by `tools/build fab [--for ...] [--list]` into `build/fab/<name>/` with a hash manifest and upload zips. Shipped: `jlcpcb`, `jlcpcb-pcba`, `pcbway`, `pcbway-assembly`, `oshpark`, `digikey-bom`, `mouser-bom`, `lcsc-bom`, `jlc3dp`, `craftcloud`, `home-fdm`. Built on `kicad-cli` (Gerbers, drill, placement, BOM). Known gap: no JLCPCB rotation-database corrections beyond per-profile `rotation_fixes`. | Now |
 | Drawings | 2D drawings with dimensions for machined parts (build123d's drawing export or FreeCAD TechDraw). | Later |
-| Assembly instructions | Step-by-step exploded views and an interactive BOM (InteractiveHtmlBom) for hand assembly. | Next (iBOM), Later (steps) |
+| Assembly instructions | Step-by-step exploded views and an interactive BOM for hand assembly. **iBOM built** (`hand-assembly` fab profile, wraps [InteractiveHtmlBom](https://github.com/openscopeproject/InteractiveHtmlBom): it needs KiCad's `pcbnew` Python module, so it runs in the dev image and not in a bare venv). | Next (iBOM), Later (steps) |
 | Wire harnesses | WireViz diagrams and cable BOMs from YAML. | Later |
 
 ### 4. Checks
@@ -126,12 +126,12 @@ Research, not purchasing ([vision.md](vision.md#supplier-and-fab-integrations-mc
 | Mechanical design in build123d: author, run checks, render, intent note | Now |
 | Schematic and layout: edit KiCad files, run ERC/DRC, explain findings | Now |
 | Part selection (web, later MCP) | Now |
-| Trade study | Next |
+| Trade study | Built (`trade-study`, with `docs/studies/TEMPLATE.md`) |
 | Design review: walk a PR against requirements and decisions | Built (`design-review`) |
 | Release: checklist, tag, verify the package, order notes | Built (`release`) |
 | Status | Built (`status`); `pr-walkthrough` too |
 | Firmware: pin map from schematic, drivers, host tests, Linux SBCs. **Built** (`firmware`) | Next |
-| Bench results: measurements and photos into a note, propose check updates | Next |
+| Bench results: measurements and photos into a note, propose check updates | Built (`bench-results`, with `docs/bench/TEMPLATE.md`; reference material, nothing in CI parses it) |
 | Template update | Next |
 
 KiCad editing is the biggest risk: schematic files are verbose S-expressions and a wrong edit is easy to miss. Evaluate the KiCad MCP servers, KiCad's IPC API and libraries like `kiutils` early, and back every edit with ERC/DRC and a rendered diff.
@@ -140,7 +140,7 @@ KiCad editing is the biggest risk: schematic files are verbose S-expressions and
 
 | Tool | What it does | When |
 | --- | --- | --- |
-| Bench notes | `docs/bench/` convention and the bench-results skill. | Now (convention) |
+| Bench notes | `docs/bench/` convention, note template and the bench-results skill. **Built.** | Now (convention) |
 | Flash and serial from the bench | Claude flashes firmware and reads serial on the engineer's machine (Remote Control or a local MCP), records results in a bench note. | Later |
 | Measurement capture | Scripts for common instruments (scope, supply, scale, calipers via USB) writing CSV to bench notes. | Later |
 
@@ -186,7 +186,7 @@ The bar: Ben runs one command, gets a repo, and in the first sessions Claude can
 | 17 status | Built: `tools/status`, session-start hook, `status` skill. |
 | 18 picked views, walkthrough, named-feature highlighting | Built (the boolean 3D diff shipped with step 10). |
 | 19 traceability and budgets | Not started. |
-| 20 remaining skills | `design-review`, `release`, `status`, `pr-walkthrough` and `template-update` built. Trade study, firmware and bench results not. |
+| 20 remaining skills | `design-review`, `release`, `status`, `pr-walkthrough`, `template-update`, `firmware`, `trade-study` and `bench-results` built. |
 
 **Proposed next tasks,** in order. A separate thread is running `copier update` and full testing on MagicAightBall, so shaking out the CI jobs is not listed here.
 
@@ -194,7 +194,7 @@ The bar: Ben runs one command, gets a repo, and in the first sessions Claude can
 2. **Requirements traceability and mass/cost budgets (19).** Parse `docs/requirements.md`, map each requirement to the checks or bench notes that cover it, and post pass/fail/manual in the PR comment; this is what `design-review` needs most.
 3. ~~Template update skill and the `copier update` guide.~~ Built (skill `template-update`, guide and changelog in the template). Still to do: tag the template (`v0.1.0`) so projects update by version, and run the skill on a real project.
 4. ~~**Firmware skill and pin map consistency**~~ Built (`firmware` skill, `check pins`; not yet run on a real schematic netlist).
-5. **Bench results skill, trade study skill, interactive BOM for hand assembly.**
+5. ~~**Bench results skill, trade study skill, interactive BOM for hand assembly.**~~ Built: see the next section. The iBOM run itself (real `pcbnew`) has not been seen yet; the tests use a stand-in interpreter.
 
 **Built so far from this list (step 12 and the first half of 13):** `.mcp.json` with supplier MCP servers chosen by `sourcing.mcp` (default the keyless hosted `pcbparts`; `partuno` and `nexar` for your own keys), `tools/build bom-refresh` (DigiKey, Mouser and LCSC stock, price, lifecycle and cost target, snapshot in `build/sourcing/`), `tools/build check bom` (MPN completeness), and `tools/build part-import C<n>` (easyeda2kicad into `electrical/lib/`). Setup and keys: `docs/vendors/sourcing.md` in the template. Not verified against the live APIs yet (the build environment could not reach them); unit tests use recorded response shapes. Since built: the scheduled refresh (`bom-refresh.yml`) and distributor BOM upload checks. Still open: McMaster.
 
@@ -224,6 +224,12 @@ Steps 14 to 18 and the `design-review` skill landed together (in the template; t
 - **Status.** `tools/status`, with the session-start hook printing the brief form.
 - **Not verified.** None of the GitHub workflows has run on GitHub. The release guarantees that rebuild (`electrical`, `fab`) need `kicad-cli`, which the build environment here doesn't have: the tests cover the git, notes, marking, waiver and packaging logic with `--no-rebuild`. The `.kicad_dru` syntax is written from KiCad's documentation, not run through `kicad-cli`.
 - **Not done.** `release-rules.toml` (stage-specific rules), a per-vendor guide beyond the generated capability table, vendor numbers checked against the live pages, McMaster.
+
+### Bench, trade study and interactive BOM (built)
+
+- **Skills.** `bench-results` writes `docs/bench/YYYY-MM-DD-topic.md` (what was tested and from which commit, method, results with units and spread, interpretation) and proposes follow-ups: a parameter, a check threshold, a requirement's evidence, or a decision to supersede. It stays reference material; no CI step parses bench notes. `trade-study` writes `docs/studies/NNNN-slug.md` (must-haves, weighted criteria with sources, scores, sensitivity, recommendation) and hands off to `decision-record`, whose Rejected section keeps the losing options. Both come with a `TEMPLATE.md`.
+- **Interactive BOM.** Evaluated [InteractiveHtmlBom](https://github.com/openscopeproject/InteractiveHtmlBom) (MIT, on PyPI, v2.12.0): it produces one self-contained HTML page (board view, grouped parts, click a row to highlight placements, Placed/Sourced checkboxes), which is what hand assembly needs, so we wrap it rather than build one. Two catches: it reads the board through KiCad's `pcbnew` Python module, which is not on PyPI (it is in the dev image's system Python; `tools/vibecad/ibom.py` finds an interpreter that can import it, or `IBOM_PYTHON`), and its package metadata requires wxPython for the KiCad GUI, so it is installed with `--no-deps` from `tools/requirements-nodeps.txt`. Output: `tools/build fab --for hand-assembly` writes `build/fab/hand-assembly/ibom.html`; it is in the default packages when `electrical.assembly = "hand"`. If `pcbnew` or the package is missing, the step warns and skips. Not committed (it embeds the generation time), so it is a fab package and not a documentation output.
+- **Not verified.** A real run against the example board in the dev image, and how the page looks with the board's `MPN` and `LCSC` fields. Later: attach it to releases, WireViz and step-by-step assembly views.
 
 ### Visual review (built)
 
