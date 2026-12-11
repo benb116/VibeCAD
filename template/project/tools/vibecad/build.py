@@ -8,12 +8,12 @@ from pathlib import Path
 
 from . import bot, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, outputs, release, review
 from . import params as params_mod
-from .checks import kicad_params
+from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
 from .sourcing import library, mcp
 from .report import Finding, has_errors, print_findings
 
-CHECKS = ("kicad-params", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review")
+CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review")
 
 
 def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
@@ -21,6 +21,8 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
     for n in names:
         if n == "kicad-params":
             findings += kicad_params.check(root, params_mod.load(root))
+        elif n == "pins":
+            findings += pinmap.check(root, params_mod.load(root))
         elif n == "decisions":
             findings += decisions.lint(root)
         elif n == "stale-outputs":

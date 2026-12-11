@@ -35,7 +35,7 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | `params` loader | Reads `params/system.toml` (and `vendor/*/params/system.toml`), validates units-in-key-names, exposes it to build123d as `import params`. | Now |
 | KiCad ↔ params check | Reads the `.kicad_pcb` (outline, mounting holes, connector footprint positions) and fails on disagreement with tolerance. | Now |
 | Firmware header generator | `params.h` (pins, timing, geometry) from `params/system.toml` at build time. | Now (if the dogfood project has firmware) |
-| Pin map consistency | Schematic net and pin names ↔ `[pins]` ↔ firmware header, one check. | Next |
+| Pin map consistency | Schematic net and pin names ↔ `[pins]` ↔ firmware header and sources, one check (`check pins`). **Built.** | Next |
 | KiCad push helper | On request, writes a new outline or hole pattern into the board (never on every build). | Later |
 | FreeCAD bridge | Macro that loads params into a spreadsheet; headless recompute and STEP export. | Later (when a part needs FreeCAD) |
 
@@ -130,7 +130,7 @@ Research, not purchasing ([vision.md](vision.md#supplier-and-fab-integrations-mc
 | Design review: walk a PR against requirements and decisions | Built (`design-review`) |
 | Release: checklist, tag, verify the package, order notes | Built (`release`) |
 | Status | Built (`status`); `pr-walkthrough` too |
-| Firmware: pin map from schematic, drivers, host tests | Next |
+| Firmware: pin map from schematic, drivers, host tests, Linux SBCs. **Built** (`firmware`) | Next |
 | Bench results: measurements and photos into a note, propose check updates | Next |
 | Template update | Next |
 
@@ -193,7 +193,7 @@ The bar: Ben runs one command, gets a repo, and in the first sessions Claude can
 1. **Rehearse a release on MagicAightBall** once its tests are done: a dry run of `release.yml` by hand (publish off), then `-proto.1`. Fix what the real `kicad-cli` and the stock lookup (needs distributor secrets) turn up, and compare the vendor numbers in `tools/capabilities` with the live pages.
 2. **Requirements traceability and mass/cost budgets (19).** Parse `docs/requirements.md`, map each requirement to the checks or bench notes that cover it, and post pass/fail/manual in the PR comment; this is what `design-review` needs most.
 3. ~~Template update skill and the `copier update` guide.~~ Built (skill `template-update`, guide and changelog in the template). Still to do: tag the template (`v0.1.0`) so projects update by version, and run the skill on a real project.
-4. **Firmware skill and pin map consistency** (schematic nets, `[pins]`, firmware header), once the Magic 8 ball firmware starts.
+4. ~~**Firmware skill and pin map consistency**~~ Built (`firmware` skill, `check pins`; not yet run on a real schematic netlist).
 5. **Bench results skill, trade study skill, interactive BOM for hand assembly.**
 6. **`release-rules.toml`** (stage-specific rules such as no NRND parts from `dvt`), when the first project reaches DVT.
 

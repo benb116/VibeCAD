@@ -117,7 +117,7 @@ def verify(root: Path, cfg: Config, tag: str, ref: str = "HEAD", *, run_checks, 
             _, asms, mf = mechanical.build_all(root)
             f += _retag("checks", mf)
             f += _retag("checks", firmware.run(root, cfg))
-            f += _retag("checks", run_checks(root, ["decisions", "kicad-params", "fit", "board-rules", "printability"], asms))
+            f += _retag("checks", run_checks(root, ["decisions", "kicad-params", "pins", "fit", "board-rules", "printability"], asms))
         except electrical.KiCadMissing as e:
             f.append(Finding("checks", str(e)))
         f += _retag("fab", fab.run(root, cfg, None), keep=("bom-upload",))
