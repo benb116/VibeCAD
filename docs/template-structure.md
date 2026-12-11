@@ -42,9 +42,6 @@ cost_target_usd = 25
 #   tools/build fab --for pcbway --for mouser-bom
 packages = ["jlcpcb-pcba", "digikey-bom", "jlc3dp"]
 
-[process]
-level = "hobby"                 # hobby: proto builds and a release | startup: proto, EVT, DVT, PVT gates
-
 [workshop]
 # What the engineer has on the bench, for hand assembly and home prototyping.
 soldering = ["iron"]            # iron | hot-air | hot-plate | reflow-oven
@@ -85,7 +82,6 @@ my-widget/
     vendors/                guides for the chosen board house, print service, distributors
     bench/                  physical test results as reference: YYYY-MM-DD-topic.md + photos/data
     next-steps.md           open questions and to-do
-    process.md              the lifecycle and gates for this project's process level
 
   electrical/
     <name>.kicad_pro/.kicad_sch/.kicad_pcb    source of truth
@@ -103,17 +99,16 @@ my-widget/
   vendor/                   optional: other repos as git submodules, pinned to release tags
 
   tools/
-    status                  where the project is and what's next (also written into README by CI)
+    status                  release status: what's unreleased on each line, and whether the next release would pass
     build                   one entry point: `tools/build {electrical|mechanical|firmware|docs|fab} [--for <profile>]`
     profiles/               fab export profiles per vendor (jlcpcb-pcba, pcbway, digikey-bom, jlc3dp, ...)
 
   .claude/
-    skills/                 kickoff, requirements, trade-study, part-selection, schematic, mechanical,
-                            firmware, design-review, build, release, bench-results, status
+    skills/                 kickoff, trade-study, part-selection, schematic, mechanical, firmware,
+                            design-review, release, bench-results, status
     settings.json           session-start hook that prints `tools/status`
   .github/
-    gates.toml              what each stage needs before its tag will publish (waivable by a decision)
-    ISSUE_TEMPLATE/build.md the per-build checklist: scope, gate, order, assemble, bring-up, test, learnings
+    release-rules.toml      optional extra release rules per stage (waivable by a decision)
     outputs.toml            every generated file: kind (docs | fab), inputs, command
     workflows/
       build.yml             checks + documentation outputs on every PR and push, only for what changed

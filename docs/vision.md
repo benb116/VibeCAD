@@ -149,9 +149,9 @@ Naming is decided: [release-versioning.md](release-versioning.md) compares the o
 
 Firmware is the part that does release like software: many times, onto boards already in the field. So it can have its own semver tags (`fw-v1.4.0`) that declare which hardware versions they support. A small project can ignore this and ship firmware with each hardware build.
 
-### Staying on track
+### Change and release discipline
 
-The template walks the engineer through the lifecycle (kickoff, requirements, concept, design, build, test) with a status report that's always current, one GitHub issue per build, gates enforced when a build is tagged, and the same process built into Claude's skills. Details in [process.md](process.md).
+The engineer drives the project's path. The template only makes sure changes and releases are done right: every change through a reviewed PR with its decisions recorded, and every release rebuilt, checked for consistency (hardware markings match the tag, outputs current, parts buyable) and published complete. Details in [change-and-release.md](change-and-release.md).
 
 ### Changelog
 

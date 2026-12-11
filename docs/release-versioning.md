@@ -79,7 +79,7 @@ Consequence for the template: `stage` doesn't belong in `project.toml`. It's a p
 
 ## What gets released
 
-Same for every build, whatever the scheme: a GitHub Release with the fab packages for the chosen vendors, BOMs, a stock and price snapshot, STEP and drawings, firmware, and notes listing the decisions since the last build. Prototype builds are GitHub pre-releases; production versions are full releases. A gate checklist (which requirements are verified, by which checks and bench results) goes in the notes for EVT, DVT and PVT builds.
+Same for every build, whatever the scheme: a GitHub Release with the fab packages for the chosen vendors, BOMs, a stock and price snapshot, STEP and drawings, firmware, and notes listing the decisions since the last build. Prototype builds are GitHub pre-releases; production versions are full releases. What the release workflow checks before publishing is in [change-and-release.md](change-and-release.md).
 
 ## Firmware
 
