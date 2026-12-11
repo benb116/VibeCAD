@@ -66,8 +66,8 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | Minimum wall / printability | Per print process from the vendor guide or the workshop's printer. **Built** (`*wall_mm` params and part sizes against the process; `check printability`). | Next |
 | Board house design rules | A `.kicad_dru` per board house class, so DRC checks what the chosen fab can make. **Built** (`tools/build rules`); the DRU syntax has not run through `kicad-cli` yet. | Next |
 | BOM completeness | Every part has an MPN and a sourcing row; BOM doc matches the schematic (port `check_bom.py`). | Next |
-| Requirements traceability | Parses `requirements.md`, maps each requirement to checks or manual evidence, posts a pass/fail/manual summary. | Next |
-| Mass and cost budgets | Mass from material densities, cost from the BOM refresh; checked against targets in `project.toml` or requirements. | Next |
+| Requirements traceability | Parses `requirements.md`, maps each requirement to checks or manual evidence, posts a pass/fail/manual/open summary in the PR comment. **Built** (`tools/build requirements`, `check requirements`). | Next |
+| Mass and cost budgets | Mass from material densities, cost from the BOM refresh; checked against targets in `docs/budget.toml`. **Built** (`check budget`). | Next |
 | Hand-solderability | Flags footprints the listed workshop tools can't handle. | Later |
 | Tolerance stack-up | Simple 1D stacks for critical fits (snap fits, board-to-wall). | Later |
 | Simulation hooks | SPICE via KiCad/ngspice, basic FEA, thermal and power budget, motion range checks. Each a check that can be named in a requirement. | Later |
@@ -185,7 +185,7 @@ The bar: Ben runs one command, gets a repo, and in the first sessions Claude can
 | 16 release | Built: `release.yml`, `tools/build release`, waivers, release skill. Not run on GitHub yet; the rebuild guarantees need KiCad. |
 | 17 status | Built: `tools/status`, session-start hook, `status` skill. |
 | 18 picked views, walkthrough, named-feature highlighting | Built (the boolean 3D diff shipped with step 10). |
-| 19 traceability and budgets | Not started. |
+| 19 traceability and budgets | Built: `tools/build requirements` (the "Verified by" column of `requirements.md` names checks, `budget:mass|cost` and `bench:<note>`; pass/fail/manual/open per requirement, added to the PR comment by the `preview` job), `docs/budget.toml`, `check requirements` and `check budget`. Reuse decision below. |
 | 20 remaining skills | `design-review`, `release`, `status`, `pr-walkthrough`, `template-update`, `firmware`, `trade-study` and `bench-results` built. |
 
 **Proposed next tasks,** in order. A separate thread is running `copier update` and full testing on MagicAightBall, so shaking out the CI jobs is not listed here.
@@ -230,6 +230,13 @@ Steps 14 to 18 and the `design-review` skill landed together (in the template; t
 - **Skills.** `bench-results` writes `docs/bench/YYYY-MM-DD-topic.md` (what was tested and from which commit, method, results with units and spread, interpretation) and proposes follow-ups: a parameter, a check threshold, a requirement's evidence, or a decision to supersede. It stays reference material; no CI step parses bench notes. `trade-study` writes `docs/studies/NNNN-slug.md` (must-haves, weighted criteria with sources, scores, sensitivity, recommendation) and hands off to `decision-record`, whose Rejected section keeps the losing options. Both come with a `TEMPLATE.md`.
 - **Interactive BOM.** Evaluated [InteractiveHtmlBom](https://github.com/openscopeproject/InteractiveHtmlBom) (MIT, on PyPI, v2.12.0): it produces one self-contained HTML page (board view, grouped parts, click a row to highlight placements, Placed/Sourced checkboxes), which is what hand assembly needs, so we wrap it rather than build one. Two catches: it reads the board through KiCad's `pcbnew` Python module, which is not on PyPI (it is in the dev image's system Python; `tools/vibecad/ibom.py` finds an interpreter that can import it, or `IBOM_PYTHON`), and its package metadata requires wxPython for the KiCad GUI, so it is installed with `--no-deps` from `tools/requirements-nodeps.txt`. Output: `tools/build fab --for hand-assembly` writes `build/fab/hand-assembly/ibom.html`; it is in the default packages when `electrical.assembly = "hand"`. If `pcbnew` or the package is missing, the step warns and skips. Not committed (it embeds the generation time), so it is a fab package and not a documentation output.
 - **Not verified.** A real run against the example board in the dev image, and how the page looks with the board's `MPN` and `LCSC` fields. Later: attach it to releases, WireViz and step-by-step assembly views.
+
+### Requirements and budgets (built)
+
+- **Reuse decision.** [StrictDoc](https://github.com/strictdoc-project/strictdoc), [Doorstop](https://github.com/doorstop-dev/doorstop) and [sphinx-needs](https://github.com/useblocks/sphinx-needs) are full requirements-management tools: they keep each requirement in its own file or directive and give links, baselines and HTML. None of them reads test results, which is the part we need (pass/fail from the checks CI already runs, in a PR comment), and each would replace the one-table `requirements.md` that decisions, the lint and Claude already read. `requirements.md` stays the source; `vibecad/requirements.py` parses its table. Their per-requirement files are the upgrade path if a project outgrows one table.
+- **Evidence.** The third column lists checks by name (including `erc`, `drc` and `firmware` host tests), `budget:mass|cost`, `bench:<file>` and `manual`. Status: `fail` if any evidence fails, `open` if nothing covers it or a check could not run, `manual` if only people vouch for it, else `pass`. Unknown evidence and missing bench notes fail `check requirements`.
+- **Budgets.** `docs/budget.toml`: mass is built-part volume x material density x fill plus listed items; cost is the `bom-refresh` snapshot plus listed items. Over a target fails `check budget`; a budget that cannot be computed yet is a warning and leaves its requirement `open`.
+- **Not done.** Linking requirements to the decisions that mention them in the report, per-requirement history across releases, mass/cost of firmware or purchased STEP hardware read from files (list those as items).
 
 ### Visual review (built)
 

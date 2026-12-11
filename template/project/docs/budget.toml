@@ -1,0 +1,24 @@
+# Mass and cost budgets. `tools/build check budget` compares the estimates with the targets;
+# `tools/build requirements` shows them next to the requirements (and in the PR comment).
+# Remove the leading # to switch a budget on. Name it in docs/requirements.md as budget:mass / budget:cost.
+
+# [mass]
+# target_g = 100
+# # Printed or machined parts: volume of the built part x density x fill (share of the solid that is
+# # material: 1.0 solid, about 0.3 for FDM with sparse infill). Materials: pla petg abs asa nylon tpu
+# # resin aluminium steel stainless brass copper; add more under [mass.density_g_cm3].
+# [[mass.part]]
+# part = "base"          # mechanical/parts/base.py
+# material = "pla"
+# fill = 0.4
+# qty = 1
+# [[mass.item]]          # anything bought or not modelled: board, screws, battery
+# name = "board, populated"
+# mass_g = 5.0
+
+# [cost]
+# target_usd = 25        # defaults to sourcing.cost_target_usd in project.toml
+# # Parts come from the BOM price snapshot (`tools/build bom-refresh`); list the rest here, per order.
+# [[cost.item]]
+# name = "PCB fab"
+# usd = 5.0

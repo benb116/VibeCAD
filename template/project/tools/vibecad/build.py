@@ -6,14 +6,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import bot, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, outputs, release, release_rules, review
+from . import bot, budget, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, outputs, release, release_rules, requirements, review
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
 from .sourcing import library, mcp
 from .report import Finding, has_errors, print_findings
 
-CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review", "release-rules")
+CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review", "release-rules", "requirements", "budget")
 
 
 def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
@@ -31,6 +31,10 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
             findings += bom_mod.check_mpns(root, config.load(root).sourcing.require_mpn)
         elif n == "features":
             findings += mechanical.check_features(root)
+        elif n == "requirements":
+            findings += requirements.lint(root)
+        elif n == "budget":
+            findings += budget.check(root, config.load(root))
         elif n == "review":
             findings += review.check(root)
         elif n == "release-rules":
@@ -47,6 +51,32 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
         else:
             raise SystemExit(f"unknown check {n!r}; known: {', '.join((*CHECKS, 'fit'))}")
     return findings
+
+
+def run_evidence(root: Path, cfg, name: str) -> list[Finding]:
+    """One piece of evidence named in docs/requirements.md; RuntimeError if it cannot run here."""
+    if name in ("erc", "drc"):
+        try:
+            return [f for f in electrical.run(root, [name])]
+        except electrical.KiCadMissing as ex:
+            raise RuntimeError(f"kicad-cli not available: {ex}") from ex
+    if name == "firmware":
+        return firmware.run(root, cfg)
+    return run_checks(root, [name])
+
+
+def cmd_requirements(root: Path, cfg, a) -> int:
+    results, budgets = requirements.evaluate(root, cfg, lambda n: run_evidence(root, cfg, n))
+    md = requirements.markdown(results, budgets)
+    print(md or "no requirements in docs/requirements.md")
+    if a.append:
+        with open(a.append, "a") as f:
+            f.write("\n" + md + "\n")
+    if a.out:
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        a.out.write_text(md + "\n")
+    bad = [r.req.id for r in results if r.status == "fail"] + [f"budget:{k}" for k, b in budgets.items() if b.status == "fail"]
+    return 1 if bad else 0
 
 
 def cmd_docs(root: Path, force: bool, check_only: bool) -> list[Finding]:
@@ -136,6 +166,9 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--ref", default="HEAD", help="commit the release is built from")
     r.add_argument("--offline", action="store_true", help="check: skip the stock lookup (never for a real release)")
     r.add_argument("--no-rebuild", action="store_true", help="check: only the git and output-staleness rules, no rebuild")
+    q = sub.add_parser("requirements", help="traceability: pass/fail/manual/open per requirement, plus mass and cost budgets (runs the checks they name)")
+    q.add_argument("--out", type=Path, help="write the markdown here")
+    q.add_argument("--append", type=Path, help="append the markdown to this file (the PR comment body)")
     sub.add_parser("bot", help="commit regenerated documentation outputs (CI)")
     a = ap.parse_args(argv)
 
@@ -197,6 +230,8 @@ def main(argv: list[str] | None = None) -> int:
             visualdiff.run(root, a.base, root / a.out, a.url_base)
         elif a.cmd == "release":
             return cmd_release(root, cfg, a)
+        elif a.cmd == "requirements":
+            return cmd_requirements(root, cfg, a)
         elif a.cmd == "bot":
             return bot.main(root)
         elif a.cmd == "all":

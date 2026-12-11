@@ -192,6 +192,10 @@ jobs:
           else
             tools/build viewer --out build/site
           fi
+      - name: Requirements and budgets
+        # Appended to the PR comment body. A failing requirement is reported there, not a second red check.
+        if: github.event_name == 'pull_request'
+        run: tools/build requirements --append build/site/summary.md || true
       - uses: actions/upload-artifact@v6
         with:
           name: site

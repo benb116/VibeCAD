@@ -1,0 +1,26 @@
+# Mass and cost model. Targets are also named in docs/requirements.md (budget:mass, budget:cost).
+
+[mass]
+target_g = 25
+
+[[mass.part]]
+part = "base"
+material = "pla"
+fill = 0.4          # share of the solid that is material (walls plus sparse infill)
+
+[[mass.part]]
+part = "lid"
+material = "pla"
+fill = 0.4
+
+[[mass.item]]
+name = "board, populated"
+mass_g = 4.5
+
+[cost]
+target_usd = 12     # defaults to sourcing.cost_target_usd in project.toml
+
+[[cost.item]]
+name = "PCB fab"
+usd = 4.0
+note = "quote from the board house, 5 boards / 5"
