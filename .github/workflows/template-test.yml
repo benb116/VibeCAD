@@ -24,4 +24,4 @@ jobs:
       - run: docker build -f docker/dev/Dockerfile -t vibecad-dev .
       - run: |
           docker run --rm -v "$PWD":/work -w /work vibecad-dev bash -c \
-            "pip install -q copier==9.19.1 pytest && git config --global --add safe.directory /work && python -m pytest tests -q -k kicad -rs"
+            "pip install -q copier==9.19.1 pytest && git config --global --add safe.directory '*' && python -m pytest tests/test_kicad.py -q -rs"
