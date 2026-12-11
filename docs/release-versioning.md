@@ -1,6 +1,6 @@
 # Releases and versioning: options
 
-How a hardware project names, tracks and releases what it builds. This is still open: it sets out the options to think through, and ends with a proposal to react to.
+How a hardware project names, tracks and releases what it builds. **Decided (Ben, 2026-12-11): option C**, semver with stage pre-releases, as set out in the [decision](#decision) at the end. The options are kept for the reasoning.
 
 ## What the scheme has to handle
 
@@ -85,12 +85,11 @@ Same for every build, whatever the scheme: a GitHub Release with the fab package
 
 Firmware has its own semver tags (`fw-v1.4.0`) in the same repo and declares which hardware versions it supports (`hardware = ">=1.0.0-evt.1, <2.0.0"`), checked in CI against the pin-map parameters. Firmware shipped in a hardware build is recorded in that build's release. Small projects can ignore this and ship firmware only with hardware builds.
 
-## Proposal (for discussion)
+## Decision
 
-**Option C** (semver with stage pre-releases), with `main` plus one release branch per production line, and every ordered build tagged. It keeps prototypes and releases separate, scales from hobbyist (`v0.1.0-proto.3`) to startup (`v2.0.0-dvt.1`), and borrows tooling from software. Print a short form on the hardware.
+**Option C** (semver with stage pre-releases), with `main` plus one release branch per production line.
 
-Questions to settle:
-
-1. Is the major/minor/patch meaning above (interchangeability) the right one, or should major mean "new production release" as in option B?
-2. Fix the stage sort order by tooling, or by numbering the labels?
-3. Should a prototype build need a tag (and a release) every time, or only builds that get ordered?
+- **Major** = form, fit or function changes (not interchangeable); **minor** = interchangeable improvement; **patch** = production fix with no visible change. Builds before a release are pre-releases of the version they lead to: `-proto.N`, `-evt.N`, `-dvt.N`, `-pvt.N`.
+- **Stage order is handled by tooling**, not by renaming labels: the release workflow, the changelog and the status report sort `proto < evt < dvt < pvt < release` themselves.
+- **Cohesive prototypes get tags.** A build of the whole system (or a whole subsystem) that you'd order, assemble and test is tagged and released. A one-off check ("printed this bracket to test the fit") isn't: it gets a bench note in `docs/bench/` that names the commit it came from.
+- The hardware carries a short form (`1.0 EVT2`); the release workflow checks it matches the tag.

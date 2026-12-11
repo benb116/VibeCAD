@@ -145,9 +145,13 @@ Every merge to `main` builds and checks everything. The outputs are run artifact
 
 Every build that gets ordered is a git tag that produces a GitHub Release: the permanent record of what was ordered, with the fab packages for the chosen vendors, BOMs, a stock and price snapshot, STEP and drawings, firmware, and notes listing the decisions since the last build. The version is printed on the board and embedded in the print file names and the firmware, and the release workflow refuses to publish if they disagree (from DreideLED).
 
-Naming is still open. [release-versioning.md](release-versioning.md) compares the options: DreideLED's revision letters, a semver mapping, semver with stage pre-releases (`v1.0.0-proto.2`, `v1.0.0-evt.1`, `v1.0.0`), and separate build IDs and product versions. It also covers running several stages at once: `main` carries the next version's prototypes, a release branch per production line carries production fixes, and tags mark every ordered build. The current proposal is semver with stage pre-releases.
+Naming is decided: [release-versioning.md](release-versioning.md) compares the options: DreideLED's revision letters, a semver mapping, semver with stage pre-releases (`v1.0.0-proto.2`, `v1.0.0-evt.1`, `v1.0.0`), and separate build IDs and product versions. It also covers running several stages at once: `main` carries the next version's prototypes, a release branch per production line carries production fixes, and tags mark every ordered build. Builds use semver with stage pre-releases; cohesive prototypes are tagged, one-off part checks aren't.
 
 Firmware is the part that does release like software: many times, onto boards already in the field. So it can have its own semver tags (`fw-v1.4.0`) that declare which hardware versions they support. A small project can ignore this and ship firmware with each hardware build.
+
+### Staying on track
+
+The template walks the engineer through the lifecycle (kickoff, requirements, concept, design, build, test) with a status report that's always current, one GitHub issue per build, gates enforced when a build is tagged, and the same process built into Claude's skills. Details in [process.md](process.md).
 
 ### Changelog
 
@@ -167,9 +171,9 @@ Generated from the decision log and merged PR titles between tags, so it says *w
 - **Review viewer:** view and comment only, submitted as a GitHub review. Changes go through Claude.
 - **Purchasing:** vendor integrations are for research; the engineer uploads files, takes quotes and buys.
 - **Decision records:** one file per decision with an index.
+- **Release naming:** semver with stage pre-releases, stage order sorted by tooling, cohesive prototypes tagged ([release-versioning.md](release-versioning.md)).
 - **Shared tooling:** starts in the template, moves to a `vibecading` package and reusable Actions once a second project uses it.
 
 ## Open questions
 
-- Release naming and branching ([release-versioning.md](release-versioning.md)).
 - Cross-repo dependencies when a team splits a subsystem out: proposed as git submodules pinned to the dependency's release tags ([template-structure.md](template-structure.md#dependencies-between-repos)).
