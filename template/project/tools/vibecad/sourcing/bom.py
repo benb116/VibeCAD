@@ -56,6 +56,7 @@ def refresh(root: Path, cfg: Config, providers: list[Provider] | None = None) ->
             continue
         need = _qty(row) * builds
         offers: list[Offer] = []
+        failed = False
         for p in providers:
             if p.name in skipped:
                 continue
@@ -65,9 +66,12 @@ def refresh(root: Path, cfg: Config, providers: list[Provider] | None = None) ->
                 skipped.add(p.name)
                 findings.append(Finding("bom-stock", f"skipping {p.name}: {e}", "warning"))
             except SourcingError as e:
+                failed = True
                 findings.append(Finding("bom-stock", f"{mpn}: lookup failed: {e}", "warning"))
         lines.append({"refs": refs, "mpn": mpn, "need": need, "offers": [asdict(o) for o in offers]})
-        findings += _judge(mpn, refs, need, offers, len(providers) > len(skipped))
+        # a lookup that errored says nothing about stock: don't report the part as missing
+        if offers or not failed:
+            findings += _judge(mpn, refs, need, offers, len(providers) > len(skipped))
     total, priced = _total(lines)
     target = cfg.sourcing.cost_target_usd
     if target is not None and priced and total > target:

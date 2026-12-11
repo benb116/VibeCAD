@@ -83,7 +83,7 @@ def test_refresh_stock_short_and_network_error(tmp_path):
     assert "best stock is 5000" in str(f[0]) and f[0].severity == "error"
     err = SourcingError("boom")
     f = bom.refresh(p, cfg(), [Lcsc(fake_http({"components": err}), env={})])
-    assert [x.severity for x in f] == ["warning", "error"]
+    assert [x.severity for x in f] == ["warning"]  # an errored lookup is not "not found"
 
 
 def test_config_validation():
