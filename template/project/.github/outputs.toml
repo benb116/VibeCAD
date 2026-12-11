@@ -38,7 +38,19 @@ inputs = ["docs/decisions/0*.md"]
 run = "tools/build decisions"
 
 [[output]]
+path = "electrical/*.kicad_dru"
+kind = "docs"
+inputs = ["project.toml", "tools/capabilities/*.toml", "electrical/*.kicad_pcb"]
+run = "tools/build rules"
+
+[[output]]
+path = "docs/vendors/capabilities.md"
+kind = "docs"
+inputs = ["project.toml", "tools/capabilities/*.toml", "electrical/*.kicad_pcb"]
+run = "tools/build rules"
+
+[[output]]
 path = "build/fab/"
 kind = "fab"
-inputs = ["electrical/*.kicad_pcb", "electrical/*.kicad_sch", "electrical/*.kicad_pro", "electrical/lib/**", "mechanical/**", "params/system.toml", "project.toml", "tools/profiles/**"]
+inputs = ["electrical/*.kicad_pcb", "electrical/*.kicad_sch", "electrical/*.kicad_pro", "electrical/*.kicad_dru", "electrical/lib/**", "mechanical/**", "params/system.toml", "project.toml", "tools/profiles/**"]
 run = "tools/build fab"

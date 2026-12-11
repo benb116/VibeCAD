@@ -34,7 +34,7 @@ Keys are read from your environment and never committed. In Claude Code on the w
 | Nexar | `NEXAR_CLIENT_ID`, `NEXAR_CLIENT_SECRET` | [nexar.com](https://nexar.com) |
 | LCSC / JLCPCB | none; `bom-refresh` uses the community [jlcsearch](https://docs.tscircuit.com/web-apis/jlcsearch-api) API (`JLCSEARCH_URL` points it at your own mirror) | |
 
-Without a key `bom-refresh` skips that distributor with a warning.
+Without a key `bom-refresh` skips that distributor with a warning. `.github/workflows/bom-refresh.yml` runs it weekly with these as repository secrets (`DIGIKEY_CLIENT_ID`, `DIGIKEY_CLIENT_SECRET`, `MOUSER_API_KEY`) and keeps a "BOM health" issue current; the release workflow uses them for the stock rule, where a skipped distributor counts as a failure.
 
 ## Library import
 

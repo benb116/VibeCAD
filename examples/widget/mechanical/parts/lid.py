@@ -1,6 +1,7 @@
 """Lid: flat plate that closes the base.
 
 Intent: sits on the base walls; a real design would add snap features here (lid.snap_rib).
+Features: lid.plate.
 Driven by: board.*, enclosure.*.
 """
 import params
@@ -14,3 +15,7 @@ def build():
     lid = Box(w, h, e.wall_mm, align=(Align.MIN, Align.MIN, Align.MIN))
     lid.label = "lid"
     return lid
+
+
+def features():
+    return {"lid.plate": build()}

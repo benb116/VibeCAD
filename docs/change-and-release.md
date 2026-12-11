@@ -7,7 +7,8 @@ The engineer decides the project's path: what to design, when to build, what to 
 Every change to the design goes through a pull request to `main` (or to a `release/N.x` branch for a production fix).
 
 - **PR template:** what changed physically, which build it's for (if any), and any decisions added or changed. Short, and skippable for trivial PRs.
-- **CI on every PR:** all checks for what changed, documentation outputs regenerated and committed, and the 2–3 image diff with a link to the full viewer.
+- **CI on every PR:** all checks for what changed, documentation outputs regenerated and committed, and the 2–3 image diff with a link to the full viewer. The author (usually Claude, with the `pr-walkthrough` skill) can pick the views and write a short walkthrough in `.github/review.toml`; the comment shows them above the pictures, with the named features the change touches. The `design-review` skill reads that comment to review the PR against requirements and decisions.
+- **Fab packages on demand:** a `fab` label on a PR (or a manual run) builds the packages as a run artifact, so a quote can be prepared before any release. A weekly workflow refreshes stock, price and lifecycle of the BOM and keeps a "BOM health" issue current.
 - **Record checks:** decision headers are valid and links between decisions resolve; every new part has an MPN and a sourcing row; a change to `params/system.toml` re-runs every domain that reads it.
 - **Decisions:** when a PR changes *why* the design is the way it is, it adds or updates a decision file (one per decision, with status and history). Claude does this as part of the change; the engineer reviews it with the rest of the PR.
 
@@ -17,29 +18,39 @@ A cohesive build (the whole system or a whole subsystem, ordered and assembled) 
 
 ### What the release workflow guarantees
 
-Before a tag publishes, the release workflow rebuilds everything from that commit and refuses if:
+Before a tag publishes, the release workflow (`.github/workflows/release.yml`, which runs `tools/build release package <tag>`) rebuilds everything from that commit and refuses if any of these rules fails. Each has an id, used when a rule is waived:
 
-- any check fails or a fab package can't be built;
-- the version marked on the hardware (board silkscreen, print file names, firmware version string) doesn't match the tag;
-- a committed documentation output (BOM, board STEP) is stale for that commit;
-- a part has no MPN or isn't in stock at the chosen distributors;
-- the tag isn't on `main` or a `release/` branch.
+| Rule | Refuses when |
+| --- | --- |
+| `tag` | the tag isn't `vMAJOR.MINOR.PATCH` with an optional `-proto.N`, `-evt.N`, `-dvt.N` or `-pvt.N` |
+| `branch` | the tagged commit isn't on `main` or a `release/N.x` branch |
+| `checks` | any check fails: ERC, DRC (with the board house's design rules), fit, decisions, KiCad vs params, board size and layers against the board house, walls and sizes against the print process, firmware build |
+| `fab` | a fab package can't be built |
+| `bom-upload` | a distributor BOM upload is malformed: wrong columns, a quantity that isn't a positive whole number, the same part on two lines |
+| `marking` | the version on the hardware isn't the tag: a silkscreen text carrying the short form (`1.0 EVT2`, or `${REVISION}` with the title block revision set to it), or a firmware version string other than the tag |
+| `stale-outputs` | a committed documentation output (BOM, board STEP, schematic PDF, design rules) is stale for that commit |
+| `mpn` | a BOM line has no MPN |
+| `stock` | a part isn't found or isn't in stock at the chosen distributors for the build quantity. A distributor that couldn't be asked (no API key) counts as not checked, so the rule fails: set the secrets of [sourcing.md](../template/project/docs/vendors/sourcing.md) or waive it |
 
-Stage-specific rules can be added in `.github/release-rules.toml` (for example, from `dvt` on: no parts marked NRND or end-of-life). The template ships only the checks above; a project adds more if it wants them. Any rule can be waived for one release by a decision record that says why, and the release notes list every waiver.
+`tools/build release check <tag>` runs the same rules locally (in the dev image), so a tag isn't the first time anyone finds out. Run by hand, the workflow's "publish" switch off does the same in CI.
+
+**Waivers.** A decision record can waive a rule for one release: `waives: [stock]` and `release: v1.0.0-proto.2` in its header, with the reason in its Why. Only that tag is affected, a decision lint checks the rule names and the tag, and the release notes list every waiver. Nothing else can waive a rule.
+
+Stage-specific rules (for example, from `dvt` on: no parts marked NRND or end-of-life) are meant to live in `.github/release-rules.toml`. That file isn't read yet; the template ships only the rules above.
 
 ### What a release contains
 
-A GitHub Release (a pre-release for `-proto`, `-evt`, `-dvt`, `-pvt` builds): the fab packages for the vendors in `project.toml` (or asked for on the command line), BOMs and distributor uploads, a stock and price snapshot, schematic PDF, STEP files, print files, firmware, and notes listing the decisions added or changed and the PRs merged since the previous release, sorted in stage order by the tooling.
+A GitHub Release (a pre-release for `-proto`, `-evt`, `-dvt`, `-pvt` builds) whose assets are named `<project>-<tag>-*`: the fab packages for the vendors in `project.toml` (or the `[fab]` list), each with its `MANIFEST.json` (file hashes, commit, what to upload where), BOMs and distributor uploads, the stock and price snapshot, schematic PDF, board STEP, a zip of the mechanical STEP and STL files, a zip of the firmware (version and parameter headers, and PlatformIO binaries when built), a changelog and a `release.json` of every file's hash. The notes list the decisions added or changed and the PRs merged since the previous version in stage order (`proto < evt < dvt < pvt < release`, decided by the tooling, among the tags reachable from the commit), plus any waivers.
 
 ### Release status
 
-`tools/status` (and a `/status` skill) answers the change and release questions, nothing more:
+`tools/status` (and a `/status` skill; `--brief` for the hook, `--json` for scripts) answers the change and release questions, nothing more:
 
 - the last release on each line (`main`, `release/1.x`) and what's merged since it (PRs and decisions);
-- whether the next release would pass, and what's blocking it;
+- whether the next release would pass, and what's blocking it (only the rules that need no build and no network: it says what it didn't check);
 - open waivers.
 
-A Claude Code session-start hook prints it, so Claude knows what's unreleased before changing anything.
+A Claude Code session-start hook (`.claude/settings.json`) prints the brief form, so Claude knows what's unreleased before changing anything.
 
 ### Production fixes
 

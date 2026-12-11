@@ -16,5 +16,15 @@ KiCad 9.0.9, the Python packages in `tools/requirements.txt` (build123d, pydanti
   (GitHub Enterprise Cloud); without Pages, download the `site` artifact of the run and serve it with
   `python -m http.server`. Locally: `tools/build viewer` or `tools/build diff --base origin/main`, then
   serve `build/site/`.
+- **Releases, fab packages and BOM health:** `release.yml` publishes a GitHub Release when a version tag is pushed
+  (`git tag v1.0.0-proto.1 && git push origin v1.0.0-proto.1`; the `release` skill walks through it) and refuses
+  unless the release guarantees hold (docs/change-and-release.md in the VibeCAD repo). `fab.yml` builds the fab
+  packages when a PR gets the `fab` label (or by hand). `bom-refresh.yml` refreshes stock, price and lifecycle
+  weekly and keeps one "BOM health" issue current. Add the distributor keys as repository secrets
+  (`DIGIKEY_CLIENT_ID`, `DIGIKEY_CLIENT_SECRET`, `MOUSER_API_KEY`; see `docs/vendors/sourcing.md`): without them the release's
+  stock rule fails, since a part that could not be checked is not known to be in stock. Releases need the repository
+  to allow Actions to create releases (Settings > Actions > General > Workflow permissions: read and write).
+- **Session start:** `.claude/settings.json` runs `tools/status --brief`, so Claude sees what is unreleased and what
+  would block the next tag before changing anything.
 - **Updating a pin:** edit `tools/requirements.txt` or the KiCad tag in the VibeCAD dev-image Dockerfile,
   publish a new image, and bump `dev_image` via `copier update`.

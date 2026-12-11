@@ -26,6 +26,8 @@
   .seg { display:flex; } .seg button { border-radius:0; margin-left:-1px; } .seg button:first-child { border-radius:6px 0 0 6px; margin:0; } .seg button:last-child { border-radius:0 6px 6px 0; }
   .seg button:disabled { opacity:.4; cursor:default; }
   label.row { display:flex; gap:6px; align-items:center; padding:2px 0; cursor:pointer; }
+  #featuresec[hidden] { display:none; }
+  button.feat { text-align:left; margin-bottom:4px; } button.feat .tch { color:var(--add); font-size:11px; float:right; }
   .sw { width:10px; height:10px; border-radius:2px; flex:none; }
   .mut { color:var(--mut); font-size:12px; } .add { color:var(--add); } .del { color:var(--del); }
   #hud { position:absolute; left:12px; bottom:12px; padding:6px 10px; background:var(--panel); border:1px solid var(--line); border-radius:6px; font-size:13px; }
@@ -47,6 +49,8 @@
     <div id="legend" class="mut" style="margin-top:6px"></div>
   </section>
   <section class="only3d"><h2>Parts</h2><div id="parts"></div></section>
+  <section class="only3d" id="featuresec" hidden><h2>Named features</h2><div id="features"></div>
+    <div class="mut" style="margin-top:4px">From the part's design-intent note. Click one to highlight it; click again to clear.</div></section>
   <section class="only3d"><h2>Section</h2>
     <div class="seg" id="axis"><button data-axis="x">X</button><button data-axis="y">Y</button><button data-axis="z">Z</button><button data-axis="">Off</button></div>
     <input type="range" id="cut" min="0" max="1" step="0.001" value="0.5" style="margin-top:8px">
@@ -92,6 +96,9 @@ const loader = new GLTFLoader();
 
 let manifest, current, tab = "3d", mode = "head", axis = "", box = new THREE.Box3(), measuring = false, pts = [];
 const hidden = new Set();
+let featureSel = null;                        // name of the highlighted feature, or null
+const FEATURE_COLOR = "#f59e0b";
+const overlay = new THREE.Group(); scene.add(overlay);
 
 function resize() {
   const m = $("c").parentElement; renderer.setSize(m.clientWidth, m.clientHeight, false);
@@ -130,7 +137,45 @@ async function load() {
   });
   root.updateMatrixWorld(true);
   box = new THREE.Box3().setFromObject(root);
-  fitView(); drawParts(); updateClip();
+  fitView(); drawParts(); updateClip(); drawFeatures(); applyFeature();
+}
+
+// Named features: the geometry a name in the part's design-intent note stands for, drawn over the part.
+function drawFeatures() {
+  const fs = current.features || [], el = $("features"); el.innerHTML = "";
+  $("featuresec").hidden = !fs.length;
+  fs.forEach((f) => {
+    const b = document.createElement("button"); b.className = "feat" + (f.name === featureSel ? " on" : "");
+    b.textContent = f.name; b.dataset.feature = f.name;
+    if (f.touched) { const t = document.createElement("span"); t.className = "tch"; t.textContent = "changed"; b.append(t); }
+    b.onclick = () => { featureSel = featureSel === f.name ? null : f.name; drawFeatures(); applyFeature(); hash(); };
+    el.append(b);
+  });
+}
+const featureGltf = {};
+async function applyFeature() {
+  overlay.clear();
+  const fs = current.features || [], i = fs.findIndex((f) => f.name === featureSel);
+  const dim = i >= 0;
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    const ctx = mode === "diff" && o.userData.node === "context", m = o.material;
+    m.transparent = dim || ctx; m.opacity = dim ? 0.3 : ctx ? 0.22 : 1; m.depthWrite = !(dim || ctx); m.needsUpdate = true;
+  });
+  if (i < 0) return;
+  const url = `models/head/${current.name}.features.glb`;
+  try { featureGltf[url] = featureGltf[url] || await loader.loadAsync(url); } catch (e) { return; }
+  const root = featureGltf[url].scene.clone(true);
+  root.scale.setScalar(MM); root.traverse((o) => { if (o.name === current.name && o !== root) o.quaternion.identity(); });
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    let n = o; while (n.parent && n.parent.type !== "Scene" && n.parent.name !== current.name) n = n.parent;
+    o.visible = n.name === `f${i}`;
+    o.material = new THREE.MeshBasicMaterial({ color: FEATURE_COLOR, transparent: true, opacity: 0.8, depthTest: false, side: THREE.DoubleSide,
+      clippingPlanes: axis ? [clip] : [] });
+    o.renderOrder = 5;
+  });
+  overlay.add(root);
 }
 function nameOf(o) { let n = o; while (n.parent && n.parent.type !== "Scene" && n.parent.name !== current.name) n = n.parent; return n.name || o.name; }
 
@@ -154,7 +199,7 @@ function drawParts() {
 }
 
 function updateClip() {
-  group.traverse((o) => { if (o.isMesh) { o.material.clippingPlanes = axis ? [clip] : []; o.material.needsUpdate = true; } });
+  for (const g of [group, overlay]) g.traverse((o) => { if (o.isMesh) { o.material.clippingPlanes = axis ? [clip] : []; o.material.needsUpdate = true; } });
   $("cut").disabled = $("flip").disabled = !axis;
   if (!axis) return;
   const i = { x: 0, y: 1, z: 2 }[axis], lo = box.min.getComponent(i), hi = box.max.getComponent(i);
@@ -198,12 +243,13 @@ function setMode(m) {
 function setScene(name) {
   current = manifest.scenes.find((s) => s.name === name) || manifest.scenes[0];
   $("scene").value = current.name; hidden.clear();
+  if (!(current.features || []).some((f) => f.name === featureSel)) featureSel = null;
   const ch = current.changes || [];
   $("changes").innerHTML = ch.length ? `<h2>Changes since ${manifest.base || "the base"}</h2>` + ch.map((c) =>
     `<div>${c.node}: ${c.kind === "moved" ? `moved ${c.moved_mm} mm` : c.kind} <span class="add">+${c.added_mm3} mm³</span> <span class="del">−${c.removed_mm3} mm³</span></div>`).join("") : "";
   setMode(mode);
 }
-function hash() { history.replaceState(null, "", `#scene=${current.name}&mode=${mode}&tab=${tab}`); }
+function hash() { history.replaceState(null, "", `#scene=${current.name}&mode=${mode}&tab=${tab}` + (featureSel ? `&feature=${featureSel}` : "")); }
 
 $("scene").onchange = (e) => setScene(e.target.value);
 document.querySelectorAll("#mode button").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
@@ -233,10 +279,11 @@ manifest = await (await fetch("manifest.json")).json();
 if (manifest.electrical && (manifest.electrical.board || (manifest.electrical.schematic || []).length)) $("tabs").hidden = false;
 for (const s of manifest.scenes) $("scene").append(new Option(s.name + (s.diff ? "  •  changed" : ""), s.name));
 const q = new URLSearchParams(location.hash.slice(1));
+featureSel = q.get("feature");
 mode = q.get("mode") || (manifest.scenes.some((s) => s.diff) ? "diff" : "head");
 setScene(q.get("scene") || (manifest.scenes.find((s) => s.diff) || manifest.scenes[0]).name);
 setTab(q.get("tab") || "3d");
-window.__viewer = { scene, camera, group };   // for tests and scripting
+window.__viewer = { scene, camera, group, overlay };   // for tests and scripting
 </script>
 </body>
 </html>

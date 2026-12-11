@@ -1,0 +1,32 @@
+title = "Craftcloud printed parts (quote aggregator)"
+vendor = "Craftcloud"
+kind = "print"
+source = "https://craftcloud3d.com/"
+as_of = "2026-12-11"
+# Craftcloud quotes many printers, so the real limits depend on the provider you pick. These are
+# typical per-process minimums; check the provider's own limits before ordering.
+verified = false
+
+[[process]]
+name = "sls-nylon"
+description = "SLS nylon (PA12)"
+min_wall_mm = 0.8
+min_feature_mm = 0.5
+hole_tolerance_mm = 0.3
+build_volume_mm = [300, 300, 300]
+
+[[process]]
+name = "sla-resin"
+description = "Resin (SLA)"
+min_wall_mm = 0.6
+min_feature_mm = 0.3
+hole_tolerance_mm = 0.15
+build_volume_mm = [250, 250, 250]
+
+[[process]]
+name = "fdm"
+description = "FDM"
+min_wall_mm = 1.2
+min_feature_mm = 0.8
+hole_tolerance_mm = 0.3
+build_volume_mm = [250, 250, 250]

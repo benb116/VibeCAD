@@ -63,8 +63,8 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | Fit and clearance | Mechanical parts against the board STEP: interference, minimum clearance, board seats on its standoffs. | Now |
 | Decision lint | Headers valid, ids unique, `supersedes`/`superseded_by` symmetric, requirement ids exist. | Now |
 | Generated-output staleness | Fails if a committed documentation output doesn't match its inputs. | Now |
-| Minimum wall / printability | Per print process from the vendor guide or the workshop's printer. | Next |
-| Board house design rules | A `.kicad_dru` per board house class, so DRC checks what the chosen fab can make. | Next |
+| Minimum wall / printability | Per print process from the vendor guide or the workshop's printer. **Built** (`*wall_mm` params and part sizes against the process; `check printability`). | Next |
+| Board house design rules | A `.kicad_dru` per board house class, so DRC checks what the chosen fab can make. **Built** (`tools/build rules`); the DRU syntax has not run through `kicad-cli` yet. | Next |
 | BOM completeness | Every part has an MPN and a sourcing row; BOM doc matches the schematic (port `check_bom.py`). | Next |
 | Requirements traceability | Parses `requirements.md`, maps each requirement to checks or manual evidence, posts a pass/fail/manual summary. | Next |
 | Mass and cost budgets | Mass from material densities, cost from the BOM refresh; checked against targets in `project.toml` or requirements. | Next |
@@ -79,11 +79,11 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | `build.yml` | Checks and documentation outputs for what changed, one summarising required check. | Now |
 | Doc-output bot | Port of DreideLED D39 as one reusable action: builds from the merge commit, drops noise, no churn loop, sets the check status on its own commit. | Now |
 | PR template | What changed physically, build it's for, decisions touched. | Now |
-| `release.yml` | On a version tag: rebuild everything, run the release guarantees from [change-and-release.md](change-and-release.md), publish a GitHub Release (pre-release for stage builds) with fab packages and notes. | Next (before the first order) |
-| `fab.yml` | Fab packages on a `fab` label or manual run, as a run artifact. | Next |
-| Changelog and release notes | Decisions and PR titles between tags, sorted in stage order. | Next |
-| `tools/status` + session hook | Last release per line, what's merged since, whether the next release would pass, open waivers. | Next |
-| Release rules and waivers | `.github/release-rules.toml` plus waiver decisions listed in the notes. | Later |
+| `release.yml` | On a version tag: rebuild everything, run the release guarantees from [change-and-release.md](change-and-release.md), publish a GitHub Release (pre-release for stage builds) with fab packages and notes. **Built.** | Next (before the first order) |
+| `fab.yml`, `bom-refresh.yml` | Fab packages on a `fab` label or manual run, as a run artifact; weekly BOM stock/price/lifecycle refresh with a "BOM health" issue. **Built.** | Next |
+| Changelog and release notes | Decisions and PR titles between tags, sorted in stage order. **Built** (`tools/build release notes|changelog`). | Next |
+| `tools/status` + session hook | Last release per line, what's merged since, whether the next release would pass, open waivers. **Built.** | Next |
+| Release rules and waivers | Waiver decisions (`waives:` and `release:` in the header) and their listing in the notes are **built**. `.github/release-rules.toml`, stage-specific rules such as no NRND parts from `dvt`, is not. | Later |
 | Submodule dependency check | `vendor/` submodules must point at release tags. | Later |
 | Reusable Actions | Move `build`, bot, diff and release into versioned actions. | Later (phase 2) |
 
@@ -94,10 +94,10 @@ The highest-value area, and the one with the least existing tooling for mechanic
 | Tool | What it does | When |
 | --- | --- | --- |
 | Basic PR diff | Before and after renders of changed parts, and KiCad layer/sheet diffs (wrap KiRI or KiCad-Diff), capped at 2–3 images, plus a table of changed parameters and parts. | Next (first thing after Now) |
-| Claude-picked views | Claude chooses which 2–3 views tell the story, and writes the change walkthrough. | Next |
+| Claude-picked views | Claude chooses which 2–3 views tell the story, and writes the change walkthrough (`.github/review.toml`, `pr-walkthrough` skill). **Built.** | Next |
 | Geometric 3D diff | Boolean diff of two STEP exports, added volume green and removed red, rendered from the best view. Works for any CAD backend. | Next |
 | Static web viewer | STEP → glTF in CI, a three.js viewer on GitHub Pages per commit/PR: orbit, measure, section, hide parts, overlay two versions. Linked from the PR. | Next |
-| Design-intent notes and named features | Convention plus a lint: every part file has an intent note and named features (`lid.snap_rib`) that map to geometry the viewer can highlight. | Now (convention), Next (lint and viewer support) |
+| Design-intent notes and named features | Convention plus a lint: every part file has an intent note and named features (`lid.snap_rib`) that map to geometry the viewer can highlight. | Now (convention). **Lint and viewer highlighting built** (`features()` in the part file, `tools/build check features`) |
 | Anchored comments → GitHub review | Viewer comments pinned to a face, feature or board location, submitted as one GitHub review with machine-readable anchors that Claude resolves. | Later |
 | Full diff viewer | Every layer, sheet and part, before and after, overlaid, in the same viewer. | Later |
 
@@ -109,10 +109,10 @@ Research, not purchasing ([vision.md](vision.md#supplier-and-fab-integrations-mc
 | --- | --- | --- |
 | Part-selection skill (web) | Claude uses distributor parametric search pages and datasheets by hand, records MPNs and reasons. No API keys needed. | Now |
 | Distributor MCP servers | DigiKey, Mouser, LCSC/JLC parts, Nexar/Octopart: search, parametric filter, stock, price breaks, lifecycle, datasheets, alternates. Evaluate and wrap existing community servers first. | Next |
-| BOM refresh in CI | Stock, price and lifecycle refreshed on a schedule and at release; flags out-of-stock, EOL and over-budget parts; snapshot attached to the release. | Next |
-| Distributor BOM uploads | DigiKey/Mouser/LCSC upload formats generated and checked (port `distributor_boms.py`). | Next |
+| BOM refresh in CI | Stock, price and lifecycle refreshed on a schedule and at release; flags out-of-stock, EOL and over-budget parts; snapshot attached to the release. **Built** (`bom-refresh.yml`, the `stock` release rule). | Next |
+| Distributor BOM uploads | DigiKey/Mouser/LCSC upload formats generated and checked (port `distributor_boms.py`). **Built** (profiles build them; `bomupload.py` checks them). | Next |
 | Library import | Given an MPN: symbol, footprint and 3D model into `electrical/lib/` (easyeda2kicad for LCSC, vendor/SnapEDA downloads otherwise), with a check that the footprint matches the datasheet's land pattern. | Next |
-| Fab capability data | Structured design rules per board house and print/machining service (layers, min trace and drill, materials, tolerances) as data files that feed checks and the vendor guides. | Next |
+| Fab capability data | Structured design rules per board house and print/machining service (layers, min trace and drill, materials, tolerances) as data files that feed checks and the vendor guides. **Built** (`tools/capabilities/*.toml`). | Next |
 | Quote prep | Builds the exact upload package and an indicative cost estimate; the engineer uploads and buys. | Later |
 | Mechanical hardware | McMaster-Carr (API needs an approved account) and Misumi: part numbers, CAD downloads into `mechanical/purchased/`. Skill first. | Later |
 | Datasheet digests | Downloads a datasheet, writes a short part note (pinout, absolute max, recommended layout, gotchas) next to the part. | Later |
@@ -127,9 +127,9 @@ Research, not purchasing ([vision.md](vision.md#supplier-and-fab-integrations-mc
 | Schematic and layout: edit KiCad files, run ERC/DRC, explain findings | Now |
 | Part selection (web, later MCP) | Now |
 | Trade study | Next |
-| Design review: walk a PR against requirements and decisions | Next |
-| Release: checklist, tag, verify the package, order notes | Next |
-| Status | Next |
+| Design review: walk a PR against requirements and decisions | Built (`design-review`) |
+| Release: checklist, tag, verify the package, order notes | Built (`release`) |
+| Status | Built (`status`); `pr-walkthrough` too |
 | Firmware: pin map from schematic, drivers, host tests | Next |
 | Bench results: measurements and photos into a note, propose check updates | Next |
 | Template update | Next |
@@ -182,18 +182,24 @@ The bar: Ben runs one command, gets a repo, and in the first sessions Claude can
 | 13 distributor MCP servers, BOM refresh | Built, but unverified against the live APIs. Not done: scheduled refresh in CI, distributor BOM upload formats. |
 | 14 fab capability data, design rules | Not started. |
 | 15 fab profiles | Profiles and `tools/build fab` built. Not done: `fab.yml`. |
-| 16 release, 17 status, 18 3D diff and picked views, 19 traceability and budgets, 20 skills | Not started (the boolean 3D diff in 18 shipped with step 10; Claude-picked views and the written walkthrough did not). |
+| 14 fab capability data, design rules | Built (see [Release, fab rules and status (built)](#release-fab-rules-and-status-built)). The numbers are from memory of the vendors' pages and marked unverified. |
+| 15 `fab.yml` | Built, with `bom-refresh.yml` (scheduled refresh) and distributor BOM upload checks. Not run on GitHub yet. |
+| 16 release | Built: `release.yml`, `tools/build release`, release skill. Not run on GitHub yet; the guarantees that rebuild need KiCad. |
+| 17 status | Built: `tools/status`, session-start hook, `status` skill. |
+| 18 picked views, walkthrough, named-feature highlighting | Built (the boolean 3D diff shipped with step 10). |
+| 19 traceability and budgets, 20 remaining skills | Not started. `design-review` is built; trade study, firmware, bench results and template update are not. |
 
 **Proposed next tasks,** each independent enough for its own thread, in order:
 
 1. **Shake out the unverified pieces on a real project.** `copier update` MagicAightBall to this template, open a PR, and fix what breaks: the `kicad` test job and the electrical build in the dev image, `preview` and `publish-preview` with Pages on, `bom-refresh` against the live APIs, and `fab` zips. Everything else rests on these, and none has run on GitHub yet.
-2. **`release.yml`, release guarantees, changelog and the release skill (16).** Must exist before the first order; reuses the fab packages.
-3. **Fab capability data and design-rule checks (14),** with `fab.yml` and the scheduled BOM refresh and distributor BOM uploads, so a quote can be prepared before a release.
-4. **Claude-picked views and a change walkthrough in the PR comment (18),** plus named-feature highlighting in the viewer (the design-intent lint from section 6).
-5. **`tools/status` and the session-start hook (17),** then the design-review skill, which reads the PR comment from step 4.
+2. **`release.yml`, release guarantees, changelog and the release skill (16).** Built, not yet run on GitHub.
+3. **Fab capability data and design-rule checks (14),** with `fab.yml`, the scheduled BOM refresh and distributor BOM upload checks. Built, not yet run on GitHub; check the vendor numbers against the live pages.
+4. **Claude-picked views and a change walkthrough in the PR comment (18),** plus named-feature highlighting in the viewer. Built.
+5. **`tools/status` and the session-start hook (17),** then the design-review skill. Built.
 
+What's left of this list: task 1 (shake out the unverified pieces on a real project, now including `release.yml`, `fab.yml`, `bom-refresh.yml` and the `.kicad_dru` rules in `kicad-cli`), then steps 19 and 20 (traceability and budgets; trade study, firmware, bench results and template update skills).
 
-**Built so far from this list (step 12 and the first half of 13):** `.mcp.json` with supplier MCP servers chosen by `sourcing.mcp` (default the keyless hosted `pcbparts`; `partuno` and `nexar` for your own keys), `tools/build bom-refresh` (DigiKey, Mouser and LCSC stock, price, lifecycle and cost target, snapshot in `build/sourcing/`), `tools/build check bom` (MPN completeness), and `tools/build part-import C<n>` (easyeda2kicad into `electrical/lib/`). Setup and keys: `docs/vendors/sourcing.md` in the template. Not verified against the live APIs yet (the build environment could not reach them); unit tests use recorded response shapes. Still open: scheduled BOM refresh in CI, distributor BOM upload formats, McMaster.
+**Built so far from this list (step 12 and the first half of 13):** `.mcp.json` with supplier MCP servers chosen by `sourcing.mcp` (default the keyless hosted `pcbparts`; `partuno` and `nexar` for your own keys), `tools/build bom-refresh` (DigiKey, Mouser and LCSC stock, price, lifecycle and cost target, snapshot in `build/sourcing/`), `tools/build check bom` (MPN completeness), and `tools/build part-import C<n>` (easyeda2kicad into `electrical/lib/`). Setup and keys: `docs/vendors/sourcing.md` in the template. Not verified against the live APIs yet (the build environment could not reach them); unit tests use recorded response shapes. Since built: the scheduled refresh (`bom-refresh.yml`) and distributor BOM upload checks. Still open: McMaster.
 
 Ordered by when the dogfood project will feel the gap.
 
@@ -209,6 +215,19 @@ Ordered by when the dogfood project will feel the gap.
 19. **Requirements traceability** and mass/cost budget checks.
 20. **Remaining skills:** trade study, design review, firmware, bench results, template update. Interactive BOM for hand assembly.
 
+### Release, fab rules and status (built)
+
+Steps 14 to 18 and the `design-review` skill landed together (in the template; tests in `tests/test_release.py`, `test_capabilities.py` and `test_visualdiff.py`).
+
+- **Reuse decisions.** Releases use `gh release` (preinstalled on runners) rather than a release action, git tags and the repo's own history for notes (no changelog generator: GitHub's generated notes can't sort by stage or list decisions and waivers), and the existing `tools/build fab` packages as the assets. Semver libraries sort pre-release labels alphabetically, so `versions.py` orders the stages itself. For the board rules, KiCad's own custom-rules file (`.kicad_dru`) is the mechanism, generated from data files, so `kicad-cli` DRC enforces it with no extra tool; the numbers per vendor are data (`tools/capabilities/*.toml`), with their source and date, and `verified = false` until somebody has compared them with the vendor's page. For BOM uploads, the existing profiles build the files and `bomupload.py` checks them. For distributor lookups the existing `bom-refresh` is reused; the schedule is a workflow.
+- **Release.** Rules and waivers in [change-and-release.md](change-and-release.md#what-the-release-workflow-guarantees). `tools/build release {check|notes|package|changelog} <tag>`; `release.yml` runs `package` on a tag push and `gh release create` (`--prerelease` for stage builds, `--verify-tag`).
+- **Fab rules.** `tools/build rules` writes `electrical/<name>.kicad_dru` and `docs/vendors/capabilities.md` (both documentation outputs, so the bot keeps them fresh); `check board-rules` (layers, size, thickness against the class) and `check printability` (every `*wall_mm` parameter and each part's bounding box against the print process).
+- **Views and walkthrough.** `.github/review.toml` (read only when the PR changed it) chooses up to three views (part or assembly with a named view, the board, or a schematic sheet) with captions, and a walkthrough shown above them. A view that can't be shown is reported in the comment and the automatic pick is used.
+- **Named features.** A part's `features()` returns `{name: shape}`; the note's `Features:` line names them; `check features` keeps the two in step; the viewer lists them and highlights one over the faded part (`#scene=lid&feature=lid.snap_rib`), and the comment names the ones whose geometry overlaps what changed. Features are in the part's frame, so they show on part scenes, not assemblies.
+- **Status.** `tools/status`, with the session-start hook printing the brief form.
+- **Not verified.** None of the GitHub workflows has run on GitHub. The release guarantees that rebuild (`electrical`, `fab`) need `kicad-cli`, which the build environment here doesn't have: the tests cover the git, notes, marking, waiver and packaging logic with `--no-rebuild`. The `.kicad_dru` syntax is written from KiCad's documentation, not run through `kicad-cli`.
+- **Not done.** `release-rules.toml` (stage-specific rules), a per-vendor guide beyond the generated capability table, vendor numbers checked against the live pages, McMaster.
+
 ### Visual review (built)
 
 Steps 10 and 11 landed together, in `template/project/tools/vibecad/` (`visualdiff.py`, `viewer.py`, `raster.py`) and the `preview` and `publish-preview` jobs of `build.yml`.
@@ -217,7 +236,7 @@ Steps 10 and 11 landed together, in `template/project/tools/vibecad/` (`visualdi
 - **PR comment.** At most three images, each a before | after | changes triptych: the best mechanical change first, then the board, then the schematic, then further mechanical changes. Mechanical changes are a boolean diff of the base and head STEP shapes (added green, removed red, unchanged shown faded), from the view in which the changed volume projects largest. A part table, parameter table (`params/system.toml`) and BOM table follow, then a link to the viewer. A change nobody can see gets no image.
 - **Viewer.** After, Before and Changes modes per part or assembly, part visibility, section planes, two-point measure, deep links (`#scene=lid&mode=diff`). It is view-only; comments as a GitHub review are step 21.
 - **Board and schematic tabs.** The viewer also has Board and Schematic tabs that embed [KiCanvas](https://github.com/theacodes/kicanvas) (MIT) on the `.kicad_pcb` and `.kicad_sch` files copied into the site. KiCanvas's single `kicanvas.js` and its two Google Fonts are vendored (like three.js), so the site stays a self-contained static folder with no third-party requests. Hosting stays GitHub Pages per project repo; anyone who doesn't want it public serves the folder locally (`tools/build viewer`, then `python -m http.server -d build/site`).
-- **Not done yet.** Claude-picked views and the written walkthrough (step 18), per-layer board diffs, named-feature highlighting, overlaying two versions with an opacity slider, the PR comment for KiCad-only PRs in the viewer. The renders are orthographic software renders (`raster.py`), not shaded to CAD-viewer quality.
+- **Not done yet.** Per-layer board diffs, overlaying two versions with an opacity slider, the PR comment for KiCad-only PRs in the viewer. The renders are orthographic software renders (`raster.py`), not shaded to CAD-viewer quality.
 
 ### Later: once the loop works
 

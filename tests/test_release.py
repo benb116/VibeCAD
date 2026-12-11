@@ -1,0 +1,189 @@
+"""Versions, release guarantees, notes and status. Git history is built in a temp repo; no KiCad needed
+(the guarantees that rebuild are covered by --no-rebuild here and by the workflow in CI)."""
+import json
+import subprocess
+import sys
+
+import pytest
+from conftest import ANSWER_SETS, TOOLS, git_init, overlay_example, render
+
+from vibecad import versions  # noqa: E402  (conftest puts tools/ on sys.path)
+
+BUILD = [sys.executable, "tools/build"]
+
+
+def sh(cwd, *args):
+    return subprocess.run([*BUILD, *args], cwd=cwd, capture_output=True, text=True)
+
+
+def git(cwd, *args):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True,
+                          capture_output=True, text=True).stdout
+
+
+def commit(cwd, msg):
+    git(cwd, "add", "-A")
+    git(cwd, "commit", "-q", "-m", msg)
+
+
+# ---------------------------------------------------------------- versions
+
+def test_stage_order_is_not_alphabetical():
+    tags = ["v1.0.0", "v1.0.0-pvt.1", "v1.0.0-dvt.2", "v1.0.0-evt.1", "v1.0.0-proto.10", "v1.0.0-proto.2", "v0.9.0", "v1.0.1",
+            "fw-v1.4.0", "latest"]
+    assert [v.tag for v in versions.sort_tags(tags)] == [
+        "v0.9.0", "v1.0.0-proto.2", "v1.0.0-proto.10", "v1.0.0-evt.1", "v1.0.0-dvt.2", "v1.0.0-pvt.1", "v1.0.0", "v1.0.1"]
+
+
+def test_short_form_and_marks():
+    v = versions.parse("v1.0.0-evt.2")
+    assert v.short == "1.0 EVT2" and v.is_prerelease and v.base == "1.0.0"
+    assert versions.parse("v1.0.0").short == "1.0" and versions.parse("v1.2.1").short == "1.2.1"
+    assert versions.marks("REV 1.0  evt2", v)  # spacing and case do not matter
+    assert versions.marks("Widget 1.0 EVT2", v) and versions.marks("1.0 evt2", v)
+    assert not versions.marks("1.0 EVT21", v) and not versions.marks("11.0 EVT2", v)
+    assert versions.marks("v1.0.0-evt.2", v)
+    assert versions.next_build(v).tag == "v1.0.0-evt.3" and versions.next_build(versions.parse("v1.0.0")) is None
+
+
+@pytest.mark.parametrize("bad", ["1.0.0", "v1.0", "v1.0.0-beta.1", "v1.0.0-evt", "v1.0.0-evt.0", "fw-v1.0.0", "v01.0.0x"])
+def test_bad_tags(bad):
+    with pytest.raises(versions.VersionError):
+        versions.parse(bad)
+
+
+# ---------------------------------------------------------------- a project with history
+
+@pytest.fixture()
+def proj(tmp_path):
+    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "firmware_toolchain": "none"})
+    overlay_example(dst)
+    git_init(dst)
+    git(dst, "tag", "v1.0.0-proto.1")
+    f = dst / "params/system.toml"
+    f.write_text(f.read_text().replace("wall_mm = 2.0", "wall_mm = 2.4"))
+    commit(dst, "Thicker walls (#4)")
+    d = next((dst / "docs/decisions").glob("0002-*.md"))
+    d.write_text(d.read_text().replace("status: accepted", "status: accepted").rstrip() + "\n- 2026-12-11: clarified.\n")
+    commit(dst, "Merge pull request #5 from x/y\n\nClarify the standoff decision")
+    return dst
+
+
+def test_notes_and_changelog(proj):
+    git(proj, "tag", "v1.0.0-proto.2")
+    r = sh(proj, "release", "notes", "v1.0.0-proto.2")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Changes since v1.0.0-proto.1" in r.stdout
+    assert "Thicker walls (#4)" in r.stdout and "Clarify the standoff decision (#5)" in r.stdout
+    assert "Marked on the hardware as **1.0 PROTO2**" in r.stdout and "Pre-release" in r.stdout
+    assert "D2" in r.stdout  # the decision file changed
+    log = sh(proj, "release", "changelog").stdout
+    assert log.index("v1.0.0-proto.2") < log.index("v1.0.0-proto.1")  # newest first
+
+
+def test_release_check_rules_and_waivers(proj):
+    r = sh(proj, "release", "check", "v1.0.0-proto.2", "--no-rebuild", "--offline")
+    assert r.returncode == 1
+    assert "[error] marking: no silkscreen text" in r.stdout
+    assert "[error] stale-outputs" in r.stdout  # nothing was ever built in this repo
+    assert "refused" in r.stdout
+    # the mark on the board satisfies the marking rule
+    pcb = next((proj / "electrical").glob("*.kicad_pcb"))
+    pcb.write_text(pcb.read_text().rstrip().rstrip(")") + '\t(gr_text "1.0 PROTO2" (at 110 110) (layer "F.SilkS") (effects (font (size 1 1))))\n)\n')
+    commit(proj, "Mark the board")
+    r = sh(proj, "release", "check", "v1.0.0-proto.2", "--no-rebuild", "--offline")
+    assert "marking" not in r.stdout
+    # a decision waives the remaining rule for this one release
+    (proj / "docs/decisions/0009-waive-stale.md").write_text(
+        "---\nid: D9\ntitle: Release proto 2 with stale outputs\nstatus: accepted\ndate: 2026-12-11\nwaives: [stale-outputs]\n"
+        "release: v1.0.0-proto.2\n---\n\n## Decision\n\nShip it.\n\n## Why\n\nBench only.\n")
+    commit(proj, "Waive")
+    r = sh(proj, "release", "check", "v1.0.0-proto.2", "--no-rebuild", "--offline")
+    assert r.returncode == 0, r.stdout
+    assert "[waived] stale-outputs" in r.stdout and "waived by D9" in r.stdout
+    notes = sh(proj, "release", "notes", "v1.0.0-proto.2").stdout
+    assert "## Waivers" in notes and "`stale-outputs` waived by D9" in notes
+    # the waiver is for that tag only
+    r = sh(proj, "release", "check", "v1.0.0-proto.3", "--no-rebuild", "--offline")
+    assert r.returncode == 1 and "[error] stale-outputs" in r.stdout
+
+
+def test_waiver_decisions_are_linted(proj):
+    (proj / "docs/decisions/0009-bad.md").write_text(
+        "---\nid: D9\ntitle: Bad\nstatus: accepted\ndate: 2026-12-11\nwaives: [vibes]\n---\n\n## Decision\n\nx\n")
+    r = sh(proj, "check", "decisions")
+    assert r.returncode == 1
+    assert "vibes" in r.stdout and "needs release" in r.stdout
+
+
+def test_release_refuses_a_tag_off_main(proj):
+    git(proj, "checkout", "-q", "-b", "feature")
+    (proj / "x.txt").write_text("x")
+    commit(proj, "wip")
+    git(proj, "checkout", "-q", "main")
+    git(proj, "tag", "v1.0.0-proto.3", "feature")
+    r = sh(proj, "release", "check", "v1.0.0-proto.3", "--ref", "feature", "--no-rebuild", "--offline")
+    assert "[error] branch" in r.stdout and "[error] tag" not in r.stdout
+    r = sh(proj, "release", "check", "v1.0.0-wip", "--no-rebuild", "--offline")
+    assert "[error] tag" in r.stdout and "not a hardware version tag" in r.stdout
+
+
+def test_package_collects_flat_named_assets(proj):
+    from vibecad import config, release
+
+    cfg = config.load(proj)
+    (proj / "generated").mkdir(exist_ok=True)
+    (proj / "generated/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,R_0603,1,RC0603\n")
+    (proj / "build/fab/jlcpcb").mkdir(parents=True)
+    (proj / "build/fab/jlcpcb/gerbers.zip").write_bytes(b"PK")
+    (proj / "build/fab/jlcpcb/MANIFEST.json").write_text("{}")
+    out = release.package(proj, cfg, "v1.0.0-proto.1")
+    names = sorted(p.name for p in out.iterdir())
+    assert "widget-v1.0.0-proto.1-jlcpcb-gerbers.zip" in names
+    assert "widget-v1.0.0-proto.1-bom.csv" in names and "RELEASE-NOTES.md" in names
+    manifest = json.loads((out / "widget-v1.0.0-proto.1-release.json").read_text())
+    assert manifest["prerelease"] and manifest["short"] == "1.0 PROTO1" and manifest["files"]
+
+
+def test_status_reports_lines_blockers_and_waivers(proj):
+    git(proj, "tag", "v1.0.0-proto.2", "HEAD~1")
+    git(proj, "checkout", "-q", "-b", "release/1.x", "v1.0.0-proto.1")
+    (proj / "fix.txt").write_text("fix")
+    commit(proj, "Production fix (#7)")
+    git(proj, "checkout", "-q", "main")
+    (proj / "docs/decisions/0009-waive.md").write_text(
+        "---\nid: D9\ntitle: Waive stock\nstatus: accepted\ndate: 2026-12-11\nwaives: [stock]\nrelease: v1.0.0-proto.3\n---\n\n## Decision\n\nx\n")
+    commit(proj, "Waiver (#8)")
+    r = subprocess.run([sys.executable, "tools/status"], cwd=proj, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    out = r.stdout
+    assert "main: last v1.0.0-proto.2 (1.0 PROTO2)" in out
+    assert "release/1.x: last v1.0.0-proto.1" in out
+    assert "Production fix (#7)" in out and "fixes here that main does not have" in out
+    assert "the next build (v1.0.0-proto.3)" in out and "No," in out
+    assert "D9 waives stock for v1.0.0-proto.3" in out
+    brief = subprocess.run([sys.executable, "tools/status", "--brief"], cwd=proj, capture_output=True, text=True).stdout
+    assert 0 < len(brief) < len(out) and "Not checked here" not in brief
+    js = json.loads(subprocess.run([sys.executable, "tools/status", "--json"], cwd=proj, capture_output=True, text=True).stdout)
+    assert js["next_tag"] == "v1.0.0-proto.3" and js["waivers"][0]["open"]
+
+
+def test_session_hook_and_workflows_are_in_the_template(proj):
+    settings = json.loads((proj / ".claude/settings.json").read_text())
+    cmd = settings["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+    assert "tools/status" in cmd and "--brief" in cmd and cmd.endswith("|| true")
+    for wf in ("release", "fab", "bom-refresh"):
+        text = (proj / f".github/workflows/{wf}.yml").read_text()
+        assert "ghcr.io/" in text and "[[" not in text
+    rel = (proj / ".github/workflows/release.yml").read_text()
+    assert "release package" in rel and "--prerelease" in rel and "--verify-tag" in rel
+    for s in ("release", "status", "design-review", "pr-walkthrough"):
+        assert (proj / f".claude/skills/{s}/SKILL.md").read_text().startswith("---\nname: " + s)
+
+
+def test_review_file_does_not_trigger_a_full_rebuild():
+    from vibecad import changes
+
+    assert not any(changes.classify([".github/review.toml"]).values())
+    assert all(changes.classify([".github/workflows/build.yml"]).values())
+    assert all(changes.classify(["tools/capabilities/jlcpcb.toml"]).values())

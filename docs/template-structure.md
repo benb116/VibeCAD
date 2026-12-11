@@ -87,6 +87,7 @@ my-widget/
 
   electrical/
     <name>.kicad_pro/.kicad_sch/.kicad_pcb    source of truth
+    <name>.kicad_dru        design rules of the chosen board house's class (generated from tools/capabilities)
     lib/                    project symbols, footprints, 3D models
     checks.toml             accepted DRC findings, each with a reason
     datasheets/README.md    links (PDFs git-ignored)
@@ -104,18 +105,22 @@ my-widget/
     status                  release status: what's unreleased on each line, and whether the next release would pass
     build                   one entry point: `tools/build {electrical|mechanical|firmware|docs|viewer|diff|fab} [--for <profile>]`
     profiles/               fab export profiles per vendor, one TOML each (jlcpcb-pcba, pcbway, digikey-bom, jlc3dp, ...); `tools/build fab --list`
+    capabilities/           what each board house and print service can make, one TOML each (classes, minimums, source and date);
+                            feeds `electrical/<name>.kicad_dru`, `docs/vendors/capabilities.md` and the board and printability checks
 
   .claude/
     skills/                 kickoff, trade-study, part-selection, schematic, mechanical, firmware,
                             design-review, release, bench-results, status
     settings.json           session-start hook that prints `tools/status`
   .github/
-    release-rules.toml      optional extra release rules per stage (waivable by a decision)
+    release-rules.toml      optional extra release rules per stage (waivable by a decision); not built yet
+    review.toml             the PR's picked views and walkthrough for the visual diff comment (pr-walkthrough skill)
     outputs.toml            every generated file: kind (docs | fab), inputs, command
     workflows/
       build.yml             checks + documentation outputs on every PR and push, only for what changed;
                             also the visual diff comment (2-3 images + link to the viewer) and the Pages preview
       fab.yml               fab packages on a `fab` label or a manual run
+      bom-refresh.yml       weekly stock, price and lifecycle refresh; keeps a "BOM health" issue current
       preview-cleanup.yml   removes a closed PR's published preview
       release.yml           on a version tag: rebuild everything, verify, publish a GitHub Release
     pull_request_template.md   what changed physically, requirements touched, decisions added

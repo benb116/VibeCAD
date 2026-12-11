@@ -16,7 +16,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from . import electrical, mechanical
+from . import bomupload, electrical, mechanical
 from . import profiles as P
 from .pcb import _kid, _kids, parse_sexpr
 from .report import Finding
@@ -100,7 +100,7 @@ def _natural(ref: str):
     return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", ref)]
 
 
-def _bom(exe, sch, out: Path, s: P.Bom) -> list[Finding]:
+def _bom(root: Path, exe, sch, out: Path, s: P.Bom, profile: str = "") -> list[Finding]:
     out.mkdir(parents=True, exist_ok=True)
     f = out / s.filename
     cmd = [exe, "sch", "export", "bom", "--fields", ",".join(c.field for c in s.columns),
@@ -109,16 +109,7 @@ def _bom(exe, sch, out: Path, s: P.Bom) -> list[Finding]:
     if s.exclude_dnp:
         cmd.append("--exclude-dnp")
     _run([*cmd, str(sch)])
-    findings = []
-    rows = list(csv.DictReader(f.open(newline="")))
-    for c in (c for c in s.columns if c.required):
-        missing = [r for r in rows if not (r.get(c.header) or "").strip()]
-        if missing:
-            refs = ", ".join((r.get("Designator") or r.get("Refs") or "?") for r in missing[:5])
-            findings.append(Finding(NAME, f"{f.name}: {len(missing)} of {len(rows)} lines have no {c.field!r} "
-                                    f"(set the field on the symbols): {refs}{'...' if len(missing) > 5 else ''}",
-                                    "warning"))
-    return findings
+    return bomupload.check(root, s, f, profile)
 
 
 def _mechanical(root: Path, out: Path, s: P.Mechanical) -> list[Finding]:
@@ -183,7 +174,7 @@ def build_profile(root: Path, prof: P.Profile) -> list[Finding]:
         elif s.type == "pos":
             findings += _pos(exe, pcb, out, s)
         elif s.type == "bom":
-            findings += _bom(exe, sch, out, s)
+            findings += _bom(root, exe, sch, out, s, prof.name)
         elif s.type == "mechanical":
             findings += _mechanical(root, out, s)
         elif s.type == "copy":

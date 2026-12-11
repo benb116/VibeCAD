@@ -5,7 +5,8 @@ import re
 import subprocess
 from pathlib import Path
 
-ALL = r"^(tools/|\.github/|project\.toml$)"
+# the PR review file only feeds the visual diff comment: it must not make CI rebuild everything
+ALL = r"^(tools/|\.github/(?!review\.toml$)|project\.toml$)"
 DOMAINS = {
     "kicad": r"^(electrical/|params/system\.toml$)",
     "mech": r"^(mechanical/|params/system\.toml$|electrical/)",

@@ -1,0 +1,31 @@
+title = "JLC3DP printed parts"
+vendor = "JLC3DP"
+kind = "print"
+source = "https://jlc3dp.com/"
+as_of = "2026-12-11"
+# Typical values per process, conservative. Not compared with the live material pages (see jlcpcb.toml).
+verified = false
+
+[[process]]
+name = "mjf-nylon"
+description = "Multi Jet Fusion, PA12 nylon: functional parts, snap fits, no supports"
+min_wall_mm = 0.8
+min_feature_mm = 0.5
+hole_tolerance_mm = 0.3
+build_volume_mm = [380, 284, 380]
+
+[[process]]
+name = "sla-resin"
+description = "Resin (SLA): fine detail, smooth surface, more brittle"
+min_wall_mm = 0.6
+min_feature_mm = 0.3
+hole_tolerance_mm = 0.15
+build_volume_mm = [400, 400, 300]
+
+[[process]]
+name = "fdm"
+description = "FDM: cheap and quick, visible layers"
+min_wall_mm = 1.2
+min_feature_mm = 0.8
+hole_tolerance_mm = 0.3
+build_volume_mm = [250, 250, 250]

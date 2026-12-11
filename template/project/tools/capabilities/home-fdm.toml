@@ -1,0 +1,16 @@
+title = "Your own FDM printer"
+vendor = "home"
+kind = "print"
+source = "your printer's manual and your own test prints"
+as_of = "2026-12-11"
+# A generic 0.4 mm nozzle printer. Edit these to match yours (and your test prints): they feed the
+# wall and build-volume checks. Three perimeters of 0.4 mm make the 1.2 mm wall.
+verified = false
+
+[[process]]
+name = "fdm"
+description = "FDM, 0.4 mm nozzle, 0.2 mm layers"
+min_wall_mm = 1.2
+min_feature_mm = 0.8
+hole_tolerance_mm = 0.25     # printed holes come out this much small; size mating holes up by it
+build_volume_mm = [220, 220, 250]

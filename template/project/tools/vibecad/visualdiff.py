@@ -35,6 +35,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from . import render as rnd  # noqa: E402
+from . import review as review_mod  # noqa: E402
 
 MAX_IMAGES = 3
 TOL_MM3 = 1e-3          # volume below which a boolean result is numerical noise
@@ -389,6 +390,10 @@ class Result:
     bom: list = field(default_factory=list)
     board_changed: float = 0.0
     schematic_pages: list = field(default_factory=list)
+    walkthrough: str = ""                 # from .github/review.toml
+    notes: list[str] = field(default_factory=list)   # problems with that file
+    picked: bool = False                  # the images are the author's picks, not the automatic ones
+    touched: dict = field(default_factory=dict)      # scene -> named features whose geometry the change overlaps
 
 
 def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print) -> Result:
@@ -420,37 +425,45 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print) -> 
         sch = _schematic_candidate(root, base_ref)
         res.board_changed = pcb[0] if pcb else 0.0
 
-        picks: list[tuple[str, object]] = []
-        if mech:
-            picks.append(("mech", mech[0]))
-        if pcb and pcb[0] > 0.0005:
-            picks.append(("pcb", pcb))
-        if sch:
-            picks.append(("sch", sch))
-        for s in mech[1:]:
-            if len(picks) >= MAX_IMAGES:
-                break
-            picks.append(("mech", s))
+        loaded = review_mod.load(root, base_ref)
+        res.notes = list(loaded.notes)
+        res.walkthrough = loaded.review.walkthrough if loaded.review else ""
+        picks = _picked(root, base_ref, loaded, res.scenes, pcb, res.notes) if loaded.review and loaded.review.view else []
+        res.picked = bool(picks)
+        if not picks:
+            if mech:
+                picks.append(("mech", mech[0], None, ""))
+            if pcb and pcb[0] > 0.0005:
+                picks.append(("pcb", pcb, None, ""))
+            if sch:
+                picks.append(("sch", sch, None, ""))
+            for s in mech[1:]:
+                if len(picks) >= MAX_IMAGES:
+                    break
+                picks.append(("mech", s, None, ""))
         picks = picks[:MAX_IMAGES]
-        for i, (kind, item) in enumerate(picks, 1):
+        for i, (kind, item, view_opt, why) in enumerate(picks, 1):
             name = f"diff-{i}.png"
             if kind == "mech":
-                view = mech_image(item, base_scenes.get(item.name, {}), head_scenes.get(item.name, {}), out / name)
+                view = mech_image(item, base_scenes.get(item.name, {}), head_scenes.get(item.name, {}), out / name, view_opt)
                 res.images.append({"file": name, "kind": "mechanical", "title": item.name, "view": view,
-                                   "caption": f"{item.name}: {_one_line(item)}"})
+                                   "caption": why or f"{item.name}: {_one_line(item)}"})
             elif kind == "pcb":
                 share, before, after = item
                 raster_image("Board, top", before, after, "render", out / name)
                 res.images.append({"file": name, "kind": "board", "title": "board top",
-                                   "caption": f"Board top render: {share * 100:.1f}% of pixels changed (red)"})
+                                   "caption": why or f"Board top render: {share * 100:.1f}% of pixels changed (red)"})
             else:
                 share, page, before, after, count = item
                 raster_image(f"Schematic, sheet {page + 1}", before, after, "ink", out / name)
                 res.images.append({"file": name, "kind": "schematic", "title": f"sheet {page + 1}",
-                                   "caption": f"Schematic sheet {page + 1} of {count}: new ink green, removed ink red"})
-        # Viewer with before/after/changes models.
+                                   "caption": why or f"Schematic sheet {page + 1} of {count}: new ink green, removed ink red"})
+        # Named features the change touches, then the viewer with before/after/changes models.
+        features = mechanical.load_features(root, log=lambda *_: None)
+        touched = touched_features(res.scenes, features)
+        res.touched = touched
         viewer.build_site(root, out, head_scenes=head_scenes, base_scenes=base_scenes,
-                          changes=res.scenes, base_label=base_sha)
+                          changes=res.scenes, base_label=base_sha, features=features, touched=touched)
     finally:
         remove_worktree(root, wt)
 
@@ -462,6 +475,9 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print) -> 
                     "nodes": [{"name": n.name, "kind": n.kind, "added_mm3": n.added_vol,
                                "removed_mm3": n.removed_vol, "moved_mm": n.moved_mm} for n in s.nodes]}
                    for s in res.scenes],
+        "walkthrough": res.walkthrough,
+        "picked_views": res.picked,
+        "touched_features": res.touched,
         "params": [{"key": k, "before": a, "after": b} for k, a, b in res.params],
         "bom": [{"line": k, "before": a, "after": b} for k, a, b in res.bom],
     }, indent=2, default=str))
@@ -493,7 +509,7 @@ def _pcb_candidate(root: Path, base_ref: str):
     return (share, before, after) if share > 0 else None
 
 
-def _schematic_candidate(root: Path, base_ref: str):
+def _schematic_candidate(root: Path, base_ref: str, only_page: int | None = None):
     f = root / SCHEMATIC_PDF
     old = show(root, base_ref, SCHEMATIC_PDF)
     if not old or not f.exists():
@@ -502,6 +518,8 @@ def _schematic_candidate(root: Path, base_ref: str):
     blank = np.full((10, 10, 3), 255, dtype=np.uint8)
     best = None
     for i in range(max(len(a), len(b))):
+        if only_page is not None and i != only_page:
+            continue
         before, after = (b[i] if i < len(b) else blank), (a[i] if i < len(a) else blank)
         _, share = pixel_diff(before, after, "ink")
         if share > 0.0002 and (best is None or share > best[0]):
@@ -509,8 +527,65 @@ def _schematic_candidate(root: Path, base_ref: str):
     return best
 
 
+def _picked(root: Path, base_ref: str, loaded, scenes: list[SceneChange], pcb, notes: list[str]) -> list:
+    """Picks from .github/review.toml, in the author's order. A view that cannot be shown is noted and skipped."""
+    by_name = {s.name: s for s in scenes}
+    picks: list = []
+    for v in loaded.review.view[:review_mod.MAX_VIEWS]:
+        if v.view and v.view not in rnd.VIEWS:
+            v = v.model_copy(update={"view": None})
+        if v.kind == "mechanical":
+            sc = by_name.get(v.scene or "")
+            if sc is None:
+                notes.append(f"view of `{v.scene}`: no part or assembly of that name changed (changed: "
+                             f"{', '.join(f'`{n}`' for n in by_name) or 'none'}); skipped")
+                continue
+            picks.append(("mech", sc, v.view, v.caption))
+        elif v.kind == "board":
+            if pcb is None:
+                notes.append("board view: the board render did not change; skipped")
+                continue
+            picks.append(("pcb", pcb, None, v.caption))
+        else:
+            item = _schematic_candidate(root, base_ref, v.sheet - 1 if v.sheet else None)
+            if item is None:
+                notes.append(f"schematic view{f' of sheet {v.sheet}' if v.sheet else ''}: nothing changed there; skipped")
+                continue
+            picks.append(("sch", item, None, v.caption))
+    return picks
+
+
+def touched_features(scenes: list[SceneChange], features: dict[str, dict]) -> dict[str, list[str]]:
+    """Named features whose bounding box overlaps added or removed volume of the same part (part scenes only:
+    a feature is in the part's own frame)."""
+    out: dict[str, list[str]] = {}
+    for sc in scenes:
+        feats = features.get(sc.name)
+        if not feats:
+            continue
+        boxes = [s.bounding_box() for n in sc.nodes for s in (n.added, n.removed) if s is not None]
+        moved = any(n.kind == "moved" for n in sc.nodes)
+        hit = []
+        for name, shape in feats.items():
+            fb = shape.bounding_box()
+            if moved or any(_overlap(fb, b) for b in boxes):
+                hit.append(name)
+        if hit:
+            out[sc.name] = hit
+    return out
+
+
+def _overlap(a, b, tol: float = 1e-6) -> bool:
+    return (a.min.X <= b.max.X + tol and b.min.X <= a.max.X + tol and a.min.Y <= b.max.Y + tol and b.min.Y <= a.max.Y + tol
+            and a.min.Z <= b.max.Z + tol and b.min.Z <= a.max.Z + tol)
+
+
 def summary(res: Result, base_sha: str, url_base: str) -> str:
     lines = ["### Visual diff", ""]
+    if res.walkthrough:
+        lines += ["**What changed and why**", "", res.walkthrough, ""]
+    if res.notes:
+        lines += ["> " + n for n in res.notes] + [""]
     if not (res.images or res.scenes or res.params or res.bom):
         return ("### Visual diff\n\nNo visible change to the parts, board, schematic, parameters or BOM "
                 f"since `{base_sha}`.\n")
@@ -524,6 +599,10 @@ def summary(res: Result, base_sha: str, url_base: str) -> str:
                 lines.append(f"| {s.name}{'' if s.name == n.name else ' / ' + n.name} | {what} | "
                              f"{n.added_vol:.0f} mm³ | {n.removed_vol:.0f} mm³ |")
         lines.append("")
+    if res.touched:
+        lines += ["**Named features touched**", ""]
+        lines += [f"- `{scene}`: " + ", ".join(f"`{n}`" for n in names) for scene, names in sorted(res.touched.items())]
+        lines.append("")
     if res.params:
         lines += ["**Parameters**", "", "| Key | Before | After |", "| --- | --- | --- |"]
         lines += [f"| `{k}` | {_fmt(a)} | {_fmt(b)} |" for k, a, b in res.params]
@@ -532,8 +611,11 @@ def summary(res: Result, base_sha: str, url_base: str) -> str:
         lines += ["**BOM**", "", "| Line (value, footprint, MPN) | Before | After |", "| --- | --- | --- |"]
         lines += [f"| {k} | {a} | {b} |" for k, a, b in res.bom]
         lines.append("")
-    first = res.scenes[0].name if res.scenes else ""
-    link = f"{url_base}index.html" + (f"#scene={first}&mode=changes" if first else "")
+    # Open on a scene where a named feature changed when there is one, else on the first changed scene.
+    first = next((sc.name for sc in res.scenes if sc.name in res.touched), res.scenes[0].name if res.scenes else "")
+    link = f"{url_base}index.html" + (f"#scene={first}&mode=diff" if first else "")
+    if first in res.touched:
+        link += f"&feature={res.touched[first][0]}"
     lines += [f"[Open the 3D viewer]({link}) to orbit, section, measure and compare before and after "
               f"(base `{base_sha}`).", ""]
     return "\n".join(lines)

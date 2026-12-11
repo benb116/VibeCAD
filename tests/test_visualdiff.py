@@ -183,3 +183,128 @@ def test_viewer_in_a_browser(served):
         assert [e for e in errors if "404" not in e] == []
         assert not [e for e in errors if "404" in e][2:]
         b.close()
+
+
+# ---------------------------------------------------------------- picked views, walkthrough, named features
+
+def write_review(proj, text):
+    (proj / ".github").mkdir(exist_ok=True)
+    (proj / ".github/review.toml").write_text(text)
+
+
+def test_review_views_and_walkthrough_replace_the_automatic_pick(proj):
+    change_geometry(proj)
+    write_review(proj, '''walkthrough = """
+Walls are thicker (D2). Look at the base first.
+"""
+
+[[view]]
+scene = "base"
+view = "iso-back"
+caption = "Thicker walls seen from behind"
+
+[[view]]
+scene = "lid"
+caption = "The lid grew to match"
+
+[[view]]
+scene = "nonexistent"
+caption = "x"
+''')
+    r = sh(proj, "diff", "--base", "HEAD", "--out", "build/site")
+    assert r.returncode == 0, r.stdout + r.stderr
+    data = json.loads((proj / "build/site/diff.json").read_text())
+    assert data["picked_views"] and data["walkthrough"].startswith("Walls are thicker")
+    assert [(i["title"], i["view"]) for i in data["images"]][0] == ("base", "iso-back")
+    assert [i["caption"] for i in data["images"]] == ["Thicker walls seen from behind", "The lid grew to match"]
+    md = (proj / "build/site/summary.md").read_text()
+    assert md.index("What changed and why") < md.index("diff-1.png")
+    assert "Walls are thicker (D2)" in md and "no part or assembly of that name changed" in md and "Thicker walls seen from behind" in md
+
+
+def test_review_file_is_ignored_unless_the_pr_changed_it(proj):
+    write_review(proj, 'walkthrough = "old story"\n[[view]]\nscene = "lid"\ncaption = "old"\n')
+    commit(proj, "review of an earlier PR")
+    change_geometry(proj)
+    r = sh(proj, "diff", "--base", "HEAD", "--out", "build/site")
+    assert r.returncode == 0, r.stdout + r.stderr
+    data = json.loads((proj / "build/site/diff.json").read_text())
+    assert not data["picked_views"] and data["walkthrough"] == ""
+    assert "old story" not in (proj / "build/site/summary.md").read_text()
+
+
+def test_bad_review_file_falls_back_and_says_so(proj):
+    change_geometry(proj)
+    write_review(proj, '[[view]]\nsceen = "typo"\n')
+    r = sh(proj, "diff", "--base", "HEAD", "--out", "build/site")
+    assert r.returncode == 0, r.stdout + r.stderr
+    md = (proj / "build/site/summary.md").read_text()
+    assert "using the automatic views" in md and "diff-1.png" in md
+    assert sh(proj, "check", "review").returncode == 0  # a warning, never a failure
+    write_review(proj, '[[view]]\nscene = "lid"\nview = "sideways"\n')
+    assert "sideways" in sh(proj, "check", "review").stdout
+
+
+def test_features_lint(proj):
+    assert sh(proj, "check", "features").stdout.strip() == ""
+    lid = proj / "mechanical/parts/lid.py"
+    t = lid.read_text()
+    lid.write_text(t.replace("Features: lid.plate.", "Features: lid.plate, lid.snap_rib."))
+    out = sh(proj, "check", "features").stdout
+    assert "the note names lid.snap_rib but features() does not return it" in out
+    lid.write_text(t.replace('return {"lid.plate": build()}', 'return {"lid.plate": build(), "lid.vent": build()}'))
+    assert "features() returns lid.vent but the note" in sh(proj, "check", "features").stdout
+    lid.write_text(t.replace("\n\ndef features():\n    return {\"lid.plate\": build()}\n", "\n"))
+    assert "has no features()" in sh(proj, "check", "features").stdout
+    lid.write_text('import params\nfrom build123d import Box\n\ndef build():\n    return Box(1, 1, 1)\n')
+    assert "no design-intent note" in sh(proj, "check", "features").stdout
+
+
+def test_viewer_manifest_has_features_and_diff_names_the_ones_touched(proj):
+    change_geometry(proj)
+    r = sh(proj, "diff", "--base", "HEAD", "--out", "build/site")
+    assert r.returncode == 0, r.stdout + r.stderr
+    site = proj / "build/site"
+    manifest = json.loads((site / "manifest.json").read_text())
+    base = next(s for s in manifest["scenes"] if s["name"] == "base")
+    assert [f["name"] for f in base["features"]] == ["base.standoff", "base.cavity"]
+    assert (site / "models/head/base.features.glb").stat().st_size > 500
+    assert any(f["touched"] for f in base["features"])  # the cavity grew
+    md = (site / "summary.md").read_text()
+    assert "Named features touched" in md and "`base.cavity`" in md
+    assert "mode=diff&feature=" in md and "mode=changes" not in md
+
+
+def test_feature_highlight_in_a_browser(served):
+    pw = pytest.importorskip("playwright.sync_api")
+    with pw.sync_playwright() as p:
+        try:
+            b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None, args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        except Exception as ex:
+            pytest.skip(f"no chromium: {ex}")
+        page = b.new_page(viewport={"width": 1200, "height": 800})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.goto(served + "#scene=base&mode=head")
+        page.wait_for_function("window.__viewer && window.__viewer.group.children.length === 1", timeout=20000)
+        assert page.is_visible("#featuresec")
+        names = page.eval_on_selector_all("#features button", "bs => bs.map(b => b.dataset.feature)")
+        assert names == ["base.standoff", "base.cavity"]
+        assert page.inner_text("button[data-feature='base.cavity']").endswith("changed")
+        assert page.evaluate("window.__viewer.overlay.children.length") == 0
+        page.click("button[data-feature='base.standoff']")
+        page.wait_for_function("window.__viewer.overlay.children.length === 1", timeout=10000)
+        # the other feature's meshes are hidden, the part is faded behind it, and the choice is in the link
+        shown = page.evaluate("(() => { let n = 0; window.__viewer.overlay.traverse(o => { if (o.isMesh && o.visible) n++; }); return n; })()")
+        assert shown >= 4  # four standoffs
+        assert page.evaluate("(() => { let o = 1; window.__viewer.group.traverse(m => { if (m.isMesh) o = Math.min(o, m.material.opacity); }); return o; })()") < 0.5
+        assert "feature=base.standoff" in page.url
+        page.click("button[data-feature='base.standoff']")
+        page.wait_for_function("window.__viewer.overlay.children.length === 0")
+        # a link opens with the feature already highlighted
+        page.goto(served + "#scene=base&mode=diff&feature=base.cavity")
+        page.reload()
+        page.wait_for_function("window.__viewer.overlay.children.length === 1", timeout=20000)
+        assert [e for e in errors if "404" not in e] == []
+        b.close()

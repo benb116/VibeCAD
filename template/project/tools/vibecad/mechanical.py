@@ -6,9 +6,11 @@ built part and ``ctx.board`` the board STEP from the electrical build (or None).
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib.util
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -130,3 +132,87 @@ def render_all(root: Path, parts: dict, assemblies: dict, log=print) -> None:
     for name, shapes in assemblies.items():
         render(shapes, out / f"assembly-{name}.png")
         log(f"render: assembly {name}")
+
+
+# ---------------------------------------------------------------- named features
+
+def declared_features(doc: str | None, part: str) -> list[str]:
+    """Feature names in the design-intent note's `Features:` paragraph: tokens like `lid.snap_rib` that start with the part name."""
+    if not doc:
+        return []
+    names: list[str] = []
+    grab = False
+    for line in doc.splitlines():
+        s = line.strip()
+        if s.startswith("Features:"):
+            grab, s = True, s[len("Features:"):]
+        elif not s or re.match(r"^[A-Z][\w ]*:", s):
+            grab = False
+        if grab:
+            names += re.findall(rf"\b{re.escape(part)}\.[a-z][a-z0-9_]*\b", s)
+    return list(dict.fromkeys(names))
+
+
+def _features_keys(tree: ast.Module) -> list[str] | None:
+    """String keys of the dict that `features()` returns, when it is a literal; None when it cannot be read statically."""
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "features":
+            for r in ast.walk(node):
+                if isinstance(r, ast.Return) and isinstance(r.value, ast.Dict):
+                    keys = [k.value for k in r.value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+                    if len(keys) == len(r.value.keys):
+                        return keys
+            return None
+    return []  # no features(): empty, but present
+
+
+def has_features_function(tree: ast.Module) -> bool:
+    return any(isinstance(n, ast.FunctionDef) and n.name == "features" for n in tree.body)
+
+
+def check_features(root: Path) -> list[Finding]:
+    """The design-intent convention, offline (no CAD kernel): every part has an intent note; the features it names
+    (`Features: lid.snap_rib, ...`) exist in `features()` so the viewer can highlight them, and the other way round."""
+    out: list[Finding] = []
+    for f in part_files(root):
+        rel = f.relative_to(root)
+        tree = ast.parse(f.read_text())
+        doc = ast.get_docstring(tree)
+        if not doc:
+            out.append(Finding("features", f"{rel} has no design-intent note (module docstring: what the part does, its features, what drives them)", "warning"))
+            continue
+        declared = declared_features(doc, f.stem)
+        keys = _features_keys(tree) if has_features_function(tree) else None
+        if declared and not has_features_function(tree):
+            out.append(Finding("features", f"{rel} names features ({', '.join(declared)}) but has no features(): "
+                               "add `def features(): return {name: shape}` so the viewer can highlight them", "warning"))
+        elif keys is not None:
+            for k in keys:
+                if not k.startswith(f"{f.stem}."):
+                    out.append(Finding("features", f"{rel}: feature {k!r} should be named {f.stem}.<feature>", "warning"))
+            for n in declared:
+                if n not in keys:
+                    out.append(Finding("features", f"{rel}: the note names {n} but features() does not return it", "warning"))
+            for k in keys:
+                if k not in declared:
+                    out.append(Finding("features", f"{rel}: features() returns {k} but the note's `Features:` line does not name it", "warning"))
+    return out
+
+
+def load_features(root: Path, log=print) -> dict[str, dict]:
+    """{part: {feature name: shape}} from each part's optional `features()`, in the part's own frame.
+    A feature is the geometry the name stands for (the standoff solids, the rib's volume): the viewer highlights it."""
+    _sys_path(root)
+    out: dict[str, dict] = {}
+    for f in part_files(root):
+        mod = _load_module(f, "part")
+        if not hasattr(mod, "features"):
+            continue
+        try:
+            feats = {k: v for k, v in mod.features().items() if v is not None}
+        except Exception as e:  # a broken features() must not break the viewer
+            log(f"features: {f.stem}: features() failed: {e}")
+            continue
+        if feats:
+            out[f.stem] = feats
+    return out

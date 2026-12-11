@@ -1,0 +1,77 @@
+# Stock, price and lifecycle of every MPN on the BOM, refreshed weekly and on demand.
+#
+# Writes build/sourcing/bom-status.{md,json} (kept as a run artifact for 90 days; releases attach
+# their own snapshot) and keeps one issue titled "BOM health" up to date when a part is out of stock,
+# EOL or over the cost target. Closes the issue when everything is fine again.
+# Needs the distributor secrets of docs/vendors/sourcing.md; without them only LCSC (keyless) is checked.
+
+name: BOM refresh
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"      # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+  issues: write
+
+concurrency:
+  group: bom-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    container:
+      image: [[ dev_image ]]
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DIGIKEY_CLIENT_ID: ${{ secrets.DIGIKEY_CLIENT_ID }}
+      DIGIKEY_CLIENT_SECRET: ${{ secrets.DIGIKEY_CLIENT_SECRET }}
+      MOUSER_API_KEY: ${{ secrets.MOUSER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Refresh
+        id: refresh
+        run: |
+          set +e
+          tools/build bom-refresh | tee build/refresh.log
+          echo "status=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: bom-status
+          path: |
+            build/sourcing/
+            build/refresh.log
+          retention-days: 90
+          if-no-files-found: ignore
+
+      - name: Keep the BOM health issue current
+        run: |
+          set -euo pipefail
+          title="BOM health"
+          num=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+                  --jq "[.[] | select(.title == \"$title\" and (.pull_request | not))][0].number // empty")
+          if [ "${{ steps.refresh.outputs.status }}" = "0" ]; then
+            [ -n "$num" ] && gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$num" -f state=closed >/dev/null
+            exit 0
+          fi
+          { echo "Weekly refresh of ${GITHUB_SHA::7} found problems:"; echo; echo '```'
+            grep -E '^\[(error|warning)\]' build/refresh.log || true
+            echo '```'; echo
+            echo "Full table: the \`bom-status\` artifact of [this run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          } > issue.md
+          if [ -n "$num" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$num" -F body=@issue.md >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -F body=@issue.md >/dev/null
+          fi

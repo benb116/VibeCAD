@@ -1,0 +1,90 @@
+# Fab packages (Gerbers, drill, placement, BOM uploads, print files) for a quote, before any release.
+#
+# Runs when a pull request gets the "fab" label, or by hand (Actions > Fab packages > Run workflow).
+# The packages are a run artifact (build/fab/<profile>/ with a MANIFEST.json of file hashes and the
+# commit) and a short comment on the PR with where to upload each one. Nothing is committed.
+# Releases build the same packages (release.yml).
+
+name: Fab packages
+
+on:
+  pull_request:
+    types: [labeled, synchronize]
+  workflow_dispatch:
+    inputs:
+      profiles:
+        description: Profiles to build, space separated (empty: the project's [fab] packages). See `tools/build fab --list`.
+        required: false
+        default: ""
+
+concurrency:
+  group: fab-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+  pull-requests: write
+
+jobs:
+  fab:
+    # on a PR: only with the label (a new push keeps rebuilding while the label stays)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       contains(github.event.pull_request.labels.*.name, 'fab'))
+    runs-on: ubuntu-24.04
+    container:
+      image: [[ dev_image ]]
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PROFILES: ${{ inputs.profiles }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Build the packages
+        run: |
+          args=""
+          for p in $PROFILES; do args="$args --for $p"; done
+          # shellcheck disable=SC2086
+          tools/build fab $args
+
+      - uses: actions/upload-artifact@v6
+        id: art
+        with:
+          name: fab-packages
+          path: build/fab
+          if-no-files-found: error
+
+      - name: Comment on the PR
+        if: env.PR != ''
+        run: |
+          set -euo pipefail
+          marker='<!-- vibecad-fab -->'
+          {
+            echo "$marker"
+            echo "### Fab packages for ${GITHUB_SHA::7}"
+            echo
+            echo "Download: [fab-packages](${{ steps.art.outputs.artifact-url }}) (this run's artifact)."
+            echo
+            echo "| Package | What to upload |"
+            echo "| --- | --- |"
+            for m in build/fab/*/MANIFEST.json; do
+              python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print("| `%s` | %s |" % (m["profile"], m["upload"]))' "$m"
+            done
+          } > comment.md
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+                 --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@comment.md >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@comment.md >/dev/null
+          fi

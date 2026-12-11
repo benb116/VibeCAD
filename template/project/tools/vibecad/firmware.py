@@ -1,6 +1,7 @@
 """Firmware build: params.h, version string, host tests and target build for the chosen toolchain."""
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -13,6 +14,9 @@ NAME = "firmware"
 
 
 def git_describe(root: Path) -> str:
+    """The firmware version string. A release build sets VIBECAD_VERSION to the tag so it cannot say anything else."""
+    if os.environ.get("VIBECAD_VERSION"):
+        return os.environ["VIBECAD_VERSION"]
     r = subprocess.run(["git", "describe", "--tags", "--always", "--dirty"], cwd=root, capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else "unknown"
 

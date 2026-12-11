@@ -6,14 +6,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import bot, changes, config, decisions, electrical, fab, firmware, fit, mechanical, outputs
+from . import bot, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, outputs, release, review
 from . import params as params_mod
 from .checks import kicad_params
 from .sourcing import bom as bom_mod
 from .sourcing import library, mcp
 from .report import Finding, has_errors, print_findings
 
-CHECKS = ("kicad-params", "decisions", "stale-outputs", "bom")
+CHECKS = ("kicad-params", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review")
 
 
 def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
@@ -27,6 +27,14 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
             findings += outputs.check(root)
         elif n == "bom":
             findings += bom_mod.check_mpns(root, config.load(root).sourcing.require_mpn)
+        elif n == "features":
+            findings += mechanical.check_features(root)
+        elif n == "review":
+            findings += review.check(root)
+        elif n == "board-rules":
+            findings += capabilities.check_board(root, config.load(root))
+        elif n == "printability":
+            findings += capabilities.check_printability(root, config.load(root), capabilities.part_sizes(root))
         elif n == "fit":
             if assemblies is None:
                 _, assemblies, f = mechanical.build_all(root)
@@ -58,6 +66,30 @@ def cmd_docs(root: Path, force: bool, check_only: bool) -> list[Finding]:
     return findings
 
 
+def cmd_release(root: Path, cfg, a) -> int:
+    if a.action == "changelog":
+        print(release.changelog(root, a.ref))
+        return 0
+    if not a.tag:
+        print(f"release {a.action} needs a tag, e.g. v1.0.0-proto.1", file=sys.stderr)
+        return 2
+    if a.action == "notes":
+        print(release.notes(root, a.tag, a.ref))
+        return 0
+    res = None
+    if a.action == "check" or a.action == "package":
+        res = release.verify(root, cfg, a.tag, a.ref, run_checks=run_checks, online=not a.offline, rebuild=not a.no_rebuild)
+        print_findings(res.findings)
+        if not res.ok:
+            print(f"release {a.tag}: refused ({sum(f.severity == 'error' for f in res.findings)} problem(s))")
+            return 1
+        print(f"release {a.tag}: all guarantees hold" + (f" ({len(res.waived)} waived)" if res.waived else ""))
+    if a.action == "package":
+        out = release.package(root, cfg, a.tag, res, a.ref)
+        print(f"release {a.tag}: package in {out.relative_to(root)}/")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="tools/build")
     ap.add_argument("--root", type=Path, default=None)
@@ -80,6 +112,7 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check")
     c.add_argument("names", nargs="*")
     sub.add_parser("all")
+    sub.add_parser("rules", help="write electrical/<project>.kicad_dru and docs/vendors/capabilities.md from tools/capabilities/*.toml")
     sub.add_parser("bom-refresh", help="look up stock, price and lifecycle at the configured distributors (needs network; keys per docs/vendors/sourcing.md)")
     pi = sub.add_parser("part-import", help="import symbol, footprint and 3D model into electrical/lib by LCSC number")
     pi.add_argument("lcsc_id")
@@ -93,6 +126,12 @@ def main(argv: list[str] | None = None) -> int:
     df.add_argument("--base", required=True, help="git ref to compare against")
     df.add_argument("--out", type=Path, default=Path("build/site"))
     df.add_argument("--url-base", default="", help="URL prefix of the published output, for links in summary.md")
+    r = sub.add_parser("release", help="release guarantees, notes and package for a version tag (docs/change-and-release.md)")
+    r.add_argument("action", choices=["check", "notes", "package", "changelog"])
+    r.add_argument("tag", nargs="?", help="version tag, e.g. v1.0.0-proto.2")
+    r.add_argument("--ref", default="HEAD", help="commit the release is built from")
+    r.add_argument("--offline", action="store_true", help="check: skip the stock lookup (never for a real release)")
+    r.add_argument("--no-rebuild", action="store_true", help="check: only the git and output-staleness rules, no rebuild")
     sub.add_parser("bot", help="commit regenerated documentation outputs (CI)")
     a = ap.parse_args(argv)
 
@@ -126,6 +165,12 @@ def main(argv: list[str] | None = None) -> int:
                 fab.list_profiles(cfg)
             else:
                 findings = fab.run(root, cfg, a.profiles)
+        elif a.cmd == "rules":
+            try:
+                for p in capabilities.write(root, cfg):
+                    print(f"wrote {p.relative_to(root)}")
+            except capabilities.CapabilityError as ex:
+                findings = [Finding("rules", str(ex))]
         elif a.cmd == "bom-refresh":
             findings = bom_mod.refresh(root, cfg)
         elif a.cmd == "part-import":
@@ -146,6 +191,8 @@ def main(argv: list[str] | None = None) -> int:
             from . import visualdiff
 
             visualdiff.run(root, a.base, root / a.out, a.url_base)
+        elif a.cmd == "release":
+            return cmd_release(root, cfg, a)
         elif a.cmd == "bot":
             return bot.main(root)
         elif a.cmd == "all":

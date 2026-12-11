@@ -1,0 +1,83 @@
+# Publishes a release when a version tag is pushed (v1.0.0-proto.2, v1.0.0, ...).
+#
+# Rebuilds everything from the tagged commit and refuses to publish unless every release guarantee
+# holds (docs/change-and-release.md): checks pass, fab packages build, the hardware is marked with
+# the tag, documentation outputs are fresh, every part has an MPN and is in stock, and the commit is
+# on main or a release/N.x branch. A rule can be waived for one release by a decision record.
+#
+# Pre-release stages (-proto, -evt, -dvt, -pvt) publish as GitHub pre-releases. Run it by hand
+# (Actions > Release > Run workflow) with "publish" off to see what would block a tag.
+
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to check (and publish, if "publish" is on)
+        required: true
+      publish:
+        description: Publish the release, not just check it
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # create the release
+  packages: read    # pull the dev image even while its package is private
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    container:
+      image: [[ dev_image ]]
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+      GH_TOKEN: ${{ github.token }}
+      # Distributor lookups for the stock guarantee (see docs/vendors/sourcing.md). Without them the
+      # stock rule fails, since a part that could not be checked is not known to be in stock.
+      DIGIKEY_CLIENT_ID: ${{ secrets.DIGIKEY_CLIENT_ID }}
+      DIGIKEY_CLIENT_SECRET: ${{ secrets.DIGIKEY_CLIENT_SECRET }}
+      MOUSER_API_KEY: ${{ secrets.MOUSER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+          fetch-tags: true
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Check the guarantees, build the package
+        run: tools/build release package "$TAG"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-${{ env.TAG }}
+          path: build/release/${{ env.TAG }}
+
+      - name: Publish the GitHub Release
+        if: env.PUBLISH == 'true'
+        run: |
+          set -euo pipefail
+          dir="build/release/$TAG"
+          flags=(--verify-tag --title "$TAG" --notes-file "$dir/RELEASE-NOTES.md")
+          case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+          assets=$(find "$dir" -maxdepth 1 -type f ! -name RELEASE-NOTES.md | sort)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # re-run of a release that exists: replace its files and notes
+            gh release edit "$TAG" --notes-file "$dir/RELEASE-NOTES.md"
+            # shellcheck disable=SC2086
+            gh release upload "$TAG" $assets --clobber
+          else
+            # shellcheck disable=SC2086
+            gh release create "$TAG" "${flags[@]}" $assets
+          fi

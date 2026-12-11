@@ -7,7 +7,8 @@ publishes it to GitHub Pages per PR (see .github/workflows/build.yml). With a ba
 (tools/build diff) it also holds the "before" models and, for every changed scene, a model of the
 geometric diff (added volume green, removed red), which the page shows in its Changes mode.
 
-The viewer is view-only for now: orbit, hide parts, section, measure, before/after. The Board and
+The viewer is view-only for now: orbit, hide parts, section, measure, before/after, and highlight a named
+feature (`features()` in a part file, see the mechanical-design skill). The Board and
 Schematic tabs show the KiCad files with KiCanvas (vendored, MIT), so nothing is fetched from a
 third party. Comments that
 become a GitHub review are the next step (docs/tooling-plan.md, step 21).
@@ -62,7 +63,8 @@ def _copy_electrical(root: Path, out: Path) -> dict:
 
 
 def build_site(root: Path, out: Path, head_scenes: dict, base_scenes: dict | None = None,
-               changes: list | None = None, base_label: str = "") -> dict:
+               changes: list | None = None, base_label: str = "", features: dict | None = None,
+               touched: dict | None = None) -> dict:
     """Write the viewer page, manifest and models into out. Returns the manifest."""
     out.mkdir(parents=True, exist_ok=True)
     models = out / "models"
@@ -79,6 +81,13 @@ def build_site(root: Path, out: Path, head_scenes: dict, base_scenes: dict | Non
         if name in base_scenes and (changes is not None):
             _glb(models / "base" / f"{name}.glb", name, base_scenes[name])
             entry["base"] = True
+        feats = (features or {}).get(name)
+        if feats and name in head_scenes:
+            # Named features (`features()` in the part file): one glTF, node f<i> for the i-th name, because
+            # glTF loaders strip dots from node names. The page highlights the chosen one over the part.
+            names = list(feats)
+            _glb(models / "head" / f"{name}.features.glb", name, {f"f{i}": feats[n] for i, n in enumerate(names)})
+            entry["features"] = [{"name": n, "touched": n in (touched or {}).get(name, [])} for n in names]
         if name in changed:
             sc = changed[name]
             groups = {
@@ -106,6 +115,6 @@ def run(root: Path, out: Path, log=print) -> dict:
     if not (root / "mechanical").is_dir():
         raise SystemExit("no mechanical/ directory: nothing to show in the viewer")
     mechanical.build_all(root, log=lambda *_: None)
-    manifest = build_site(root, out, visualdiff.load_scenes(root))
+    manifest = build_site(root, out, visualdiff.load_scenes(root), features=mechanical.load_features(root, log=log))
     log(f"viewer: {len(manifest['scenes'])} scene(s) written to {out}")
     return manifest

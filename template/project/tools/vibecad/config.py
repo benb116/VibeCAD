@@ -58,6 +58,7 @@ class Electrical(_Model):
     tool: Annotated[str, _one_of("electrical tool", {"kicad"})] = "kicad"
     board_house: Annotated[str, _one_of("board house", BOARD_HOUSES)] = "jlcpcb"
     assembly: Annotated[str, _one_of("assembly route", ASSEMBLY)] = "hand"
+    house_class: str | None = None  # a class in tools/capabilities/<board house>.toml; default: the one for the board's copper layers
 
 
 class Firmware(_Model):
@@ -67,6 +68,7 @@ class Firmware(_Model):
 class Sourcing(_Model):
     distributors: Annotated[list[str], _each("distributor", DISTRIBUTORS)] = ["digikey"]
     print_service: Annotated[str, _one_of("print service", PRINT_SERVICES)] = "home-fdm"
+    print_process: str | None = None  # a process in tools/capabilities/<print service>.toml; default: the first
     cost_target_usd: float | None = None
     build_quantity: int = Field(default=1, ge=1)  # boards per order, for stock and price checks
     require_mpn: bool = False  # true: BOM lines without an MPN fail `tools/build check` (turn on before the first order)
