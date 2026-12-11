@@ -1,0 +1,20 @@
+# Shared cross-domain parameters. Units go in key names (width_mm, delay_ms).
+# Coordinates: millimetres from the board outline's top-left corner, x right, y down (KiCad's axes).
+# Only values that cross a domain boundary belong here. `tools/build check kicad-params` compares
+# the KiCad board with this file.
+
+[board]
+width_mm = 40.0
+height_mm = 30.0
+thickness_mm = 1.6
+mount_holes_mm = [[3.5, 3.5], [36.5, 3.5], [3.5, 26.5], [36.5, 26.5]]
+mount_hole_d_mm = 3.2
+
+# A connector is checked if its footprint has the property ParamsKey = "connectors.<name>".
+# [connectors.usb]
+# edge = "bottom"       # top | bottom | left | right
+# x_mm = 20.0           # position along the edge (y_mm for left/right)
+
+[pins]
+# Firmware pin names, from the schematic. Written to params.h as PIN_<NAME>.
+# status_led = "GPIO5"

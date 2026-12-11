@@ -6,12 +6,14 @@ What a new mechatronic project looks like when it's created from the VibeCAD tem
 
 Use [Copier](https://copier.readthedocs.io/) rather than a plain GitHub template repository:
 
-- `copier copy gh:benb116/VibeCAD/template my-project` asks a few questions (name, CAD backend, board house, print service, distributors, firmware toolchain, workshop tools) and writes a project with only the pieces those answers need.
+- `copier copy gh:benb116/VibeCAD my-project` asks a few questions (name, board house, distributors, print service, firmware toolchain; CAD backend and workshop tools default in `project.toml` and are edited there) and writes a project with only the pieces those answers need.
 - The answers are saved in `.copier-answers.yml`, so `copier update` later pulls template improvements (new checks, better workflows, new skills) into an existing project as a reviewable diff. A GitHub template repo is a one-time copy with no way back.
 - **Restart** a project (a new major revision, or a fresh start after a learning project) by running `copier copy` into a new repo and carrying over only the source you want, or by `copier recopy` in place.
 - Changing a choice later (switching board house, adding FreeCAD) is `copier update` with a new answer, plus a decision record saying why.
 
 A Claude skill (`/new-project`) wraps this: it runs the kickoff conversation, answers the questions, and writes the first requirements and decisions.
+
+The template is in [`template/project/`](../template/project) (selected by `_subdirectory` in the root [`copier.yml`](../copier.yml)). Template files use `[[ ]]` for Jinja variables, so GitHub Actions `${{ }}` expressions in workflows pass through untouched. Tooling lives in the project's `tools/` (`tools/build`, the `tools/vibecad/` Python package, `tools/params.py` for `import params`) and is pinned by `tools/requirements.txt` and the dev image ([`docker/dev/Dockerfile`](../docker/dev/Dockerfile)).
 
 ## Tool and vendor choices
 

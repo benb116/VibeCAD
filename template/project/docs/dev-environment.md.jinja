@@ -1,0 +1,12 @@
+# Dev environment
+
+Everything (CI, the devcontainer, Claude Code cloud sessions) uses the same pinned toolchain:
+KiCad 9.0.9, the Python packages in `tools/requirements.txt` (build123d, pydantic, PlatformIO, ...).
+
+- **Locally:** open the folder in VS Code and "Reopen in Container" (`.devcontainer/`), or
+  `docker run --rm -it -v "$PWD":/work -w /work [[ dev_image ]] bash`.
+- **CI:** `.github/workflows/build.yml` runs every job in the same image.
+- **Claude Code cloud sessions:** put `scripts/setup-cloud.sh` in the environment's setup script and allow
+  the hosts it needs (KiCad PPA at launchpad, PyPI). Without the PPA, Claude can still run the Python checks.
+- **Updating a pin:** edit `tools/requirements.txt` or the KiCad tag in the VibeCAD dev-image Dockerfile,
+  publish a new image, and bump `dev_image` via `copier update`.

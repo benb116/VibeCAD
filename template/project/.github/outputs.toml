@@ -1,0 +1,38 @@
+# Every generated file: kind (docs: committed, rebuilt by the bot; fab: never committed), inputs, command.
+# `tools/build docs` rebuilds the docs outputs whose inputs changed; `tools/build check stale-outputs` fails if one is stale.
+
+[[output]]
+path = "generated/schematic.pdf"
+kind = "docs"
+inputs = ["electrical/*.kicad_sch", "electrical/*.kicad_pro", "electrical/lib/**"]
+run = "tools/build electrical --only schematic-pdf"
+
+[[output]]
+path = "generated/bom.csv"
+kind = "docs"
+inputs = ["electrical/*.kicad_sch", "electrical/*.kicad_pro", "electrical/lib/**"]
+run = "tools/build electrical --only bom"
+
+[[output]]
+path = "generated/board.step"
+kind = "docs"
+inputs = ["electrical/*.kicad_pcb", "electrical/*.kicad_pro", "electrical/lib/**"]
+run = "tools/build electrical --only board-step"
+
+[[output]]
+path = "generated/images/board_*.png"
+kind = "docs"
+inputs = ["electrical/*.kicad_pcb", "electrical/*.kicad_pro", "electrical/lib/**"]
+run = "tools/build electrical --only renders"
+
+[[output]]
+path = "generated/images/parts/*.png"
+kind = "docs"
+inputs = ["mechanical/**", "params/system.toml", "generated/board.step"]
+run = "tools/build mechanical --render"
+
+[[output]]
+path = "docs/decisions/README.md"
+kind = "docs"
+inputs = ["docs/decisions/0*.md"]
+run = "tools/build decisions"

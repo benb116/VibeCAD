@@ -1,0 +1,28 @@
+[project]
+name = "[[ project_name ]]"
+
+[mechanical]
+backend = "build123d"           # build123d (default) | freecad | hybrid
+
+[electrical]
+tool = "kicad"
+board_house = "[[ board_house ]]"
+assembly = "hand"               # hand | jlcpcb-pcba | pcbway-assembly
+
+[firmware]
+toolchain = "[[ firmware_toolchain ]]"
+
+[sourcing]
+distributors = [[ distributors | tojson ]]
+print_service = "[[ print_service ]]"
+# cost_target_usd = 25
+
+[fab]
+# Packages built by `tools/build fab` (fab profiles land later in the tooling plan).
+packages = []
+
+[workshop]
+soldering = ["iron"]            # iron | hot-air | hot-plate | reflow-oven
+stencil = false
+magnification = "loupe"         # none | loupe | microscope
+printers = ["fdm"]              # fdm | sla | none

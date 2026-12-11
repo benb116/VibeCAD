@@ -1,0 +1,16 @@
+; Firmware project ([[ firmware_toolchain ]]). `tools/build firmware` writes build/firmware/params.h and version.h.
+[platformio]
+src_dir = src
+test_dir = test
+
+[env:native]
+platform = native
+build_flags = -I../build/firmware
+test_build_src = no
+test_framework = custom
+
+; Add the real target here, e.g.
+; [env:target]
+; platform = raspberrypi
+; board = pico
+; build_flags = -I../build/firmware

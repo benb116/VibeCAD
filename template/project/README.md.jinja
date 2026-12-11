@@ -1,0 +1,24 @@
+# [[ project_name ]]
+
+_One-line description._
+
+| Area | Status |
+| --- | --- |
+| Requirements | draft |
+| Mechanical | not started |
+| Electrical | not started |
+| Firmware | not started |
+
+Built with the [VibeCAD](https://github.com/benb116/VibeCAD) template. Start with `docs/requirements.md` and `docs/decisions/`.
+
+## Build
+
+```sh
+tools/build all            # everything, same as CI
+tools/build check          # decision lint, KiCad vs params, stale outputs
+tools/build mechanical --render
+tools/build electrical
+tools/build firmware
+```
+
+Run these inside the dev container (`.devcontainer/`), which has KiCad, build123d and PlatformIO pinned.

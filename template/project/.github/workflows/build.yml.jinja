@@ -1,0 +1,145 @@
+# Checks and documentation outputs for what changed, plus the single required check ("checks").
+#
+# Pull requests from this repo: everything is built, and the regenerated documentation outputs
+# (generated/, per .github/outputs.toml) are committed to the PR branch in one bot commit, so the
+# PR holds everything that will land. Pushes to main, forks and manual runs are dry runs.
+# The "checks" job is the one status check to require in branch protection.
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      all:
+        description: Rebuild everything, not just what changed
+        type: boolean
+        default: true
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  DEV_IMAGE: [[ dev_image ]]
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    container: [[ dev_image ]]
+    outputs:
+      kicad: ${{ steps.c.outputs.kicad }}
+      mech: ${{ steps.c.outputs.mech }}
+      firmware: ${{ steps.c.outputs.firmware }}
+      docs: ${{ steps.c.outputs.docs }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: c
+        env:
+          ALL: ${{ inputs.all }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          base="$BASE"
+          if [ "${{ github.event_name }}" = pull_request ]; then base=$(git merge-base "$BASE" HEAD); fi
+          flag=""; [ "$ALL" = true ] && flag="--all"
+          tools/build changes --base "$base" $flag | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: changes
+    runs-on: ubuntu-24.04
+    container: [[ dev_image ]]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Fast checks (decision lint, KiCad vs params)
+        run: tools/build check decisions kicad-params
+
+      - name: Electrical (ERC, DRC, schematic, BOM, board STEP, renders)
+        if: needs.changes.outputs.kicad == 'true'
+        run: tools/build electrical
+
+      - name: Mechanical (build, fit checks, renders)
+        if: needs.changes.outputs.mech == 'true'
+        run: tools/build mechanical --render
+
+      - name: Firmware
+        if: needs.changes.outputs.firmware == 'true'
+        run: tools/build firmware
+
+      - name: Regenerate documentation outputs that are stale
+        run: tools/build docs
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: generated
+          path: |
+            generated/
+            docs/decisions/README.md
+          include-hidden-files: true
+
+  commit:
+    # Same-repo PRs: commit regenerated outputs to the PR branch. Anything else is a dry run.
+    needs: [changes, build]
+    if: needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    container: [[ dev_image ]]
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.bot.outputs.sha }}
+    env:
+      DRY_RUN: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/download-artifact@v7
+        with:
+          name: generated
+          path: .
+      - id: bot
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SRC_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: tools/build bot
+
+  checks:
+    # The single required status check. Skipped jobs count as passing. If the bot pushed, its
+    # commit gets a "checks" status with this result: GitHub holds the run a bot push starts.
+    needs: [changes, build, commit]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+          BOT_SHA: ${{ needs.commit.outputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          echo "Job results: $RESULTS"
+          ok=true
+          case " $RESULTS " in *" failure "*|*" cancelled "*) ok=false ;; esac
+          if [ -n "$BOT_SHA" ]; then
+            state=$([ "$ok" = true ] && echo success || echo failure)
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$BOT_SHA" -f state="$state" \
+              -f context=checks -f target_url="$RUN_URL" \
+              -f description="Outputs of ${GITHUB_SHA::7}, checked in this run"
+          fi
+          [ "$ok" = true ]

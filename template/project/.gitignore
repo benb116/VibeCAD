@@ -1,0 +1,9 @@
+build/
+.venv/
+__pycache__/
+*.pyc
+electrical/datasheets/*.pdf
+electrical/*-backups/
+electrical/fp-info-cache
+*.kicad_prl
+.pio/

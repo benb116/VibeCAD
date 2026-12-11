@@ -1,0 +1,12 @@
+[defaults]
+max_interference_mm3 = 0.01
+
+[[pair]]
+a = "board"
+b = "base"
+contact = true            # the board seats on the standoffs
+
+[[pair]]
+a = "board"
+b = "lid"
+min_clearance_mm = 3.0

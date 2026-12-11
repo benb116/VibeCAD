@@ -1,0 +1,3 @@
+-r template/project/tools/requirements.txt
+copier==9.19.1
+pytest

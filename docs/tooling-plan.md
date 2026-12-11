@@ -157,9 +157,11 @@ KiCad editing is the biggest risk: schematic files are verbose S-expressions and
 
 ### Now: enough to start the dogfood project
 
+**Status: steps 1 to 9 are built in `template/`, `examples/`, `docker/` and `tests/`.** What is not verified yet: the `kicad-cli` steps (ERC, DRC, PDF, BOM, STEP, renders) were written against KiCad 9's CLI but only their parsing and accepted-findings logic is tested here; the first real run is the `kicad` job in `.github/workflows/template-test.yml`, in the pinned dev image. The dev image is built by `.github/workflows/dev-image.yml` and must be published to GHCR (and made public) once. PlatformIO builds are wired but untested; the example firmware is host-tested with gcc.
+
 The bar: Ben runs one command, gets a repo, and in the first sessions Claude can write requirements and decisions, model parts, edit the board, and every PR builds and checks the whole system with committed documentation outputs.
 
-1. **Pick the dogfood project.** Something small that touches all three domains (a board, two or three printed parts that must fit it, a little firmware) and that Ben actually wants built. Its choices set the first vendor profiles.
+1. **Pick the dogfood project.** Decided: a Magic 8 ball with a round screen, microphone and a single-board computer that sends the question to a hosted or local model and shows a witty answer in an old-fashioned style. Original criteria: something small that touches all three domains (a board, two or three printed parts that must fit it, a little firmware) and that Ben actually wants built. Its choices set the first vendor profiles.
 2. **Dev environment and CI image.** Pinned container with KiCad 9 CLI, build123d, PlatformIO; devcontainer; setup script for Claude Code cloud sessions. Everything else depends on it.
 3. **Copier template skeleton.** Layout, `copier.yml` with a deliberately short question list (name, board house, distributors, print service, firmware toolchain), `project.toml` schema and loader, short `CLAUDE.md`, docs scaffolding, PR template.
 4. **Template self-test and example project** in this repo, so every later item is tested as it lands.
@@ -202,7 +204,7 @@ In rough order, but re-ranked by what the dogfood project teaches:
 
 ## Open questions
 
-- Which dogfood project? Its geometry and vendors decide the first profiles and how soon FreeCAD matters.
-- KiBot as the electrical engine, or `kicad-cli` directly? KiBot covers most outputs and has a CI image; it's also a large dependency to learn.
+- Dogfood vendors: the board house, distributors and print service for the Magic 8 ball are still to be chosen; the template defaults (jlcpcb, digikey and lcsc, home FDM) stand until then.
+- KiBot as the electrical engine, or `kicad-cli` directly? The first version calls `kicad-cli` directly (few dependencies, easy to test). Revisit KiBot when the project needs outputs `kicad-cli` lacks (interactive BOM, diffs).
 - Which KiCad editing route Claude should use (raw S-expression edits, `kiutils`, KiCad's IPC API, an MCP server). Needs a short bake-off on the dogfood board.
 - Where the viewer is hosted: GitHub Pages per repo, or one shared viewer that loads glTF from a project's artifacts.

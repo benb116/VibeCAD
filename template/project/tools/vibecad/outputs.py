@@ -1,0 +1,93 @@
+"""outputs.toml manifest and staleness of committed documentation outputs."""
+from __future__ import annotations
+
+import glob
+import hashlib
+import json
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+from .report import Finding
+
+NAME = "stale-outputs"
+MANIFEST = "generated/.manifest.json"
+
+
+@dataclass
+class Output:
+    path: str
+    kind: str
+    inputs: list[str]
+    run: str
+
+
+def manifest_file(root: Path) -> Path:
+    return root / ".github" / "outputs.toml"
+
+
+def load(root: Path) -> list[Output]:
+    f = manifest_file(root)
+    data = tomllib.loads(f.read_text())
+    outs = []
+    for o in data.get("output", []):
+        if o.get("kind") not in ("docs", "fab"):
+            raise ValueError(f"{f}: output {o.get('path')!r} needs kind = \"docs\" or \"fab\"")
+        outs.append(Output(o["path"], o["kind"], list(o["inputs"]), o["run"]))
+    return outs
+
+
+def expand(root: Path, patterns: list[str]) -> list[Path]:
+    files: set[Path] = set()
+    for pat in patterns:
+        for m in glob.glob(str(root / pat), recursive=True):
+            p = Path(m)
+            if p.is_file():
+                files.add(p)
+    return sorted(files)
+
+
+def inputs_hash(root: Path, out: Output) -> str:
+    h = hashlib.sha256()
+    h.update(out.run.encode())
+    for f in expand(root, out.inputs):
+        h.update(f.relative_to(root).as_posix().encode() + b"\0")
+        h.update(hashlib.sha256(f.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def read_manifest(root: Path) -> dict[str, str]:
+    f = root / MANIFEST
+    return json.loads(f.read_text()) if f.exists() else {}
+
+
+def write_manifest(root: Path, data: dict[str, str]) -> None:
+    f = root / MANIFEST
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+
+
+def status(root: Path, out: Output, manifest: dict[str, str]) -> str:
+    """fresh | stale | missing"""
+    if not expand(root, [out.path]):
+        return "missing"
+    return "fresh" if manifest.get(out.path) == inputs_hash(root, out) else "stale"
+
+
+def check(root: Path) -> list[Finding]:
+    manifest = read_manifest(root)
+    findings = []
+    for o in load(root):
+        if o.kind != "docs":
+            continue
+        s = status(root, o, manifest)
+        if s != "fresh":
+            findings.append(Finding(NAME, f"{o.path} is {s}: run `tools/build docs` and commit the result"))
+    return findings
+
+
+def refresh(root: Path, outs: list[Output]) -> None:
+    m = read_manifest(root)
+    for o in outs:
+        m[o.path] = inputs_hash(root, o)
+    write_manifest(root, m)

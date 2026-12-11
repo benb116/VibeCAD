@@ -1,0 +1,5 @@
+{
+  "meta": { "filename": "project.kicad_pro", "version": 3 },
+  "board": { "design_settings": { "rules": {} } },
+  "libraries": { "pinned_footprint_libs": [], "pinned_symbol_libs": [] }
+}

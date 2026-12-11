@@ -1,0 +1,25 @@
+# Renders the template with several answer sets and runs every build and check against them.
+# A template change that breaks a generated project fails here first.
+name: Template tests
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r template/project/tools/requirements.txt copier==9.19.1 pytest
+      - run: python -m pytest tests -q
+  kicad:
+    # The KiCad steps (ERC, DRC, exports) run in the pinned dev image against the example board.
+    runs-on: ubuntu-24.04
+    container: kicad/kicad:9.0.9-full
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -m pip install --break-system-packages -r template/project/tools/requirements.txt copier==9.19.1 pytest
+      - run: python3 -m pytest tests -q -k kicad

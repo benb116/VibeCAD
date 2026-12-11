@@ -1,0 +1,49 @@
+# VibeCAD project template. Use:  copier copy gh:benb116/VibeCAD my-project   (see docs/template-structure.md)
+_subdirectory: template/project
+_templates_suffix: .jinja
+_envops:
+  variable_start_string: "[["
+  variable_end_string: "]]"
+_min_copier_version: "9.4.0"
+_message_after_copy: |
+  Project "[[ project_name ]]" created in [[ _copier_conf.dst_path ]].
+  Next: git init, commit, push, then open Claude Code and run /new-project.
+
+project_name:
+  type: str
+  help: Project name (a short human name, e.g. "Magic 8 Ball")
+
+project_slug:
+  type: str
+  default: "[[ project_name | lower | regex_replace('[^a-z0-9]+', '-') | trim('-') ]]"
+  when: false
+
+board_house:
+  type: str
+  help: PCB fabrication house (guidance and design rules follow this choice)
+  choices: [jlcpcb, pcbway, oshpark]
+  default: jlcpcb
+
+distributors:
+  type: str
+  multiselect: true
+  help: Parts distributors to research and build BOMs for
+  choices: [digikey, mouser, lcsc]
+  default: [digikey, lcsc]
+
+print_service:
+  type: str
+  help: Where 3D prints come from
+  choices: [jlc3dp, craftcloud, home-fdm]
+  default: home-fdm
+
+firmware_toolchain:
+  type: str
+  help: Firmware toolchain
+  choices: [platformio, zephyr, avr-gcc, esp-idf, none]
+  default: platformio
+
+dev_image:
+  type: str
+  help: Pinned dev container image used by CI and the devcontainer
+  default: ghcr.io/benb116/vibecad-dev:0.1.0

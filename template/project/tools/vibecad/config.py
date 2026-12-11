@@ -1,0 +1,117 @@
+"""project.toml schema and loader. Unknown vendors fail with the list of known ones."""
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+from typing import Annotated
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
+
+BACKENDS = {"build123d", "freecad", "hybrid"}
+BOARD_HOUSES = {"jlcpcb", "pcbway", "oshpark"}
+ASSEMBLY = {"hand", "jlcpcb-pcba", "pcbway-assembly"}
+TOOLCHAINS = {"platformio", "zephyr", "avr-gcc", "esp-idf", "none"}
+DISTRIBUTORS = {"digikey", "mouser", "lcsc"}
+PRINT_SERVICES = {"jlc3dp", "craftcloud", "home-fdm"}
+FAB_PACKAGES = {"jlcpcb-pcba", "pcbway", "oshpark", "digikey-bom", "mouser-bom", "lcsc-bom", "jlc3dp", "craftcloud"}
+SOLDERING = {"iron", "hot-air", "hot-plate", "reflow-oven"}
+MAGNIFICATION = {"none", "loupe", "microscope"}
+PRINTERS = {"fdm", "sla", "none"}
+
+
+def _one_of(kind: str, allowed: set[str]):
+    def check(v: str) -> str:
+        if v not in allowed:
+            raise ValueError(
+                f"unknown {kind} {v!r}; known: {', '.join(sorted(allowed))}. "
+                f"To add one, add a profile under tools/profiles/ and list it in tools/vibecad/config.py."
+            )
+        return v
+
+    return AfterValidator(check)
+
+
+def _each(kind: str, allowed: set[str]):
+    one = _one_of(kind, allowed).func
+
+    def check(vs: list[str]) -> list[str]:
+        return [one(v) for v in vs]
+
+    return AfterValidator(check)
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Project(_Model):
+    name: str = Field(min_length=1)
+
+
+class Mechanical(_Model):
+    backend: Annotated[str, _one_of("mechanical backend", BACKENDS)] = "build123d"
+
+
+class Electrical(_Model):
+    tool: Annotated[str, _one_of("electrical tool", {"kicad"})] = "kicad"
+    board_house: Annotated[str, _one_of("board house", BOARD_HOUSES)] = "jlcpcb"
+    assembly: Annotated[str, _one_of("assembly route", ASSEMBLY)] = "hand"
+
+
+class Firmware(_Model):
+    toolchain: Annotated[str, _one_of("firmware toolchain", TOOLCHAINS)] = "platformio"
+
+
+class Sourcing(_Model):
+    distributors: Annotated[list[str], _each("distributor", DISTRIBUTORS)] = ["digikey"]
+    print_service: Annotated[str, _one_of("print service", PRINT_SERVICES)] = "home-fdm"
+    cost_target_usd: float | None = None
+
+
+class Fab(_Model):
+    packages: Annotated[list[str], _each("fab package", FAB_PACKAGES)] = []
+
+
+class Workshop(_Model):
+    soldering: Annotated[list[str], _each("soldering tool", SOLDERING)] = ["iron"]
+    stencil: bool = False
+    magnification: Annotated[str, _one_of("magnification", MAGNIFICATION)] = "loupe"
+    printers: Annotated[list[str], _each("printer", PRINTERS)] = ["fdm"]
+
+
+class Config(_Model):
+    project: Project
+    mechanical: Mechanical = Mechanical()
+    electrical: Electrical = Electrical()
+    firmware: Firmware = Firmware()
+    sourcing: Sourcing = Sourcing()
+    fab: Fab = Fab()
+    workshop: Workshop = Workshop()
+
+
+class ConfigError(Exception):
+    pass
+
+
+def find_root(start: Path | None = None) -> Path:
+    p = (start or Path.cwd()).resolve()
+    for d in [p, *p.parents]:
+        if (d / "project.toml").is_file():
+            return d
+    raise ConfigError("no project.toml found in this directory or any parent")
+
+
+def load(root: Path) -> Config:
+    path = root / "project.toml"
+    try:
+        data = tomllib.loads(path.read_text())
+    except tomllib.TOMLDecodeError as e:
+        raise ConfigError(f"{path}: {e}") from e
+    try:
+        return Config.model_validate(data)
+    except ValidationError as e:
+        lines = [f"{path}: invalid"]
+        for err in e.errors():
+            loc = ".".join(str(x) for x in err["loc"])
+            lines.append(f"  {loc}: {err['msg'].removeprefix('Value error, ')}")
+        raise ConfigError("\n".join(lines)) from e
