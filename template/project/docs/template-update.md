@@ -1,0 +1,46 @@
+# Updating from the template
+
+This project was made from the VibeCAD template. The version it came from is `_commit` in `.copier-answers.yml`. When the template gets new checks, workflows, skills or fixes, `copier update` brings them in as a normal reviewable PR. Tell Claude "update the template" and the `template-update` skill does the steps below; this page is the same process for a person.
+
+## When to update
+
+- When `docs/template-changelog.md` upstream has something you want (a new check, a CI fix, a skill).
+- Between releases of your own hardware, not in the middle of one. Merge or park open PRs first: an update touches `.github/`, `tools/` and the skills, and conflicts with anything else that edits them.
+- Before you tag a release, if CI behaviour or the release checks changed upstream.
+You are never forced to: a project stays on its version for as long as it works.
+
+## What an update does
+
+Copier regenerates the old template version and the new one from your recorded answers, takes the difference between them, and applies that difference to your files. Only what the **template** changed is applied. What you changed is kept; where both changed the same lines you get a conflict.
+
+## Steps
+
+1. **Read the changelog** for the versions between yours and the target ([`template-changelog.md`](template-changelog.md) after the update, or upstream before it). Look for entries marked **action needed**.
+2. **Clean tree, new branch from up-to-date `main`:** `git switch -c template-update-<version>`.
+3. **Run it:** `copier update --defaults --vcs-ref <tag>`. `--defaults` keeps your answers. To change one at the same time, add `-d dev_image=...` (new defaults for old questions are *not* applied automatically: your recorded answer wins, so a bumped dev image needs this). `--pretend` shows the plan without writing.
+4. **Resolve conflicts.** Files with `<<<<<<<` markers (`git status` shows `UU`). Rule of thumb:
+   - Files that are yours (`project.toml`, `params/`, `docs/requirements.md`, decisions, KiCad, `mechanical/`, `firmware/`): keep your content, take any new keys or sections.
+   - Files that are the template's (`tools/`, `.github/`, `.claude/skills/`, `docs/vendors/`): take the template's version, unless you changed it on purpose (look for a decision record; if there is none, you probably should not have).
+   - `generated/`: take either side; CI rewrites it.
+5. **Check:** no conflict markers left; `tools/build check` passes. A new failure usually means the template got stricter; fix the project (or accept an ERC/DRC finding in `electrical/checks.toml` with a reason). If the template itself is wrong, wait for the upstream fix instead of patching `tools/`.
+6. **Commit and open a PR** titled `Update template v<old> -> v<new>`, listing conflicts and how you resolved them.
+7. **Wait for CI.** See below.
+8. **Merge** like any other PR.
+
+## What CI does on an update PR
+
+On a PR from the same repo, the Build workflow regenerates `generated/` and pushes it as a `Regenerate outputs for <sha>` commit. GitHub does not start a normal run for a push made with the workflow's own token; it holds the run for approval. Two things follow:
+
+- The `checks` status for the bot commit is posted by the run that made it, so the PR can still go green with no approval.
+- If you see "approve and run" on the Actions tab, you do not have to. Approve only if `checks` is missing on the head commit.
+
+Do not push empty commits or close and reopen the PR to retrigger. Pull the bot commit before you push your own changes to the branch.
+
+## If it goes wrong
+
+- **`Destination repository is dirty`:** commit or stash first.
+- **Conflict markers in a file you do not understand:** take the template's version, finish the update, and look at the file's history afterwards.
+- **You resolved something badly:** nothing is merged yet. `git switch main && git branch -D template-update-<version>` and start over.
+- **Update after a long gap:** do it in one go; Copier handles several versions at once. If the diff is too large to review, step through intermediate tags (`--vcs-ref` each in turn, one PR per step).
+- **Changing a choice** (board house, print service): `copier update -d board_house=pcbway`, plus a decision record saying why.
+- **Project from a template that predates `.copier-answers.yml`:** not updatable; re-create answers by `copier copy` into a scratch folder and diff by hand.

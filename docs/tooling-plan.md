@@ -25,7 +25,7 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | Docs scaffolding | `requirements.md`, `docs/decisions/` with a template file, overview stubs, `next-steps.md`, README status table, a short `CLAUDE.md`. | Now |
 | Dev environment | A pinned container image (KiCad, build123d/OCP, PlatformIO) used by CI, a devcontainer, and a setup script for Claude Code cloud sessions so Claude can run the same builds remotely. Replaces DreideLED's machine-specific setup notes. | Now |
 | Template self-test | Render the template with several answer sets and run the full build in CI. | Now |
-| `copier update` guide | How to pull template changes into a project and resolve conflicts, plus a skill that does it and explains the diff. | Next |
+| `copier update` guide | How to pull template changes into a project and resolve conflicts, plus a skill that does it and explains the diff. Built: `template-update` skill, `docs/template-update.md`, `docs/template-changelog.md`. | Built |
 | Project restart / migrate | `copier recopy` flow and a skill that carries chosen source into a new major version. | Later |
 
 ### 2. Shared parameters
@@ -186,13 +186,13 @@ The bar: Ben runs one command, gets a repo, and in the first sessions Claude can
 | 17 status | Built: `tools/status`, session-start hook, `status` skill. |
 | 18 picked views, walkthrough, named-feature highlighting | Built (the boolean 3D diff shipped with step 10). |
 | 19 traceability and budgets | Not started. |
-| 20 remaining skills | `design-review`, `release`, `status` and `pr-walkthrough` built. Trade study, firmware, bench results and template update not. |
+| 20 remaining skills | `design-review`, `release`, `status`, `pr-walkthrough` and `template-update` built. Trade study, firmware and bench results not. |
 
 **Proposed next tasks,** in order. A separate thread is running `copier update` and full testing on MagicAightBall, so shaking out the CI jobs is not listed here.
 
 1. **Rehearse a release on MagicAightBall** once its tests are done: a dry run of `release.yml` by hand (publish off), then `-proto.1`. Fix what the real `kicad-cli` and the stock lookup (needs distributor secrets) turn up, and compare the vendor numbers in `tools/capabilities` with the live pages.
 2. **Requirements traceability and mass/cost budgets (19).** Parse `docs/requirements.md`, map each requirement to the checks or bench notes that cover it, and post pass/fail/manual in the PR comment; this is what `design-review` needs most.
-3. **Template update skill and the `copier update` guide.** Every template change now reaches projects this way, and the first one needed manual fixing.
+3. ~~Template update skill and the `copier update` guide.~~ Built (skill `template-update`, guide and changelog in the template). Still to do: tag the template (`v0.1.0`) so projects update by version, and run the skill on a real project.
 4. **Firmware skill and pin map consistency** (schematic nets, `[pins]`, firmware header), once the Magic 8 ball firmware starts.
 5. **Bench results skill, trade study skill, interactive BOM for hand assembly.**
 6. **`release-rules.toml`** (stage-specific rules such as no NRND parts from `dvt`), when the first project reaches DVT.
