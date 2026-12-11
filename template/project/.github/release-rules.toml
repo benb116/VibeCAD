@@ -1,0 +1,30 @@
+# Release rules for this project, on top of the built-in ones (docs/change-and-release.md).
+# Stages: proto < evt < dvt < pvt < release. Edit freely; delete the file for the built-in rules only.
+# A decision record can waive any rule below for one release: `waives: [lifecycle]` and `release: <tag>`.
+# Reference: tools/vibecad/release_rules.py.
+
+# Start a built-in rule later: before `from` it is a warning, from `from` on it refuses the release.
+# Built-in rules you can scope: checks, fab, bom-upload, marking, stale-outputs, mpn, stock.
+# [builtin.stock]
+# from = "evt"
+
+# No part the distributors list as NRND, end of life or obsolete in a design-validation build or later.
+[[rule]]
+id = "lifecycle"
+kind = "lifecycle"
+from = "dvt"
+forbid = ["nrnd", "eol", "obsolete"]
+
+# Production-validation builds need some margin: at least 3 builds' worth of every part in stock.
+[[rule]]
+id = "stock-margin"
+kind = "stock-margin"
+from = "pvt"
+factor = 3
+
+# Uncomment to require a column of generated/bom.csv on every line.
+# [[rule]]
+# id = "manufacturer"
+# kind = "bom-field"
+# from = "evt"
+# field = "Manufacturer"

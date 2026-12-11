@@ -83,7 +83,7 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | `fab.yml`, `bom-refresh.yml` | Fab packages on a `fab` label or manual run, as a run artifact; weekly BOM stock/price/lifecycle refresh with a "BOM health" issue. **Built.** | Next |
 | Changelog and release notes | Decisions and PR titles between tags, sorted in stage order. **Built** (`tools/build release notes|changelog`). | Next |
 | `tools/status` + session hook | Last release per line, what's merged since, whether the next release would pass, open waivers. **Built.** | Next |
-| Release rules and waivers | Waiver decisions (`waives:` and `release:` in the header) and their listing in the notes are **built**. `.github/release-rules.toml`, stage-specific rules such as no NRND parts from `dvt`, is not. | Later |
+| Release rules and waivers | Waiver decisions (`waives:` and `release:` in the header) and their listing in the notes are **built**. `.github/release-rules.toml` (stage-specific rules such as no NRND parts from `dvt`, scoping of built-in rules, waivable like the rest) is **built**. | Next |
 | Submodule dependency check | `vendor/` submodules must point at release tags. | Later |
 | Reusable Actions | Move `build`, bot, diff and release into versioned actions. | Later (phase 2) |
 
@@ -195,7 +195,6 @@ The bar: Ben runs one command, gets a repo, and in the first sessions Claude can
 3. ~~Template update skill and the `copier update` guide.~~ Built (skill `template-update`, guide and changelog in the template). Still to do: tag the template (`v0.1.0`) so projects update by version, and run the skill on a real project.
 4. ~~**Firmware skill and pin map consistency**~~ Built (`firmware` skill, `check pins`; not yet run on a real schematic netlist).
 5. **Bench results skill, trade study skill, interactive BOM for hand assembly.**
-6. **`release-rules.toml`** (stage-specific rules such as no NRND parts from `dvt`), when the first project reaches DVT.
 
 **Built so far from this list (step 12 and the first half of 13):** `.mcp.json` with supplier MCP servers chosen by `sourcing.mcp` (default the keyless hosted `pcbparts`; `partuno` and `nexar` for your own keys), `tools/build bom-refresh` (DigiKey, Mouser and LCSC stock, price, lifecycle and cost target, snapshot in `build/sourcing/`), `tools/build check bom` (MPN completeness), and `tools/build part-import C<n>` (easyeda2kicad into `electrical/lib/`). Setup and keys: `docs/vendors/sourcing.md` in the template. Not verified against the live APIs yet (the build environment could not reach them); unit tests use recorded response shapes. Since built: the scheduled refresh (`bom-refresh.yml`) and distributor BOM upload checks. Still open: McMaster.
 

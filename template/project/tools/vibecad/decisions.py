@@ -13,6 +13,7 @@ from .report import Finding
 NAME = "decisions"
 STATUSES = {"proposed", "accepted", "superseded", "reversed", "deprecated"}
 # Release rules a decision can waive for one release (see docs/change-and-release.md).
+# The project's own rules from .github/release-rules.toml can be waived too (release_rules.waivable).
 WAIVABLE = ("tag", "branch", "checks", "fab", "marking", "stale-outputs", "mpn", "stock", "bom-upload")
 ID_RE = re.compile(r"^D\d+$")
 FILE_RE = re.compile(r"^(\d{4})-[a-z0-9][a-z0-9-]*\.md$")
@@ -100,15 +101,16 @@ def lint(root: Path) -> list[Finding]:
     for d in by_id.values():
         h = d.header
         if "waives" in h:
-            from . import versions
+            from . import release_rules, versions
 
+            known = release_rules.waivable(root)
             rules = h.get("waives")
             if not isinstance(rules, list) or not rules:
                 err(d, "waives must be a non-empty list of release rules")
             else:
                 for r in rules:
-                    if r not in WAIVABLE:
-                        err(d, f"waives {r!r}, which is not a release rule; known: {', '.join(WAIVABLE)}")
+                    if r not in known:
+                        err(d, f"waives {r!r}, which is not a release rule; known: {', '.join(known)}")
             if not versions.try_parse(str(h.get("release", ""))):
                 err(d, "a decision with waives needs release: <tag> (for example v1.0.0-proto.2); it waives for that one release")
         for other in h.get("supersedes") or []:

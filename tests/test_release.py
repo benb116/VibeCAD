@@ -187,3 +187,78 @@ def test_review_file_does_not_trigger_a_full_rebuild():
     assert not any(changes.classify([".github/review.toml"]).values())
     assert all(changes.classify([".github/workflows/build.yml"]).values())
     assert all(changes.classify(["tools/capabilities/jlcpcb.toml"]).values())
+
+
+# ---------------------------------------------------------------- release-rules.toml
+
+def _rules(proj, text):
+    (proj / ".github/release-rules.toml").write_text(text)
+
+
+def _snapshot(proj, lifecycle="eol", stock=500):
+    out = proj / "build/sourcing"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "bom-status.json").write_text(json.dumps({"lines": [
+        {"refs": "U1", "mpn": "ABC123", "need": 10,
+         "offers": [{"distributor": "digikey", "stock": stock, "lifecycle": lifecycle}]}]}))
+
+
+def test_template_ships_optional_default_rules(proj):
+    from vibecad import release_rules
+    loaded = release_rules.load(proj)
+    assert not loaded.problems
+    assert {r.id for r in loaded.rules} >= {"lifecycle", "stock-margin"}
+
+
+def test_custom_rules_apply_from_their_stage(proj):
+    from vibecad import release_rules
+    loaded = release_rules.load(proj)
+    _snapshot(proj, "eol")
+    assert not release_rules.evaluate(proj, versions.parse("v1.0.0-evt.1"), loaded, online=True)
+    got = release_rules.evaluate(proj, versions.parse("v1.0.0-dvt.1"), loaded, online=True)
+    assert [f.check for f in got] == ["lifecycle"] and "EOL at digikey" in got[0].message and got[0].severity == "error"
+    # stock-margin starts at pvt: 500 in stock covers 10 x 3, 20 does not
+    _snapshot(proj, "", stock=20)
+    assert not release_rules.evaluate(proj, versions.parse("v1.0.0-dvt.1"), loaded, online=True)
+    got = release_rules.evaluate(proj, versions.parse("v1.0.0"), loaded, online=True)
+    assert [f.check for f in got] == ["stock-margin"]
+    # without the stock lookup the snapshot rules do not run
+    assert not release_rules.evaluate(proj, versions.parse("v1.0.0"), loaded, online=False)
+
+
+def test_builtin_rule_scoped_to_a_later_stage_warns_before(proj):
+    _rules(proj, '[builtin.stale-outputs]\nfrom = "evt"\n')
+    commit(proj, "Scope the rule")
+    r = sh(proj, "release", "check", "v1.0.0-proto.2", "--no-rebuild", "--offline")
+    assert "[warning] stale-outputs" in r.stdout and "not refused before evt" in r.stdout
+    assert "[error] stale-outputs" not in r.stdout
+    r = sh(proj, "release", "check", "v1.0.0-evt.1", "--no-rebuild", "--offline")
+    assert "[error] stale-outputs" in r.stdout
+
+
+def test_bom_field_rule_runs_offline(proj):
+    _rules(proj, '[[rule]]\nid = "manufacturer"\nkind = "bom-field"\nfrom = "proto"\nfield = "Manufacturer"\n')
+    (proj / "generated").mkdir(exist_ok=True)
+    (proj / "generated/bom.csv").write_text("Refs,Qty,MPN,Manufacturer\nU1,1,ABC123,\nR1,1,RC0402,Yageo\n")
+    commit(proj, "Rule and BOM")
+    r = sh(proj, "release", "check", "v1.0.0-proto.2", "--no-rebuild", "--offline")
+    assert "[error] manufacturer: U1 has no 'Manufacturer'" in r.stdout and "R1 has no" not in r.stdout
+    (proj / "docs/decisions/0009-waive-mfr.md").write_text(
+        "---\nid: D9\ntitle: Ship without manufacturers\nstatus: accepted\ndate: 2026-12-11\nwaives: [manufacturer]\n"
+        "release: v1.0.0-proto.2\n---\n\n## Decision\n\nShip.\n\n## Why\n\nBench.\n")
+    commit(proj, "Waive")
+    r = sh(proj, "release", "check", "v1.0.0-proto.2", "--no-rebuild", "--offline")
+    assert "[waived] manufacturer" in r.stdout and "waived by D9" in r.stdout
+
+
+def test_bad_rules_file_is_reported_and_unknown_waivers_still_fail(proj):
+    _rules(proj, '[[rule]]\nid = "stock"\nkind = "lifecycle"\nfrom = "dvt"\n'
+                 '[[rule]]\nid = "x"\nkind = "lifecycle"\nfrom = "gold"\n[builtin.tag]\nfrom = "evt"\n')
+    r = sh(proj, "check", "release-rules")
+    assert r.returncode == 1 and "built-in rule" in r.stdout and "unknown stage 'gold'" in r.stdout
+    _rules(proj, "[[rule\n")
+    assert "not valid TOML" in sh(proj, "check", "release-rules").stdout
+    (proj / "docs/decisions/0009-bad.md").write_text(
+        "---\nid: D9\ntitle: Bad\nstatus: accepted\ndate: 2026-12-11\nwaives: [lifecycle]\nrelease: v1.0.0-dvt.1\n---\n\n## Decision\n\nx\n")
+    _rules(proj, "")  # no custom rules: `lifecycle` is not a rule here
+    assert "lifecycle" in sh(proj, "check", "decisions").stdout

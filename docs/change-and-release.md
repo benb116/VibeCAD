@@ -36,7 +36,12 @@ Before a tag publishes, the release workflow (`.github/workflows/release.yml`, w
 
 **Waivers.** A decision record can waive a rule for one release: `waives: [stock]` and `release: v1.0.0-proto.2` in its header, with the reason in its Why. Only that tag is affected, a decision lint checks the rule names and the tag, and the release notes list every waiver. Nothing else can waive a rule.
 
-Stage-specific rules (for example, from `dvt` on: no parts marked NRND or end-of-life) are meant to live in `.github/release-rules.toml`. That file isn't read yet; the template ships only the rules above.
+**Stage-specific rules.** What each stage demands is the engineer's call, so it lives in `.github/release-rules.toml`, which the template ships with a few optional defaults. In it a project can:
+
+- start a built-in rule at a later stage (`[builtin.stock] from = "evt"`): before that stage the finding is a warning, from it on the release is refused;
+- add rules of its own, each with an `id`, a first stage (`from`, in the order `proto < evt < dvt < pvt < release`) and a kind: `lifecycle` (no part listed NRND, EOL or obsolete by a distributor; the default rule starts at `dvt`), `stock-margin` (at least N builds' worth of every part in stock; the default starts at `pvt`) or `bom-field` (a BOM column filled on every line).
+
+A custom rule is waived like a built-in one: `waives: [lifecycle]` and `release: <tag>` in a decision. The decision lint accepts the ids the file defines, `tools/build check release-rules` validates the file, and the rules that read the stock snapshot run only when the stock lookup does (not with `--offline`, not in `tools/status`). Delete the file to get the built-in rules only.
 
 ### What a release contains
 

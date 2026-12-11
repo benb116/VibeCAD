@@ -6,14 +6,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import bot, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, outputs, release, review
+from . import bot, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, outputs, release, release_rules, review
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
 from .sourcing import library, mcp
 from .report import Finding, has_errors, print_findings
 
-CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review")
+CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review", "release-rules")
 
 
 def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
@@ -33,6 +33,8 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
             findings += mechanical.check_features(root)
         elif n == "review":
             findings += review.check(root)
+        elif n == "release-rules":
+            findings += release_rules.check(root)
         elif n == "board-rules":
             findings += capabilities.check_board(root, config.load(root))
         elif n == "printability":

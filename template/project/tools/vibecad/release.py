@@ -10,6 +10,8 @@ Before a tag publishes, `check` rebuilds everything from that commit and refuses
   [stale-outputs]  a committed documentation output is stale for that commit;
   [mpn]            a BOM line has no MPN;
   [stock]          a part is not found or not in stock at the chosen distributors (needs the API keys).
+The project can start a built-in rule at a later stage and add rules of its own (no NRND or EOL parts from dvt, say)
+in .github/release-rules.toml; see release_rules.py.
 A decision record with `waives: [rule]` and `release: <tag>` waives a rule for that one release; the
 notes list every waiver. See docs/change-and-release.md.
 """
@@ -24,7 +26,7 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import electrical, fab, firmware, history, mechanical, outputs, pcb, versions
+from . import electrical, fab, firmware, history, mechanical, outputs, pcb, release_rules, versions
 from .config import Config
 from .report import Finding
 from .sourcing import bom as bom_mod
@@ -128,7 +130,10 @@ def verify(root: Path, cfg: Config, tag: str, ref: str = "HEAD", *, run_checks, 
             # a distributor we could not ask counts as stock we could not verify
             sev = "error" if "skipping" in x.message else x.severity
             f.append(Finding("stock", x.message, sev))
-    res.findings = _apply_waivers(root, res, tag)
+    rules = release_rules.load(root)
+    f += _retag("checks", release_rules.check(root))
+    f += release_rules.evaluate(root, v, rules, online)
+    res.findings = _apply_waivers(root, res, tag, release_rules.scope_builtin(f, v, rules))
     return res
 
 
@@ -136,10 +141,10 @@ def _retag(rule: str, findings: list[Finding], keep: tuple[str, ...] = ()) -> li
     return [x if x.check in keep else Finding(rule, f"{x.check}: {x.message}", x.severity) for x in findings]
 
 
-def _apply_waivers(root: Path, res: Result, tag: str) -> list[Finding]:
+def _apply_waivers(root: Path, res: Result, tag: str, findings: list[Finding]) -> list[Finding]:
     res.waived = history.waived_rules(root, tag)
     out = []
-    for x in res.findings:
+    for x in findings:
         w = res.waived.get(x.check)
         if w and x.severity == "error":
             out.append(Finding(x.check, f"{x.message} (waived by {w.decision})", "waived"))

@@ -113,7 +113,7 @@ my-widget/
                             design-review, release, bench-results, status
     settings.json           session-start hook that prints `tools/status`
   .github/
-    release-rules.toml      optional extra release rules per stage (waivable by a decision); not built yet
+    release-rules.toml      optional release rules per stage, ships with defaults (waivable by a decision)
     review.toml             the PR's picked views and walkthrough for the visual diff comment (pr-walkthrough skill)
     outputs.toml            every generated file: kind (docs | fab), inputs, command
     workflows/
