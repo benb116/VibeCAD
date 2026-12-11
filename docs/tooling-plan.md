@@ -1,0 +1,208 @@
+# Tooling plan
+
+What has to be built to make the vision real, and in what order. The goal of the first stretch is narrow: **start a new dogfood project from the template and carry it to its first tagged prototype.** Everything else waits until that project shows it's needed.
+
+The plan has two parts: the full map of tooling we could build (thinking big), then one ordered list split into **Now**, **Next** and **Later**.
+
+## How we build it
+
+- **Reuse before build.** A lot exists already: KiCad's `kicad-cli` (ERC, DRC, plots, BOM, STEP, renders), [KiBot](https://github.com/INTI-CMNB/KiBot) for KiCad CI outputs, [KiRI](https://github.com/leoheck/kiri) and [KiCad-Diff](https://github.com/Gasman2014/KiCad-Diff) for board and schematic diffs, [InteractiveHtmlBom](https://github.com/openscopeproject/InteractiveHtmlBom) for hand assembly, `easyeda2kicad` for LCSC symbols and footprints, OCP CAD Viewer for build123d, and community MCP servers for [KiCad](https://github.com/lamaalrajih/kicad-mcp), [DigiKey](https://mcpservers.org/servers/bengineer19/digikey_mcp), [Mouser](https://mcpservers.org/servers/cmaurer/mouser-search-mcp) and [Nexar/Octopart](https://cdn.jsdelivr.net/gh/LukeL99/octopart-mcp@main/readme.md). Each item below starts with a short evaluation of what exists; we wrap or fork before writing from scratch, and only build what's missing.
+- **Skill first, script second, service third.** If Claude can do a job well by following written steps (search a distributor's site, write a decision file), start with a skill. Automate it when the dogfood project does it often enough to hurt, or when CI has to enforce it.
+- **Everything in the template to start.** Tooling lives in `template/` in this repo (Copier) and is copied into projects, as [vision.md](vision.md#settled-so-far) settles. It moves into a `vibecading` Python package, reusable Actions and a Claude Code plugin once a second project uses it.
+- **Tested here, not in the dogfood project.** This repo gets a small example project (a board, two printed parts, a firmware stub) under `examples/`, and CI renders the template with a few answer sets and runs every build and check against them. A template change that breaks a generated project fails here first.
+- **Port DreideLED where it worked.** Its bot-commit design (D39), noise filter, BOM and distributor-upload checks, DRC accepted-findings list, fit checks and release marking check are proven. Port them, generalise the hard-coded names, and add tests.
+
+## The full map
+
+Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later** (the ordered list follows).
+
+### 1. Project scaffolding
+
+| Tool | What it does | When |
+| --- | --- | --- |
+| Copier template | `copier copy` asks the questions, writes the layout in [template-structure.md](template-structure.md), records answers for `copier update`. | Now |
+| `project.toml` schema + loader | One validated schema (pydantic or JSON Schema) for tool, vendor and workshop choices, read by `tools/build`, CI and skills. Clear errors for unknown vendors. | Now |
+| Docs scaffolding | `requirements.md`, `docs/decisions/` with a template file, overview stubs, `next-steps.md`, README status table, a short `CLAUDE.md`. | Now |
+| Dev environment | A pinned container image (KiCad, build123d/OCP, PlatformIO) used by CI, a devcontainer, and a setup script for Claude Code cloud sessions so Claude can run the same builds remotely. Replaces DreideLED's machine-specific setup notes. | Now |
+| Template self-test | Render the template with several answer sets and run the full build in CI. | Now |
+| `copier update` guide | How to pull template changes into a project and resolve conflicts, plus a skill that does it and explains the diff. | Next |
+| Project restart / migrate | `copier recopy` flow and a skill that carries chosen source into a new major version. | Later |
+
+### 2. Shared parameters
+
+| Tool | What it does | When |
+| --- | --- | --- |
+| `params` loader | Reads `params/system.toml` (and `vendor/*/params/system.toml`), validates units-in-key-names, exposes it to build123d as `import params`. | Now |
+| KiCad ↔ params check | Reads the `.kicad_pcb` (outline, mounting holes, connector footprint positions) and fails on disagreement with tolerance. | Now |
+| Firmware header generator | `params.h` (pins, timing, geometry) from `params/system.toml` at build time. | Now (if the dogfood project has firmware) |
+| Pin map consistency | Schematic net and pin names ↔ `[pins]` ↔ firmware header, one check. | Next |
+| KiCad push helper | On request, writes a new outline or hole pattern into the board (never on every build). | Later |
+| FreeCAD bridge | Macro that loads params into a spreadsheet; headless recompute and STEP export. | Later (when a part needs FreeCAD) |
+
+### 3. Build system
+
+| Tool | What it does | When |
+| --- | --- | --- |
+| `tools/build` | One entry point, same locally and in CI: `electrical`, `mechanical`, `firmware`, `docs`, `fab --for <profile>`. | Now |
+| `outputs.toml` manifest | Each output's kind (docs or fab), inputs and command. `tools/build` uses it to decide what's stale; CI uses it for path filters. | Now |
+| Electrical build | `kicad-cli`: ERC, DRC with `checks.toml` accepted findings, schematic PDF, BOM CSV, board STEP, top/bottom renders. Evaluate KiBot as the engine. | Now |
+| Mechanical build | Build every build123d part and assembly to STEP/STL/3MF, with per-part caching keyed on source and params hash. | Now |
+| Renders | Headless renders of parts and assemblies from named views (OCP/VTK or Blender), consistent lighting and camera so diffs are stable. | Now (basic), Next (named views, exploded) |
+| Firmware build | PlatformIO or the chosen toolchain: host tests, target build, size report, `git describe` version string. | Now (stub), Next (full) |
+| Decisions index | Generates `docs/decisions/README.md` from headers. | Now |
+| Fab profiles | Per-vendor export profiles. Start with the dogfood project's picks (likely `jlcpcb-pcba`, one distributor BOM, one print service); add others as small files. | Next |
+| Drawings | 2D drawings with dimensions for machined parts (build123d's drawing export or FreeCAD TechDraw). | Later |
+| Assembly instructions | Step-by-step exploded views and an interactive BOM (InteractiveHtmlBom) for hand assembly. | Next (iBOM), Later (steps) |
+| Wire harnesses | WireViz diagrams and cable BOMs from YAML. | Later |
+
+### 4. Checks
+
+| Tool | What it does | When |
+| --- | --- | --- |
+| ERC/DRC with accepted findings | Port from DreideLED; each accepted finding has a reason. | Now |
+| Fit and clearance | Mechanical parts against the board STEP: interference, minimum clearance, board seats on its standoffs. | Now |
+| Decision lint | Headers valid, ids unique, `supersedes`/`superseded_by` symmetric, requirement ids exist. | Now |
+| Generated-output staleness | Fails if a committed documentation output doesn't match its inputs. | Now |
+| Minimum wall / printability | Per print process from the vendor guide or the workshop's printer. | Next |
+| Board house design rules | A `.kicad_dru` per board house class, so DRC checks what the chosen fab can make. | Next |
+| BOM completeness | Every part has an MPN and a sourcing row; BOM doc matches the schematic (port `check_bom.py`). | Next |
+| Requirements traceability | Parses `requirements.md`, maps each requirement to checks or manual evidence, posts a pass/fail/manual summary. | Next |
+| Mass and cost budgets | Mass from material densities, cost from the BOM refresh; checked against targets in `project.toml` or requirements. | Next |
+| Hand-solderability | Flags footprints the listed workshop tools can't handle. | Later |
+| Tolerance stack-up | Simple 1D stacks for critical fits (snap fits, board-to-wall). | Later |
+| Simulation hooks | SPICE via KiCad/ngspice, basic FEA, thermal and power budget, motion range checks. Each a check that can be named in a requirement. | Later |
+
+### 5. CI and GitHub integration
+
+| Tool | What it does | When |
+| --- | --- | --- |
+| `build.yml` | Checks and documentation outputs for what changed, one summarising required check. | Now |
+| Doc-output bot | Port of DreideLED D39 as one reusable action: builds from the merge commit, drops noise, no churn loop, sets the check status on its own commit. | Now |
+| PR template | What changed physically, build it's for, decisions touched. | Now |
+| `release.yml` | On a version tag: rebuild everything, run the release guarantees from [change-and-release.md](change-and-release.md), publish a GitHub Release (pre-release for stage builds) with fab packages and notes. | Next (before the first order) |
+| `fab.yml` | Fab packages on a `fab` label or manual run, as a run artifact. | Next |
+| Changelog and release notes | Decisions and PR titles between tags, sorted in stage order. | Next |
+| `tools/status` + session hook | Last release per line, what's merged since, whether the next release would pass, open waivers. | Next |
+| Release rules and waivers | `.github/release-rules.toml` plus waiver decisions listed in the notes. | Later |
+| Submodule dependency check | `vendor/` submodules must point at release tags. | Later |
+| Reusable Actions | Move `build`, bot, diff and release into versioned actions. | Later (phase 2) |
+
+### 6. Visual diffs and review
+
+The highest-value area, and the one with the least existing tooling for mechanical work.
+
+| Tool | What it does | When |
+| --- | --- | --- |
+| Basic PR diff | Before and after renders of changed parts, and KiCad layer/sheet diffs (wrap KiRI or KiCad-Diff), capped at 2–3 images, plus a table of changed parameters and parts. | Next (first thing after Now) |
+| Claude-picked views | Claude chooses which 2–3 views tell the story, and writes the change walkthrough. | Next |
+| Geometric 3D diff | Boolean diff of two STEP exports, added volume green and removed red, rendered from the best view. Works for any CAD backend. | Next |
+| Static web viewer | STEP → glTF in CI, a three.js viewer on GitHub Pages per commit/PR: orbit, measure, section, hide parts, overlay two versions. Linked from the PR. | Next |
+| Design-intent notes and named features | Convention plus a lint: every part file has an intent note and named features (`lid.snap_rib`) that map to geometry the viewer can highlight. | Now (convention), Next (lint and viewer support) |
+| Anchored comments → GitHub review | Viewer comments pinned to a face, feature or board location, submitted as one GitHub review with machine-readable anchors that Claude resolves. | Later |
+| Full diff viewer | Every layer, sheet and part, before and after, overlaid, in the same viewer. | Later |
+
+### 7. Supplier and fab research (MCP servers and skills)
+
+Research, not purchasing ([vision.md](vision.md#supplier-and-fab-integrations-mcp-servers)).
+
+| Tool | What it does | When |
+| --- | --- | --- |
+| Part-selection skill (web) | Claude uses distributor parametric search pages and datasheets by hand, records MPNs and reasons. No API keys needed. | Now |
+| Distributor MCP servers | DigiKey, Mouser, LCSC/JLC parts, Nexar/Octopart: search, parametric filter, stock, price breaks, lifecycle, datasheets, alternates. Evaluate and wrap existing community servers first. | Next |
+| BOM refresh in CI | Stock, price and lifecycle refreshed on a schedule and at release; flags out-of-stock, EOL and over-budget parts; snapshot attached to the release. | Next |
+| Distributor BOM uploads | DigiKey/Mouser/LCSC upload formats generated and checked (port `distributor_boms.py`). | Next |
+| Library import | Given an MPN: symbol, footprint and 3D model into `electrical/lib/` (easyeda2kicad for LCSC, vendor/SnapEDA downloads otherwise), with a check that the footprint matches the datasheet's land pattern. | Next |
+| Fab capability data | Structured design rules per board house and print/machining service (layers, min trace and drill, materials, tolerances) as data files that feed checks and the vendor guides. | Next |
+| Quote prep | Builds the exact upload package and an indicative cost estimate; the engineer uploads and buys. | Later |
+| Mechanical hardware | McMaster-Carr (API needs an approved account) and Misumi: part numbers, CAD downloads into `mechanical/purchased/`. Skill first. | Later |
+| Datasheet digests | Downloads a datasheet, writes a short part note (pinout, absolute max, recommended layout, gotchas) next to the part. | Later |
+
+### 8. Claude skills
+
+| Skill | When |
+| --- | --- |
+| `/new-project` (kickoff): run Copier, elicit requirements, write first decisions | Now |
+| Decision record: create, modify with history, supersede | Now |
+| Mechanical design in build123d: author, run checks, render, intent note | Now |
+| Schematic and layout: edit KiCad files, run ERC/DRC, explain findings | Now |
+| Part selection (web, later MCP) | Now |
+| Trade study | Next |
+| Design review: walk a PR against requirements and decisions | Next |
+| Release: checklist, tag, verify the package, order notes | Next |
+| Status | Next |
+| Firmware: pin map from schematic, drivers, host tests | Next |
+| Bench results: measurements and photos into a note, propose check updates | Next |
+| Template update | Next |
+
+KiCad editing is the biggest risk: schematic files are verbose S-expressions and a wrong edit is easy to miss. Evaluate the KiCad MCP servers, KiCad's IPC API and libraries like `kiutils` early, and back every edit with ERC/DRC and a rendered diff.
+
+### 9. Bench and hardware-in-the-loop
+
+| Tool | What it does | When |
+| --- | --- | --- |
+| Bench notes | `docs/bench/` convention and the bench-results skill. | Now (convention) |
+| Flash and serial from the bench | Claude flashes firmware and reads serial on the engineer's machine (Remote Control or a local MCP), records results in a bench note. | Later |
+| Measurement capture | Scripts for common instruments (scope, supply, scale, calipers via USB) writing CSV to bench notes. | Later |
+
+### 10. Platform (phase 2 and 3)
+
+| Tool | What it does | When |
+| --- | --- | --- |
+| `vibecading` package | The shared Python code (params, build, checks, bot, diff) as a versioned package. | Later (second project) |
+| Claude Code plugin | Skills and MCP config shipped as a plugin so projects get updates without `copier update`. | Later |
+| Release dashboard | Per-project view of lines, builds, waivers, BOM health. | Later |
+| Workbench app | Claude Code, viewer, diffs and releases in one app on the same repo layout. | Later (phase 3) |
+
+## The ordered list
+
+### Now: enough to start the dogfood project
+
+The bar: Ben runs one command, gets a repo, and in the first sessions Claude can write requirements and decisions, model parts, edit the board, and every PR builds and checks the whole system with committed documentation outputs.
+
+1. **Pick the dogfood project.** Something small that touches all three domains (a board, two or three printed parts that must fit it, a little firmware) and that Ben actually wants built. Its choices set the first vendor profiles.
+2. **Dev environment and CI image.** Pinned container with KiCad 9 CLI, build123d, PlatformIO; devcontainer; setup script for Claude Code cloud sessions. Everything else depends on it.
+3. **Copier template skeleton.** Layout, `copier.yml` with a deliberately short question list (name, board house, distributors, print service, firmware toolchain), `project.toml` schema and loader, short `CLAUDE.md`, docs scaffolding, PR template.
+4. **Template self-test and example project** in this repo, so every later item is tested as it lands.
+5. **`params` loader** and the firmware header generator.
+6. **`tools/build` and `outputs.toml`** with the mechanical build (STEP/STL, cached), electrical build (ERC, DRC with accepted findings, schematic PDF, BOM CSV, board STEP, renders), basic part renders and the decisions index.
+7. **Core checks:** KiCad ↔ params, fit and clearance against the board STEP, decision lint, generated-output staleness.
+8. **`build.yml` and the doc-output bot,** ported from DreideLED as one action with its noise filter and tests, plus the single required check.
+9. **Starter skills:** `/new-project`, decision record, mechanical (build123d, with the intent-note and named-feature convention), schematic and layout, part selection via the web.
+
+### Next: by the first tagged prototype
+
+Ordered by when the dogfood project will feel the gap.
+
+10. **Basic PR visual diff:** before/after renders and KiCad layer diffs, 2–3 images and a parameters/parts table. This is the first thing review will miss.
+11. **Static web viewer** on GitHub Pages, linked from each PR. With named features, it's the minimum review layer that the [CAD decision](cad-comparison.md) depends on.
+12. **Library import** (symbol, footprint, 3D model by MPN) and **BOM completeness** checks, as soon as real parts go on the board.
+13. **Distributor MCP servers** (start with the two the dogfood project uses, wrapping existing servers) and the **BOM refresh** with stock and price flags.
+14. **Fab capability data and design-rule checks** for the chosen board house and print service (`.kicad_dru`, minimum wall).
+15. **Fab profiles and `fab.yml`,** so Ben can build and upload a test quote long before ordering.
+16. **`release.yml`,** release guarantees, changelog and notes, and the release skill. Must work before the first order.
+17. **`tools/status`** and the session-start hook.
+18. **Geometric 3D diff** and Claude-picked views in the PR comment.
+19. **Requirements traceability** and mass/cost budget checks.
+20. **Remaining skills:** trade study, design review, firmware, bench results, template update. Interactive BOM for hand assembly.
+
+### Later: once the loop works
+
+In rough order, but re-ranked by what the dogfood project teaches:
+
+21. Anchored comments in the viewer submitted as GitHub reviews, then the full diff viewer.
+22. `vibecading` package, reusable Actions and a Claude Code plugin (when a second project starts).
+23. Hand-solderability and other workshop-aware checks; release rules and waivers.
+24. FreeCAD bridge and the hybrid workflow, on the first part that needs it.
+25. Quote prep, McMaster/Misumi, datasheet digests.
+26. Drawings, assembly instructions, wire harnesses.
+27. Hardware-in-the-loop: flashing, serial and instrument capture from the bench.
+28. Simulation hooks, tolerance stack-ups.
+29. Cross-repo submodule dependencies.
+30. Release dashboard, then the workbench app.
+
+## Open questions
+
+- Which dogfood project? Its geometry and vendors decide the first profiles and how soon FreeCAD matters.
+- KiBot as the electrical engine, or `kicad-cli` directly? KiBot covers most outputs and has a CI image; it's also a large dependency to learn.
+- Which KiCad editing route Claude should use (raw S-expression edits, `kiutils`, KiCad's IPC API, an MCP server). Needs a short bake-off on the dogfood board.
+- Where the viewer is hosted: GitHub Pages per repo, or one shared viewer that loads glTF from a project's artifacts.
