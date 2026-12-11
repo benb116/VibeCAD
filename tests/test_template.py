@@ -35,6 +35,8 @@ def test_renders_and_loads(tmp_path, name):
         for jn, job in wf_["jobs"].items():   # the dev image's /bin/sh is dash: no `set -o pipefail`
             if "container" in job:
                 for st in job["steps"]:
+                    assert not any(l.lstrip().startswith("gh ") or "$(gh " in l for l in st.get("run", "").splitlines()), \
+                        (w, jn, "the dev image has no gh: call it from a job on a plain runner")
                     if "pipefail" in st.get("run", ""):
                         assert st.get("shell") == "bash" or wf_.get("defaults", {}).get("run", {}).get("shell") == "bash", (w, jn)
     # blank project: params match the blank board and decisions lint clean

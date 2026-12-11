@@ -34,8 +34,9 @@ jobs:
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
+    outputs:
+      status: ${{ steps.refresh.outputs.status }}
     env:
-      GH_TOKEN: ${{ github.token }}
       DIGIKEY_CLIENT_ID: ${{ secrets.DIGIKEY_CLIENT_ID }}
       DIGIKEY_CLIENT_SECRET: ${{ secrets.DIGIKEY_CLIENT_SECRET }}
       MOUSER_API_KEY: ${{ secrets.MOUSER_API_KEY }}
@@ -60,13 +61,25 @@ jobs:
           retention-days: 90
           if-no-files-found: ignore
 
+  # the dev image has no gh: the issue is kept from a plain runner
+  issue:
+    needs: refresh
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: bom-status
+          path: build
       - name: Keep the BOM health issue current
         run: |
           set -euo pipefail
           title="BOM health"
           num=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
                   --jq "[.[] | select(.title == \"$title\" and (.pull_request | not))][0].number // empty")
-          if [ "${{ steps.refresh.outputs.status }}" = "0" ]; then
+          if [ "${{ needs.refresh.outputs.status }}" = "0" ]; then
             [ -n "$num" ] && gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$num" -f state=closed >/dev/null
             exit 0
           fi

@@ -44,10 +44,10 @@ jobs:
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
+    outputs:
+      artifact-url: ${{ steps.art.outputs.artifact-url }}
     env:
-      GH_TOKEN: ${{ github.token }}
       PROFILES: ${{ inputs.profiles }}
-      PR: ${{ github.event.pull_request.number }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -69,8 +69,21 @@ jobs:
           path: build/fab
           if-no-files-found: error
 
+  # the dev image has no gh: the comment is posted from a plain runner
+  comment:
+    needs: fab
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: fab-packages
+          path: build/fab
       - name: Comment on the PR
-        if: env.PR != ''
         run: |
           set -euo pipefail
           marker='<!-- vibecad-fab -->'
@@ -78,7 +91,7 @@ jobs:
             echo "$marker"
             echo "### Fab packages for ${GITHUB_SHA::7}"
             echo
-            echo "Download: [fab-packages](${{ steps.art.outputs.artifact-url }}) (this run's artifact)."
+            echo "Download: [fab-packages](${{ needs.fab.outputs.artifact-url }}) (this run's artifact)."
             echo
             echo "| Package | What to upload |"
             echo "| --- | --- |"

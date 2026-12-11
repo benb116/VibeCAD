@@ -46,8 +46,6 @@ jobs:
         password: ${{ secrets.GITHUB_TOKEN }}
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
-      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
-      GH_TOKEN: ${{ github.token }}
       # Distributor lookups for the stock guarantee (see docs/vendors/sourcing.md). Without them the
       # stock rule fails, since a part that could not be checked is not known to be in stock.
       DIGIKEY_CLIENT_ID: ${{ secrets.DIGIKEY_CLIENT_ID }}
@@ -69,8 +67,21 @@ jobs:
           name: release-${{ env.TAG }}
           path: build/release/${{ env.TAG }}
 
+  # the dev image has no gh: the release is created from a plain runner
+  publish:
+    needs: release
+    if: github.event_name == 'push' || inputs.publish
+    runs-on: ubuntu-24.04
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-${{ env.TAG }}
+          path: build/release/${{ env.TAG }}
       - name: Publish the GitHub Release
-        if: env.PUBLISH == 'true'
         run: |
           set -euo pipefail
           dir="build/release/$TAG"
