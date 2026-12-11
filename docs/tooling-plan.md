@@ -173,6 +173,8 @@ The bar: Ben runs one command, gets a repo, and in the first sessions Claude can
 
 ### Next: by the first tagged prototype
 
+**Built so far from this list (step 12 and the first half of 13):** `.mcp.json` with supplier MCP servers chosen by `sourcing.mcp` (default the keyless hosted `pcbparts`; `partuno` and `nexar` for your own keys), `tools/build bom-refresh` (DigiKey, Mouser and LCSC stock, price, lifecycle and cost target, snapshot in `build/sourcing/`), `tools/build check bom` (MPN completeness), and `tools/build part-import C<n>` (easyeda2kicad into `electrical/lib/`). Setup and keys: `docs/vendors/sourcing.md` in the template. Not verified against the live APIs yet (the build environment could not reach them); unit tests use recorded response shapes. Still open: scheduled BOM refresh in CI, distributor BOM upload formats, McMaster.
+
 Ordered by when the dogfood project will feel the gap.
 
 10. **Basic PR visual diff:** before/after renders and KiCad layer diffs, 2–3 images and a parameters/parts table. This is the first thing review will miss.

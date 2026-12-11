@@ -9,9 +9,11 @@ from pathlib import Path
 from . import bot, changes, config, decisions, electrical, firmware, fit, mechanical, outputs
 from . import params as params_mod
 from .checks import kicad_params
+from .sourcing import bom as bom_mod
+from .sourcing import library, mcp
 from .report import Finding, has_errors, print_findings
 
-CHECKS = ("kicad-params", "decisions", "stale-outputs")
+CHECKS = ("kicad-params", "decisions", "stale-outputs", "bom")
 
 
 def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
@@ -23,6 +25,8 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
             findings += decisions.lint(root)
         elif n == "stale-outputs":
             findings += outputs.check(root)
+        elif n == "bom":
+            findings += bom_mod.check_mpns(root, config.load(root).sourcing.require_mpn)
         elif n == "fit":
             if assemblies is None:
                 _, assemblies, f = mechanical.build_all(root)
@@ -74,6 +78,10 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check")
     c.add_argument("names", nargs="*")
     sub.add_parser("all")
+    sub.add_parser("bom-refresh", help="look up stock, price and lifecycle at the configured distributors (needs network; keys per docs/vendors/sourcing.md)")
+    pi = sub.add_parser("part-import", help="import symbol, footprint and 3D model into electrical/lib by LCSC number")
+    pi.add_argument("lcsc_id")
+    sub.add_parser("mcp", help="write .mcp.json from sourcing.mcp in project.toml")
     ch = sub.add_parser("changes", help="print which domains changed (for CI)")
     ch.add_argument("--base")
     ch.add_argument("--all", action="store_true")
@@ -107,6 +115,13 @@ def main(argv: list[str] | None = None) -> int:
             findings = cmd_docs(root, a.force, a.check)
         elif a.cmd == "fab":
             raise SystemExit("fab profiles are not built yet (tooling-plan step 15); `tools/build fab --for <profile>` will land there")
+        elif a.cmd == "bom-refresh":
+            findings = bom_mod.refresh(root, cfg)
+        elif a.cmd == "part-import":
+            for line in library.import_lcsc(root, a.lcsc_id):
+                print(line)
+        elif a.cmd == "mcp":
+            print(f"wrote {mcp.write(root, cfg.sourcing.mcp).relative_to(root)}")
         elif a.cmd == "check":
             findings = run_checks(root, a.names or list(CHECKS))
         elif a.cmd == "changes":

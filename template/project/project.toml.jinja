@@ -16,6 +16,9 @@ toolchain = "[[ firmware_toolchain ]]"
 distributors = [[ distributors | tojson ]]
 print_service = "[[ print_service ]]"
 # cost_target_usd = 25
+# build_quantity = 1             # boards per order, for stock and price checks
+# require_mpn = true             # BOM lines without an MPN fail `tools/build check` (turn on before the first order)
+mcp = ["pcbparts"]               # supplier MCP servers in .mcp.json: pcbparts | partuno | nexar (`tools/build mcp` rewrites it)
 
 [fab]
 # Packages built by `tools/build fab` (fab profiles land later in the tooling plan).

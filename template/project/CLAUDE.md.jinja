@@ -8,6 +8,7 @@
 - **Decisions**: one file each in `docs/decisions/`, header + history. Never silently change an accepted one; supersede it. `docs/requirements.md` lists requirements R1..Rn.
 - **Parts** (`mechanical/parts/<name>.py`): a docstring design-intent note, a `build()` returning a build123d shape, and named features (`lid.snap_rib`) as labels on geometry.
 - **Commands**: `tools/build {electrical|mechanical|firmware|docs|decisions|check|all}`. Run `tools/build check` before committing.
+- **Sourcing**: supplier MCP servers are in `.mcp.json` (see `docs/vendors/sourcing.md`). `tools/build bom-refresh` checks stock, price and lifecycle; `tools/build part-import C<LCSC#>` brings a symbol, footprint and 3D model into `electrical/lib/`. Never invent an MPN.
 - **ERC/DRC**: new findings fail CI; accept one only in `electrical/checks.toml` with a reason.
 - Choices: `project.toml` ([[ board_house ]], [[ distributors | join(', ') ]], [[ print_service ]], [[ firmware_toolchain ]]). Skills in `.claude/skills/`.
 - Overview docs: `docs/overview/*.md`. Open work: `docs/next-steps.md`.

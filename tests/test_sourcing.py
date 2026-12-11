@@ -1,0 +1,119 @@
+import json
+import subprocess
+
+import pytest
+from vibecad import config
+from vibecad.sourcing import bom, library, mcp
+from vibecad.sourcing.providers import DigiKey, Lcsc, Mouser, SourcingError
+
+BOM = "Refs,Value,Footprint,Qty,MPN\n\"R1,R2\",10k,0603,2,RC0603FR-0710KL\nU1,MCU,QFN,1,\nC1,1u,0402,1,GRM155\n"
+
+
+def cfg(extra=""):
+    return config.Config.model_validate(__import__("tomllib").loads(
+        f'[project]\nname="x"\n[sourcing]\ndistributors=["lcsc","digikey"]\n{extra}'))
+
+
+def project(tmp_path, text=BOM):
+    (tmp_path / "generated").mkdir()
+    (tmp_path / "generated" / "bom.csv").write_text(text)
+    return tmp_path
+
+
+def fake_http(table):
+    def http(method, url, headers, body):
+        for key, resp in table.items():
+            if key in url:
+                if isinstance(resp, Exception):
+                    raise resp
+                return resp
+        raise AssertionError(url)
+    return http
+
+
+LCSC = {"components": [
+    {"lcsc": 25804, "mfr": "RC0603FR-0710KL", "stock": 5000, "price": "0.002", "is_basic": True},
+    {"lcsc": 1, "mfr": "RC0603FR-0710KL-X", "stock": 9, "price": "1"},  # fuzzy hit, ignored
+]}
+
+
+def test_missing_mpn_is_warning_then_error(tmp_path):
+    p = project(tmp_path)
+    f = bom.check_mpns(p)
+    assert len(f) == 1 and f[0].severity == "warning" and "U1" in f[0].message
+    assert bom.check_mpns(p, strict=True)[0].severity == "error"
+    assert bom.check_mpns(tmp_path / "none") == []
+
+
+def test_lcsc_exact_match_and_basic_note():
+    o = Lcsc(fake_http({"components/list.json": LCSC}), env={}).lookup("RC0603FR-0710KL", 2)
+    assert [(x.spn, x.stock, x.unit_price_usd) for x in o] == [("C25804", 5000, 0.002)]
+    assert "basic" in o[0].note
+
+
+def test_digikey_and_mouser_parse(monkeypatch):
+    dk = {"/oauth2/token": {"access_token": "t"}, "search/keyword": {"Products": [
+        {"ManufacturerProductNumber": "ABC", "QuantityAvailable": 120, "ProductStatus": {"Status": "Not For New Designs"},
+         "ProductVariations": [{"DigiKeyProductNumber": "ABC-ND", "StandardPricing": [
+             {"BreakQuantity": 1, "UnitPrice": 1.0}, {"BreakQuantity": 10, "UnitPrice": 0.5}]}]}]}}
+    o = DigiKey(fake_http(dk), env={"DIGIKEY_CLIENT_ID": "a", "DIGIKEY_CLIENT_SECRET": "b"}).lookup("ABC", 20)[0]
+    assert (o.spn, o.stock, o.unit_price_usd, o.lifecycle) == ("ABC-ND", 120, 0.5, "nrnd")
+    mo = {"partnumber": {"SearchResults": {"Parts": [{"ManufacturerPartNumber": "abc", "MouserPartNumber": "1-ABC",
+          "AvailabilityInStock": "1,234", "PriceBreaks": [{"Quantity": 1, "Price": "$0.99"}], "LifecycleStatus": ""}]}}}
+    o = Mouser(fake_http(mo), env={"MOUSER_API_KEY": "k"}).lookup("ABC", 1)[0]
+    assert (o.stock, o.unit_price_usd) == (1234, 0.99)
+
+
+def test_refresh_flags(tmp_path):
+    p = project(tmp_path)
+    prov = [Lcsc(fake_http({"components/list.json": LCSC}), env={}), DigiKey(fake_http({}), env={})]
+    f = bom.refresh(p, cfg('cost_target_usd = 0.001\n'), prov)
+    msgs = [str(x) for x in f]
+    assert any("skipping digikey" in m for m in msgs)  # no keys: warning, not failure
+    assert any("GRM155" in m and "not found" in m and m.startswith("[error]") for m in msgs)
+    assert any("exceeds" in m for m in msgs)
+    assert not any("RC0603" in m and m.startswith("[error]") for m in msgs)
+    data = json.loads((p / "build/sourcing/bom-status.json").read_text())
+    assert data["lines"][0]["need"] == 2 and (p / "build/sourcing/bom-status.md").exists()
+
+
+def test_refresh_stock_short_and_network_error(tmp_path):
+    p = project(tmp_path, "Refs,Value,Footprint,Qty,MPN\nR1,10k,0603,1,RC0603FR-0710KL\n")
+    f = bom.refresh(p, cfg('build_quantity = 10000\n'), [Lcsc(fake_http({"components": LCSC}), env={})])
+    assert "best stock is 5000" in str(f[0]) and f[0].severity == "error"
+    err = SourcingError("boom")
+    f = bom.refresh(p, cfg(), [Lcsc(fake_http({"components": err}), env={})])
+    assert [x.severity for x in f] == ["warning", "error"]
+
+
+def test_config_validation():
+    with pytest.raises(Exception):
+        cfg('mcp = ["nope"]\n')
+    assert cfg().sourcing.mcp == ["pcbparts"]
+
+
+def test_mcp_render_and_template_file(tmp_path):
+    assert mcp.render(["pcbparts"])["mcpServers"]["pcbparts"]["url"].startswith("https://")
+    cfgd = mcp.render(["partuno"])["mcpServers"]["partuno"]
+    assert cfgd["env"]["MOUSER_API_KEY"] == "${MOUSER_API_KEY}"  # reference, never a value
+    from conftest import REPO
+    shipped = json.loads((REPO / "template/project/.mcp.json").read_text())
+    assert shipped == mcp.render(["pcbparts"])
+
+
+def test_library_import(tmp_path):
+    (tmp_path / "electrical").mkdir()
+    calls = []
+
+    def runner(cmd):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    library.import_lcsc(tmp_path, "c2040", runner)
+    library.import_lcsc(tmp_path, "C2040", runner)  # idempotent
+    assert "--lcsc_id=C2040" in calls[0]
+    fp = (tmp_path / "electrical/fp-lib-table").read_text()
+    assert fp.count('(name "easyeda")') == 1 and "${KIPRJMOD}/lib/easyeda.pretty" in fp
+    assert (tmp_path / "electrical/lib/parts.md").read_text().count("| C2040 |") == 1
+    with pytest.raises(SystemExit):
+        library.import_lcsc(tmp_path, "foo", runner)

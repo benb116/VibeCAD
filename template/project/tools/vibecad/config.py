@@ -12,6 +12,7 @@ BOARD_HOUSES = {"jlcpcb", "pcbway", "oshpark"}
 ASSEMBLY = {"hand", "jlcpcb-pcba", "pcbway-assembly"}
 TOOLCHAINS = {"platformio", "zephyr", "avr-gcc", "esp-idf", "none"}
 DISTRIBUTORS = {"digikey", "mouser", "lcsc"}
+MCP_SERVERS = {"pcbparts", "partuno", "nexar"}
 PRINT_SERVICES = {"jlc3dp", "craftcloud", "home-fdm"}
 FAB_PACKAGES = {"jlcpcb-pcba", "pcbway", "oshpark", "digikey-bom", "mouser-bom", "lcsc-bom", "jlc3dp", "craftcloud"}
 SOLDERING = {"iron", "hot-air", "hot-plate", "reflow-oven"}
@@ -66,6 +67,9 @@ class Sourcing(_Model):
     distributors: Annotated[list[str], _each("distributor", DISTRIBUTORS)] = ["digikey"]
     print_service: Annotated[str, _one_of("print service", PRINT_SERVICES)] = "home-fdm"
     cost_target_usd: float | None = None
+    build_quantity: int = Field(default=1, ge=1)  # boards per order, for stock and price checks
+    require_mpn: bool = False  # true: BOM lines without an MPN fail `tools/build check` (turn on before the first order)
+    mcp: Annotated[list[str], _each("MCP server", MCP_SERVERS)] = ["pcbparts"]
 
 
 class Fab(_Model):
