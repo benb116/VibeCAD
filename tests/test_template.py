@@ -27,7 +27,7 @@ def test_renders_and_loads(tmp_path, name):
     wf = (dst / ".github/workflows/build.yml").read_text()
     assert "${{ github.ref }}" in wf and "[[" not in wf
     import yaml
-    assert yaml.safe_load(wf)["jobs"]["build"]["container"] == "ghcr.io/benb116/vibecad-dev:0.1.0"
+    assert yaml.safe_load(wf)["jobs"]["build"]["container"]["image"] == "ghcr.io/benb116/vibecad-dev:0.1.0"
     assert "[[" not in (dst / "CLAUDE.md").read_text()
     # blank project: params match the blank board and decisions lint clean
     r = sh(dst, "check", "decisions", "kicad-params")

@@ -24,6 +24,7 @@ concurrency:
 
 permissions:
   contents: read
+  packages: read   # pull the dev image even while its package is private
 
 env:
   DEV_IMAGE: [[ dev_image ]]
@@ -31,7 +32,11 @@ env:
 jobs:
   changes:
     runs-on: ubuntu-24.04
-    container: [[ dev_image ]]
+    container:
+      image: [[ dev_image ]]
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     outputs:
       kicad: ${{ steps.c.outputs.kicad }}
       mech: ${{ steps.c.outputs.mech }}
@@ -55,7 +60,11 @@ jobs:
   build:
     needs: changes
     runs-on: ubuntu-24.04
-    container: [[ dev_image ]]
+    container:
+      image: [[ dev_image ]]
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -94,9 +103,14 @@ jobs:
     needs: [changes, build]
     if: needs.build.result == 'success'
     runs-on: ubuntu-24.04
-    container: [[ dev_image ]]
+    container:
+      image: [[ dev_image ]]
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     permissions:
       contents: write
+      packages: read
     outputs:
       sha: ${{ steps.bot.outputs.sha }}
     env:
