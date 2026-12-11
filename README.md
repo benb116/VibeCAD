@@ -1,0 +1,12 @@
+# VibeCADing
+
+GitHub-native hardware development, with Claude Code as the engineer's hands.
+
+A template and tooling for mechatronic projects (mechanical, electronics, firmware) that brings the software loop to hardware: one repo, source files in and build artifacts out, shared parameters linking the domains, requirements checked on every PR, visual diffs, supplier integrations, and tagged hardware releases. The engineer chooses the CAD backend, board house, print service and distributors; the template supports several of each.
+
+Status: planning. Start here:
+
+- [docs/vision.md](docs/vision.md): the problem, principles, building blocks and release model
+- [docs/cad-comparison.md](docs/cad-comparison.md): build123d vs FreeCAD, options and a recommendation
+- [docs/template-structure.md](docs/template-structure.md): what a project made from the template looks like, and how to create, restart or update one
+- [docs/lessons-from-dreideled.md](docs/lessons-from-dreideled.md): what the first project taught
