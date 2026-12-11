@@ -11,7 +11,13 @@
   * { box-sizing: border-box; }
   body { margin:0; font:14px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--fg); display:flex; height:100vh; }
   aside { width:300px; flex:none; border-right:1px solid var(--line); background:var(--panel); overflow:auto; padding:12px; display:flex; flex-direction:column; gap:14px; }
-  main { flex:1; position:relative; min-width:0; }
+  main { flex:1; min-width:0; display:flex; flex-direction:column; }
+  #tabs { display:flex; border-bottom:1px solid var(--line); background:var(--panel); } #tabs[hidden] { display:none; }
+  #tabs button { width:auto; border:0; border-bottom:2px solid transparent; border-radius:0; padding:8px 16px; background:none; }
+  #tabs button.on { border-bottom-color:var(--acc); background:none; color:var(--acc); }
+  .pane { flex:1; position:relative; min-height:0; } .pane[hidden] { display:none; }
+  kicanvas-embed { display:block; width:100%; height:100%; }
+  body.ecad aside .only3d { display:none; }
   canvas { display:block; width:100%; height:100%; }
   h1 { font-size:15px; margin:0; } h2 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--mut); margin:0 0 6px; }
   select, button, input[type=range] { width:100%; font:inherit; color:inherit; }
@@ -33,26 +39,31 @@
 <body>
 <aside>
   <h1>VibeCAD viewer</h1>
-  <section><h2>Model</h2><select id="scene"></select></section>
-  <section><h2>Version</h2>
+  <section class="only3d"><h2>Model</h2><select id="scene"></select></section>
+  <section class="only3d"><h2>Version</h2>
     <div class="seg" id="mode">
       <button data-mode="head">After</button><button data-mode="base">Before</button><button data-mode="diff">Changes</button>
     </div>
     <div id="legend" class="mut" style="margin-top:6px"></div>
   </section>
-  <section><h2>Parts</h2><div id="parts"></div></section>
-  <section><h2>Section</h2>
+  <section class="only3d"><h2>Parts</h2><div id="parts"></div></section>
+  <section class="only3d"><h2>Section</h2>
     <div class="seg" id="axis"><button data-axis="x">X</button><button data-axis="y">Y</button><button data-axis="z">Z</button><button data-axis="">Off</button></div>
     <input type="range" id="cut" min="0" max="1" step="0.001" value="0.5" style="margin-top:8px">
     <label class="row mut"><input type="checkbox" id="flip"> flip side</label>
   </section>
-  <section><h2>Tools</h2>
+  <section class="only3d"><h2>Tools</h2>
     <div class="seg"><button id="measure">Measure</button><button id="reset">Reset view</button></div>
     <div class="mut" style="margin-top:6px">Measure: click two points on the model. Orbit: drag. Pan: right drag. Zoom: wheel.</div>
   </section>
-  <section id="changes"></section>
+  <section id="changes" class="only3d"></section>
 </aside>
-<main><canvas id="c"></canvas><div id="msg">Loading…</div><div id="hud" hidden></div></main>
+<main>
+  <div id="tabs" hidden><button data-tab="3d">3D</button><button data-tab="board">Board</button><button data-tab="schematic">Schematic</button></div>
+  <div class="pane" id="p3d"><canvas id="c"></canvas><div id="msg">Loading…</div><div id="hud" hidden></div></div>
+  <div class="pane" id="pecad" hidden></div>
+</main>
+<script src="vendor/kicanvas.js" type="module"></script>
 
 <script type="module">
 import * as THREE from "three";
@@ -79,7 +90,7 @@ const group = new THREE.Group(); scene.add(group);
 const clip = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
 const loader = new GLTFLoader();
 
-let manifest, current, mode = "head", axis = "", box = new THREE.Box3(), measuring = false, pts = [];
+let manifest, current, tab = "3d", mode = "head", axis = "", box = new THREE.Box3(), measuring = false, pts = [];
 const hidden = new Set();
 
 function resize() {
@@ -192,7 +203,7 @@ function setScene(name) {
     `<div>${c.node}: ${c.kind === "moved" ? `moved ${c.moved_mm} mm` : c.kind} <span class="add">+${c.added_mm3} mm³</span> <span class="del">−${c.removed_mm3} mm³</span></div>`).join("") : "";
   setMode(mode);
 }
-function hash() { history.replaceState(null, "", `#scene=${current.name}&mode=${mode}`); }
+function hash() { history.replaceState(null, "", `#scene=${current.name}&mode=${mode}&tab=${tab}`); }
 
 $("scene").onchange = (e) => setScene(e.target.value);
 document.querySelectorAll("#mode button").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
@@ -202,11 +213,29 @@ $("cut").oninput = $("flip").onchange = updateClip;
 $("measure").onclick = () => { measuring = !measuring; $("measure").classList.toggle("on", measuring); renderer.domElement.style.cursor = measuring ? "crosshair" : ""; if (!measuring) clearMeasure(); };
 $("reset").onclick = fitView;
 
+// Board and Schematic tabs: KiCanvas (vendored, no third-party requests) on the KiCad files copied into the site.
+function setTab(t) {
+  const e = manifest.electrical || {};
+  if (t !== "3d" && !(t === "board" ? e.board : (e.schematic || []).length)) t = "3d";
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  $("p3d").hidden = t !== "3d"; $("pecad").hidden = t === "3d"; document.body.classList.toggle("ecad", t !== "3d");
+  if (t === "3d") resize();
+  else {
+    const srcs = t === "board" ? [e.board] : e.schematic;
+    $("pecad").innerHTML = `<kicanvas-embed controls="full" controlslist="nodownload" theme="kicad" ${t === "board" ? 'type="pcb"' : 'type="schematic"'}>` +
+      srcs.map((u) => `<kicanvas-source src="${u}"></kicanvas-source>`).join("") + `</kicanvas-embed>`;
+  }
+  tab = t; hash();
+}
+document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
+
 manifest = await (await fetch("manifest.json")).json();
+if (manifest.electrical && (manifest.electrical.board || (manifest.electrical.schematic || []).length)) $("tabs").hidden = false;
 for (const s of manifest.scenes) $("scene").append(new Option(s.name + (s.diff ? "  •  changed" : ""), s.name));
 const q = new URLSearchParams(location.hash.slice(1));
 mode = q.get("mode") || (manifest.scenes.some((s) => s.diff) ? "diff" : "head");
 setScene(q.get("scene") || (manifest.scenes.find((s) => s.diff) || manifest.scenes[0]).name);
+setTab(q.get("tab") || "3d");
 window.__viewer = { scene, camera, group };   // for tests and scripting
 </script>
 </body>

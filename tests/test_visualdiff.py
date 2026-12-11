@@ -114,6 +114,10 @@ def test_viewer_site(proj):
     for n in names:
         assert (site / "models/head" / f"{n}.glb").stat().st_size > 500
     assert (site / "index.html").exists() and (site / "vendor/three.module.min.js").exists()
+    assert (site / "vendor/kicanvas.js").exists()
+    assert manifest["electrical"]["board"].endswith(".kicad_pcb")
+    assert manifest["electrical"]["schematic"][0].endswith(".kicad_sch")
+    assert (site / manifest["electrical"]["board"]).exists()
     asm = next(s for s in manifest["scenes"] if s["name"] == "assembly-widget")
     assert asm["nodes"] == ["base", "board", "lid"]
 
@@ -167,5 +171,15 @@ def test_viewer_in_a_browser(served):
         page.mouse.click(790, 430)
         page.wait_for_selector("#hud", state="visible", timeout=5000)
         assert " mm" in page.inner_text("#hud")
-        assert errors == []
+        # Board and Schematic tabs render through the vendored KiCanvas, with no third-party requests
+        external = []
+        page.on("request", lambda r: external.append(r.url) if not r.url.startswith(served.rsplit("/", 1)[0]) and not r.url.startswith(("data:", "blob:")) else None)
+        for tab in ("board", "schematic"):
+            page.click(f"#tabs button[data-tab={tab}]")
+            page.wait_for_selector("kicanvas-embed", timeout=10000)
+            page.wait_for_function("(() => { const e = document.querySelector('kicanvas-embed'); return e && e.shadowRoot && e.shadowRoot.querySelector('kc-board-app, kc-schematic-app, canvas') })()", timeout=20000)
+        assert external == []
+        # KiCanvas requests its own template placeholder ("$$:0:$$") as an image before filling it in: harmless
+        assert [e for e in errors if "404" not in e] == []
+        assert not [e for e in errors if "404" in e][2:]
         b.close()

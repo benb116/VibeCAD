@@ -7,7 +7,9 @@ publishes it to GitHub Pages per PR (see .github/workflows/build.yml). With a ba
 (tools/build diff) it also holds the "before" models and, for every changed scene, a model of the
 geometric diff (added volume green, removed red), which the page shows in its Changes mode.
 
-The viewer is view-only for now: orbit, hide parts, section, measure, before/after. Comments that
+The viewer is view-only for now: orbit, hide parts, section, measure, before/after. The Board and
+Schematic tabs show the KiCad files with KiCanvas (vendored, MIT), so nothing is fetched from a
+third party. Comments that
 become a GitHub review are the next step (docs/tooling-plan.md, step 21).
 """
 from __future__ import annotations
@@ -37,6 +39,26 @@ def _merge(shapes: list):
     from build123d import Compound
 
     return Compound(children=list(shapes)) if shapes else None
+
+
+def _copy_electrical(root: Path, out: Path) -> dict:
+    """Copy the KiCad board and schematic sheets into the site for the KiCanvas tabs."""
+    dest = out / "electrical"
+    shutil.rmtree(dest, ignore_errors=True)
+    src = root / "electrical"
+    pcbs = sorted(src.glob("*.kicad_pcb"))
+    schs = sorted(src.glob("*.kicad_sch"))
+    if not (pcbs or schs):
+        return {}
+    dest.mkdir(parents=True)
+    for f in pcbs[:1] + schs:
+        shutil.copy2(f, dest / f.name)
+    # The root sheet is the one named like the project file; KiCanvas finds sub-sheets among the sources.
+    pro = next(iter(sorted(src.glob("*.kicad_pro"))), None)
+    root_sch = (pro.stem + ".kicad_sch") if pro else None
+    schs.sort(key=lambda f: f.name != root_sch)
+    return {"board": f"electrical/{pcbs[0].name}" if pcbs else None,
+            "schematic": [f"electrical/{f.name}" for f in schs]}
 
 
 def build_site(root: Path, out: Path, head_scenes: dict, base_scenes: dict | None = None,
@@ -70,7 +92,7 @@ def build_site(root: Path, out: Path, head_scenes: dict, base_scenes: dict | Non
                                  "removed_mm3": round(n.removed_vol, 1), "moved_mm": round(n.moved_mm, 3)}
                                 for n in sc.nodes]
         scenes.append(entry)
-    manifest = {"base": base_label, "scenes": scenes}
+    manifest = {"base": base_label, "scenes": scenes, "electrical": _copy_electrical(root, out)}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
     shutil.copy2(ASSETS / "index.html", out / "index.html")
     shutil.rmtree(out / "vendor", ignore_errors=True)
