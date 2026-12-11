@@ -7,8 +7,9 @@
 width_mm = 40.0
 height_mm = 30.0
 thickness_mm = 1.6
-mount_holes_mm = [[3.5, 3.5], [36.5, 3.5], [3.5, 26.5], [36.5, 26.5]]
-mount_hole_d_mm = 3.2
+# Once the board has mounting holes (footprints named MountingHole_*), list them and check them:
+# mount_holes_mm = [[3.5, 3.5], [36.5, 3.5], [3.5, 26.5], [36.5, 26.5]]
+# mount_hole_d_mm = 3.2
 
 # A connector is checked if its footprint has the property ParamsKey = "connectors.<name>".
 # [connectors.usb]
