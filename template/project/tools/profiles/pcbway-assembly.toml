@@ -1,0 +1,36 @@
+title = "PCBWay boards with assembly"
+vendor = "PCBWay"
+kind = "assembly"
+upload = "Upload gerbers.zip for the boards, then bom.csv and cpl.csv in the assembly step of the PCBWay order."
+
+[[steps]]
+type = "gerbers"
+paste = true
+[[steps]]
+type = "drill"
+
+[[steps]]
+type = "bom"
+group_by = ["Value", "Footprint", "MPN"]
+columns = [
+  { header = "Designator", field = "Reference" },
+  { header = "Qty", field = "${QUANTITY}" },
+  { header = "Manufacturer Part Number", field = "MPN", required = true },
+  { header = "Description", field = "Value" },
+  { header = "Package", field = "Footprint" },
+]
+
+[[steps]]
+type = "pos"
+columns = [
+  { header = "Designator", field = "ref" },
+  { header = "Footprint", field = "package" },
+  { header = "Mid X", field = "x" },
+  { header = "Mid Y", field = "y" },
+  { header = "Layer", field = "side" },
+  { header = "Rotation", field = "rot" },
+]
+side_labels = { top = "T", bottom = "B" }
+
+[zips]
+"gerbers.zip" = ["gerbers"]

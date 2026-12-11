@@ -1,0 +1,125 @@
+"""Fab profiles. A stand-in kicad-cli records its arguments and writes plausible files, so the
+profile logic (layers, flags, column mapping, zips, warnings) is tested without KiCad; the real
+export on the example board is in test_kicad.py."""
+import csv
+import json
+import os
+import stat
+import subprocess
+import sys
+import zipfile
+
+import pytest
+from conftest import ANSWER_SETS, overlay_example, render
+
+STUB = '''#!{py}
+import json, sys
+from pathlib import Path
+a = sys.argv[1:]
+Path("{log}").open("a").write(json.dumps(a) + "\\n")
+def opt(n):
+    return a[a.index(n) + 1] if n in a else None
+if a[:3] == ["pcb", "export", "gerbers"]:
+    for l in opt("--layers").split(","):
+        Path(opt("-o"), "x-" + l.replace(".", "_") + ".gbr").write_text("G04*")
+elif a[:3] == ["pcb", "export", "drill"]:
+    Path(opt("-o"), "x-PTH.drl").write_text("M48")
+elif a[:3] == ["pcb", "export", "pos"]:
+    Path(opt("-o")).write_text("Ref,Val,Package,PosX,PosY,Rot,Side\\nR10,10k,R_0603,1,2,90,top\\nR2,1k,R_0603,3,4,0,bottom\\n")
+elif a[:3] == ["sch", "export", "bom"]:
+    labels = opt("--labels").split(",")
+    row = ["" for _ in labels]
+    row[0] = "R1" if labels[0] in ("Designator", "Comment") else "1"
+    Path(opt("-o")).write_text(",".join(labels) + "\\n" + ",".join(row) + "\\n")
+else:
+    sys.exit(3)
+'''
+
+
+@pytest.fixture()
+def proj(tmp_path, monkeypatch):
+    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "firmware_toolchain": "none"})
+    overlay_example(dst)
+    (dst / "electrical" / "widget.kicad_sch").write_text("(kicad_sch)")
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    log = tmp_path / "calls.log"
+    exe = bindir / "kicad-cli"
+    exe.write_text(STUB.format(py=sys.executable, log=log))
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
+    return dst
+
+
+def fab(p, *args):
+    return subprocess.run([sys.executable, "tools/build", "fab", *args], cwd=p, capture_output=True, text=True)
+
+
+def calls(p):
+    return [json.loads(l) for l in (p.parent / "calls.log").read_text().splitlines()]
+
+
+def test_list_profiles(proj):
+    r = fab(proj, "--list")
+    assert r.returncode == 0
+    for n in ("jlcpcb-pcba", "pcbway", "oshpark", "digikey-bom", "jlc3dp", "home-fdm"):
+        assert n in r.stdout
+
+
+def test_unknown_profile_lists_known(proj):
+    r = fab(proj, "--for", "nope")
+    assert r.returncode != 0 and "jlcpcb-pcba" in (r.stdout + r.stderr)
+
+
+def test_jlcpcb_board_package(proj):
+    r = fab(proj, "--for", "jlcpcb")
+    assert r.returncode == 0, r.stdout + r.stderr
+    base = proj / "build/fab/jlcpcb"
+    g = next(c for c in calls(proj) if c[2] == "gerbers")
+    # only layers the board defines, copper first
+    assert g[g.index("--layers") + 1] == "F.Cu,B.Cu,Edge.Cuts"
+    d = next(c for c in calls(proj) if c[2] == "drill")
+    assert "--excellon-separate-th" in d and "alternate" in d
+    with zipfile.ZipFile(base / "gerbers.zip") as z:
+        assert "x-Edge_Cuts.gbr" in z.namelist() and "x-PTH.drl" in z.namelist()
+    m = json.loads((base / "MANIFEST.json").read_text())
+    assert m["profile"] == "jlcpcb" and "gerbers.zip" in m["files"] and "upload" in m
+
+
+def test_zip_is_deterministic(proj):
+    fab(proj, "--for", "jlcpcb")
+    a = (proj / "build/fab/jlcpcb/gerbers.zip").read_bytes()
+    fab(proj, "--for", "jlcpcb")
+    assert a == (proj / "build/fab/jlcpcb/gerbers.zip").read_bytes()
+
+
+def test_jlcpcb_pcba_columns_and_warning(proj):
+    r = fab(proj, "--for", "jlcpcb-pcba")
+    assert r.returncode == 0, r.stdout + r.stderr  # a missing part number warns, it does not fail
+    assert "LCSC" in r.stdout and "[warning]" in r.stdout
+    base = proj / "build/fab/jlcpcb-pcba"
+    assert (base / "bom.csv").read_text().splitlines()[0] == "Comment,Designator,Footprint,LCSC Part #"
+    rows = list(csv.reader((base / "cpl.csv").open()))
+    assert rows[0] == ["Designator", "Val", "Package", "Mid X", "Mid Y", "Rotation", "Layer"]
+    assert [r[0] for r in rows[1:]] == ["R2", "R10"] and rows[1][-1] == "Bottom"  # natural order, labels mapped
+    assert any("F.Paste" not in c[c.index("--layers") + 1] for c in calls(proj) if c[2] == "gerbers")
+
+
+def test_oshpark_includes_board_file(proj):
+    assert fab(proj, "--for", "oshpark").returncode == 0
+    assert (proj / "build/fab/oshpark/board/widget.kicad_pcb").is_file()
+
+
+def test_defaults_follow_project_choices(proj):
+    # defaults: jlcpcb board house, digikey + lcsc distributors, home-fdm printing
+    r = fab(proj)
+    assert r.returncode == 0, r.stdout + r.stderr
+    for n in ("jlcpcb", "digikey-bom", "lcsc-bom", "home-fdm"):
+        assert (proj / "build/fab" / n / "MANIFEST.json").is_file(), n
+
+
+def test_print_profile_needs_no_kicad(proj, monkeypatch):
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    r = fab(proj, "--for", "home-fdm")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (proj / "build/fab/home-fdm/parts/base.stl").stat().st_size > 0

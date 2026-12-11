@@ -21,7 +21,9 @@ print_service = "[[ print_service ]]"
 mcp = ["pcbparts"]               # supplier MCP servers in .mcp.json: pcbparts | partuno | nexar (`tools/build mcp` rewrites it)
 
 [fab]
-# Packages built by `tools/build fab` (fab profiles land later in the tooling plan).
+# Packages `tools/build fab` builds into build/fab/<name>/ and releases attach. Empty means what the
+# choices above imply (board house, a BOM per distributor, print service). See `tools/build fab --list`.
+# Examples: ["jlcpcb-pcba", "digikey-bom", "jlc3dp"] or ["oshpark", "mouser-bom"].
 packages = []
 
 [workshop]

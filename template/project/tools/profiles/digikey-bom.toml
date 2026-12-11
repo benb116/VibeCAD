@@ -1,0 +1,15 @@
+title = "DigiKey BOM upload"
+vendor = "DigiKey"
+kind = "bom"
+upload = "Upload bom.csv to DigiKey's BOM Manager (digikey.com/en/mylists/mybom). Map the columns if asked."
+
+[[steps]]
+type = "bom"
+group_by = ["Value", "Footprint", "MPN"]
+columns = [
+  { header = "Quantity", field = "${QUANTITY}" },
+  { header = "Part Number", field = "DigiKey", required = true },
+  { header = "Manufacturer Part Number", field = "MPN" },
+  { header = "Description", field = "Value" },
+  { header = "Customer Reference", field = "Reference" },
+]

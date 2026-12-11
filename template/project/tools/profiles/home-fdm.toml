@@ -1,0 +1,8 @@
+title = "Home FDM prints"
+vendor = "Your printer"
+kind = "print"
+upload = "Open the STLs in parts/ in your slicer."
+
+[[steps]]
+type = "mechanical"
+formats = ["stl"]

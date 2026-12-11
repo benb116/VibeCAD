@@ -1,0 +1,39 @@
+title = "JLCPCB boards with assembly (PCBA)"
+vendor = "JLCPCB"
+kind = "assembly"
+upload = "Upload gerbers.zip, then bom.csv and cpl.csv at the SMT assembly step of jlcpcb.com/quote."
+
+[[steps]]
+type = "gerbers"
+paste = true
+[[steps]]
+type = "drill"
+
+[[steps]]
+type = "bom"
+group_by = ["Value", "Footprint", "LCSC"]
+columns = [
+  { header = "Comment", field = "Value" },
+  { header = "Designator", field = "Reference" },
+  { header = "Footprint", field = "Footprint" },
+  { header = "LCSC Part #", field = "LCSC", required = true },
+]
+
+[[steps]]
+type = "pos"
+columns = [
+  { header = "Designator", field = "ref" },
+  { header = "Val", field = "value" },
+  { header = "Package", field = "package" },
+  { header = "Mid X", field = "x" },
+  { header = "Mid Y", field = "y" },
+  { header = "Rotation", field = "rot" },
+  { header = "Layer", field = "side" },
+]
+side_labels = { top = "Top", bottom = "Bottom" }
+# JLCPCB's part library orients some packages differently from KiCad (often SOT-23, SOIC, QFN).
+# Fix them in JLCPCB's placement review, or add entries here: "regex on footprint name" = degrees.
+rotation_fixes = {}
+
+[zips]
+"gerbers.zip" = ["gerbers"]

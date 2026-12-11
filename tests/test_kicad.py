@@ -18,3 +18,18 @@ def test_kicad_exports_on_example(tmp_path):
     assert (dst / "generated/board.step").stat().st_size > 0
     r = subprocess.run([sys.executable, "tools/build", "mechanical", "--render"], cwd=dst, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_fab_profiles_on_example(tmp_path):
+    import zipfile
+
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    overlay_example(dst)
+    r = subprocess.run([sys.executable, "tools/build", "fab", "--for", "jlcpcb", "--for", "jlcpcb-pcba", "--for", "digikey-bom"],
+                       cwd=dst, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    with zipfile.ZipFile(dst / "build/fab/jlcpcb/gerbers.zip") as z:
+        names = z.namelist()
+    assert any(n.endswith(".gm1") or "Edge" in n for n in names), names
+    assert any(n.endswith("PTH.drl") for n in names), names
+    assert (dst / "build/fab/jlcpcb-pcba/cpl.csv").is_file() and (dst / "build/fab/digikey-bom/bom.csv").is_file()

@@ -1,0 +1,16 @@
+title = "LCSC BOM upload"
+vendor = "LCSC"
+kind = "bom"
+upload = "Upload bom.csv to LCSC's BOM tool (lcsc.com/bom). Map the columns if asked."
+
+[[steps]]
+type = "bom"
+group_by = ["Value", "Footprint", "MPN"]
+columns = [
+  { header = "Quantity", field = "${QUANTITY}" },
+  { header = "LCSC Part Number", field = "LCSC", required = true },
+  { header = "Manufacture Part Number", field = "MPN" },
+  { header = "Description", field = "Value" },
+  { header = "Package", field = "Footprint" },
+  { header = "Designator", field = "Reference" },
+]

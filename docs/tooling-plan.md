@@ -50,7 +50,7 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | Renders | Headless renders of parts and assemblies from named views (OCP/VTK or Blender), consistent lighting and camera so diffs are stable. | Now (basic), Next (named views, exploded) |
 | Firmware build | PlatformIO or the chosen toolchain: host tests, target build, size report, `git describe` version string. | Now (stub), Next (full) |
 | Decisions index | Generates `docs/decisions/README.md` from headers. | Now |
-| Fab profiles | Per-vendor export profiles. Start with the dogfood project's picks (likely `jlcpcb-pcba`, one distributor BOM, one print service); add others as small files. | Next |
+| Fab profiles | `tools/profiles/<vendor>.toml`, one small file per package, run by `tools/build fab [--for ...] [--list]` into `build/fab/<name>/` with a hash manifest and upload zips. Shipped: `jlcpcb`, `jlcpcb-pcba`, `pcbway`, `pcbway-assembly`, `oshpark`, `digikey-bom`, `mouser-bom`, `lcsc-bom`, `jlc3dp`, `craftcloud`, `home-fdm`. Built on `kicad-cli` (Gerbers, drill, placement, BOM). Known gap: no JLCPCB rotation-database corrections beyond per-profile `rotation_fixes`. | Now |
 | Drawings | 2D drawings with dimensions for machined parts (build123d's drawing export or FreeCAD TechDraw). | Later |
 | Assembly instructions | Step-by-step exploded views and an interactive BOM (InteractiveHtmlBom) for hand assembly. | Next (iBOM), Later (steps) |
 | Wire harnesses | WireViz diagrams and cable BOMs from YAML. | Later |

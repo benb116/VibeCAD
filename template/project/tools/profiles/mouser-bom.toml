@@ -1,0 +1,15 @@
+title = "Mouser BOM upload"
+vendor = "Mouser"
+kind = "bom"
+upload = "Upload bom.csv to Mouser's BOM tool (mouser.com/bom/). Map the columns if asked."
+
+[[steps]]
+type = "bom"
+group_by = ["Value", "Footprint", "MPN"]
+columns = [
+  { header = "Mfr Part Number", field = "MPN", required = true },
+  { header = "Mouser Part Number", field = "Mouser" },
+  { header = "Quantity", field = "${QUANTITY}" },
+  { header = "Description", field = "Value" },
+  { header = "Customer Reference", field = "Reference" },
+]

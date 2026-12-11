@@ -103,7 +103,7 @@ my-widget/
   tools/
     status                  release status: what's unreleased on each line, and whether the next release would pass
     build                   one entry point: `tools/build {electrical|mechanical|firmware|docs|fab} [--for <profile>]`
-    profiles/               fab export profiles per vendor (jlcpcb-pcba, pcbway, digikey-bom, jlc3dp, ...)
+    profiles/               fab export profiles per vendor, one TOML each (jlcpcb-pcba, pcbway, digikey-bom, jlc3dp, ...); `tools/build fab --list`
 
   .claude/
     skills/                 kickoff, trade-study, part-selection, schematic, mechanical, firmware,

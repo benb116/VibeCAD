@@ -1,0 +1,12 @@
+title = "PCBWay bare boards"
+vendor = "PCBWay"
+kind = "board"
+upload = "Upload gerbers.zip at pcbway.com/orderonline.aspx."
+
+[[steps]]
+type = "gerbers"
+[[steps]]
+type = "drill"
+
+[zips]
+"gerbers.zip" = ["gerbers"]

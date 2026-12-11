@@ -1,0 +1,8 @@
+title = "JLC3DP prints"
+vendor = "JLC3DP"
+kind = "print"
+upload = "Upload each file from parts/ at jlc3dp.com (STEP keeps units and lets them check dimensions; STL works too)."
+
+[[steps]]
+type = "mechanical"
+formats = ["step", "stl"]

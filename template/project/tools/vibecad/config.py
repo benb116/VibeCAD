@@ -5,6 +5,7 @@ import tomllib
 from pathlib import Path
 from typing import Annotated
 
+from . import profiles
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
 BACKENDS = {"build123d", "freecad", "hybrid"}
@@ -14,7 +15,7 @@ TOOLCHAINS = {"platformio", "zephyr", "avr-gcc", "esp-idf", "none"}
 DISTRIBUTORS = {"digikey", "mouser", "lcsc"}
 MCP_SERVERS = {"pcbparts", "partuno", "nexar"}
 PRINT_SERVICES = {"jlc3dp", "craftcloud", "home-fdm"}
-FAB_PACKAGES = {"jlcpcb-pcba", "pcbway", "oshpark", "digikey-bom", "mouser-bom", "lcsc-bom", "jlc3dp", "craftcloud"}
+FAB_PACKAGES = set(profiles.names())  # one file per package in tools/profiles/
 SOLDERING = {"iron", "hot-air", "hot-plate", "reflow-oven"}
 MAGNIFICATION = {"none", "loupe", "microscope"}
 PRINTERS = {"fdm", "sla", "none"}
@@ -25,7 +26,7 @@ def _one_of(kind: str, allowed: set[str]):
         if v not in allowed:
             raise ValueError(
                 f"unknown {kind} {v!r}; known: {', '.join(sorted(allowed))}. "
-                f"To add one, add a profile under tools/profiles/ and list it in tools/vibecad/config.py."
+                f"To add one, add a profile under tools/profiles/ (and list it in tools/vibecad/config.py if it is a new board house, distributor or print service)."
             )
         return v
 

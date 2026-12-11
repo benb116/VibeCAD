@@ -1,0 +1,8 @@
+title = "Craftcloud prints"
+vendor = "Craftcloud"
+kind = "print"
+upload = "Upload each STL from parts/ at craftcloud3d.com and compare services and materials."
+
+[[steps]]
+type = "mechanical"
+formats = ["stl"]

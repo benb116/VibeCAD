@@ -1,0 +1,14 @@
+title = "JLCPCB bare boards"
+vendor = "JLCPCB"
+kind = "board"
+upload = "Upload gerbers.zip at jlcpcb.com/quote (Add gerber file)."
+
+# Settings follow JLCPCB's KiCad 9 guide: protel extensions, X2, Excellon in mm with plated and
+# non-plated holes in separate files. Layer list is the board's copper plus mask, silk and outline.
+[[steps]]
+type = "gerbers"
+[[steps]]
+type = "drill"
+
+[zips]
+"gerbers.zip" = ["gerbers"]

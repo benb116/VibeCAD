@@ -36,3 +36,9 @@ path = "docs/decisions/README.md"
 kind = "docs"
 inputs = ["docs/decisions/0*.md"]
 run = "tools/build decisions"
+
+[[output]]
+path = "build/fab/"
+kind = "fab"
+inputs = ["electrical/*.kicad_pcb", "electrical/*.kicad_sch", "electrical/*.kicad_pro", "electrical/lib/**", "mechanical/**", "params/system.toml", "project.toml", "tools/profiles/**"]
+run = "tools/build fab"

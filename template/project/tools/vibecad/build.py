@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import bot, changes, config, decisions, electrical, firmware, fit, mechanical, outputs
+from . import bot, changes, config, decisions, electrical, fab, firmware, fit, mechanical, outputs
 from . import params as params_mod
 from .checks import kicad_params
 from .sourcing import bom as bom_mod
@@ -74,7 +74,9 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--force", action="store_true")
     d.add_argument("--check", action="store_true", help="only report stale outputs")
     f = sub.add_parser("fab")
-    f.add_argument("--for", dest="profiles", action="append")
+    f.add_argument("--for", dest="profiles", action="append", metavar="PROFILE",
+                   help="profile to build (repeatable); default: [fab] packages in project.toml, else implied by your choices")
+    f.add_argument("--list", action="store_true", help="list available profiles")
     c = sub.add_parser("check")
     c.add_argument("names", nargs="*")
     sub.add_parser("all")
@@ -114,7 +116,10 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "docs":
             findings = cmd_docs(root, a.force, a.check)
         elif a.cmd == "fab":
-            raise SystemExit("fab profiles are not built yet (tooling-plan step 15); `tools/build fab --for <profile>` will land there")
+            if a.list:
+                fab.list_profiles(cfg)
+            else:
+                findings = fab.run(root, cfg, a.profiles)
         elif a.cmd == "bom-refresh":
             findings = bom_mod.refresh(root, cfg)
         elif a.cmd == "part-import":
