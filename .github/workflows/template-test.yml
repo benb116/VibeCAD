@@ -16,10 +16,12 @@ jobs:
       - run: pip install -r template/project/tools/requirements.txt copier==9.19.1 pytest
       - run: python -m pytest tests -q
   kicad:
-    # The KiCad steps (ERC, DRC, exports) run in the pinned dev image against the example board.
+    # Builds the pinned dev image (this also tests the Dockerfile) and runs the KiCad steps in it
+    # against the example board.
     runs-on: ubuntu-24.04
-    container: kicad/kicad:9.0.9-full
     steps:
       - uses: actions/checkout@v5
-      - run: python3 -m pip install --break-system-packages -r template/project/tools/requirements.txt copier==9.19.1 pytest
-      - run: python3 -m pytest tests -q -k kicad
+      - run: docker build -f docker/dev/Dockerfile -t vibecad-dev .
+      - run: |
+          docker run --rm -v "$PWD":/work -w /work vibecad-dev bash -c \
+            "pip install -q copier==9.19.1 pytest && git config --global --add safe.directory /work && python -m pytest tests -q -k kicad -rs"
