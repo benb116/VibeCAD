@@ -29,6 +29,8 @@ def test_renders_and_loads(tmp_path, name):
     import yaml
     assert yaml.safe_load(wf)["jobs"]["build"]["container"]["image"] == "ghcr.io/benb116/vibecad-dev:0.1.0"
     assert "[[" not in (dst / "CLAUDE.md").read_text()
+    for w in (dst / ".github/workflows").glob("*.yml"):   # an unparsable workflow only fails on GitHub
+        assert isinstance(yaml.safe_load(w.read_text()), dict), w
     # blank project: params match the blank board and decisions lint clean
     r = sh(dst, "check", "decisions", "kicad-params")
     assert r.returncode == 0, r.stdout + r.stderr

@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       profiles:
-        description: Profiles to build, space separated (empty: the project's [fab] packages). See `tools/build fab --list`.
+        description: "Profiles to build, space separated (empty means the project's [fab] packages). See `tools/build fab --list`."
         required: false
         default: ""
 
