@@ -14,3 +14,5 @@ Everything built so far; nothing is released yet, so a project made before the f
 - **Action needed** if you want it: set `dev_image` to the current pin with `copier update -d dev_image=<pin>`. Recorded answers are kept otherwise.
 - **Action needed:** new workflows may need repository secrets (`bom-refresh.yml`: distributor keys, see `docs/vendors/sourcing.md`).
 - Skill `template-update` and this guide.
+- Skills `trade-study` and `bench-results`, with `docs/studies/TEMPLATE.md` and `docs/bench/TEMPLATE.md`.
+- Interactive BOM for hand assembly: fab profile `hand-assembly` (`tools/build fab --for hand-assembly`, in the defaults when `assembly = "hand"`), via InteractiveHtmlBom. **Action needed** outside the dev image: `pip install --no-deps -r tools/requirements-nodeps.txt` and a Python that can `import pcbnew` (KiCad's), or the step warns and skips.
