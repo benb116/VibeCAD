@@ -173,31 +173,29 @@ The bar: Ben runs one command, gets a repo, and in the first sessions Claude can
 
 ### Next: by the first tagged prototype
 
-**Status (11 Dec 2026).** Built and tested here, not yet run end to end on GitHub:
+**Status (11 Dec 2026).** Everything in steps 10 to 18 is built in `template/` with tests in `tests/`. The `kicad` job of the template tests (real `kicad-cli` in the dev image) is green on main, and the preview job and its PR comment have run once on a real PR (MagicAightBall #1, which came from `copier update`). Not yet seen on GitHub: `release.yml`, `fab.yml`, `bom-refresh.yml`, and the `.kicad_dru` rules in a real DRC.
 
 | Step | State |
 | --- | --- |
-| 10 PR visual diff, 11 static viewer | Built (see [Visual review](#visual-review-built)). A KiCanvas board and schematic tab is in progress in its own thread. The CI jobs (`preview`, `publish-preview`) have not run on a real PR yet. |
+| 10 PR visual diff, 11 static viewer | Built, including the KiCanvas Board and Schematic tabs. `preview` and `publish-preview` ran on MagicAightBall #1 (a PR with no visible change, so the picture path is untested on GitHub). See [Visual review](#visual-review-built). |
 | 12 library import, BOM completeness | Built: `part-import`, `check bom`. |
-| 13 distributor MCP servers, BOM refresh | Built, but unverified against the live APIs. Not done: scheduled refresh in CI, distributor BOM upload formats. |
-| 14 fab capability data, design rules | Not started. |
-| 15 fab profiles | Profiles and `tools/build fab` built. Not done: `fab.yml`. |
-| 14 fab capability data, design rules | Built (see [Release, fab rules and status (built)](#release-fab-rules-and-status-built)). The numbers are from memory of the vendors' pages and marked unverified. |
-| 15 `fab.yml` | Built, with `bom-refresh.yml` (scheduled refresh) and distributor BOM upload checks. Not run on GitHub yet. |
-| 16 release | Built: `release.yml`, `tools/build release`, release skill. Not run on GitHub yet; the guarantees that rebuild need KiCad. |
+| 13 distributor MCP servers, BOM refresh | Built, plus the weekly `bom-refresh.yml` and distributor BOM upload checks. Unverified against the live APIs. |
+| 14 fab capability data, design rules | Built: `tools/capabilities/*.toml`, `.kicad_dru`, board and printability checks. Vendor numbers are from memory and marked `verified = false`. |
+| 15 fab profiles, `fab.yml` | Built. `fab.yml` not run on GitHub yet. |
+| 16 release | Built: `release.yml`, `tools/build release`, waivers, release skill. Not run on GitHub yet; the rebuild guarantees need KiCad. |
 | 17 status | Built: `tools/status`, session-start hook, `status` skill. |
 | 18 picked views, walkthrough, named-feature highlighting | Built (the boolean 3D diff shipped with step 10). |
-| 19 traceability and budgets, 20 remaining skills | Not started. `design-review` is built; trade study, firmware, bench results and template update are not. |
+| 19 traceability and budgets | Not started. |
+| 20 remaining skills | `design-review`, `release`, `status` and `pr-walkthrough` built. Trade study, firmware, bench results and template update not. |
 
-**Proposed next tasks,** each independent enough for its own thread, in order:
+**Proposed next tasks,** in order. A separate thread is running `copier update` and full testing on MagicAightBall, so shaking out the CI jobs is not listed here.
 
-1. **Shake out the unverified pieces on a real project.** `copier update` MagicAightBall to this template, open a PR, and fix what breaks: the `kicad` test job and the electrical build in the dev image, `preview` and `publish-preview` with Pages on, `bom-refresh` against the live APIs, and `fab` zips. Everything else rests on these, and none has run on GitHub yet.
-2. **`release.yml`, release guarantees, changelog and the release skill (16).** Built, not yet run on GitHub.
-3. **Fab capability data and design-rule checks (14),** with `fab.yml`, the scheduled BOM refresh and distributor BOM upload checks. Built, not yet run on GitHub; check the vendor numbers against the live pages.
-4. **Claude-picked views and a change walkthrough in the PR comment (18),** plus named-feature highlighting in the viewer. Built.
-5. **`tools/status` and the session-start hook (17),** then the design-review skill. Built.
-
-What's left of this list: task 1 (shake out the unverified pieces on a real project, now including `release.yml`, `fab.yml`, `bom-refresh.yml` and the `.kicad_dru` rules in `kicad-cli`), then steps 19 and 20 (traceability and budgets; trade study, firmware, bench results and template update skills).
+1. **Rehearse a release on MagicAightBall** once its tests are done: a dry run of `release.yml` by hand (publish off), then `-proto.1`. Fix what the real `kicad-cli` and the stock lookup (needs distributor secrets) turn up, and compare the vendor numbers in `tools/capabilities` with the live pages.
+2. **Requirements traceability and mass/cost budgets (19).** Parse `docs/requirements.md`, map each requirement to the checks or bench notes that cover it, and post pass/fail/manual in the PR comment; this is what `design-review` needs most.
+3. **Template update skill and the `copier update` guide.** Every template change now reaches projects this way, and the first one needed manual fixing.
+4. **Firmware skill and pin map consistency** (schematic nets, `[pins]`, firmware header), once the Magic 8 ball firmware starts.
+5. **Bench results skill, trade study skill, interactive BOM for hand assembly.**
+6. **`release-rules.toml`** (stage-specific rules such as no NRND parts from `dvt`), when the first project reaches DVT.
 
 **Built so far from this list (step 12 and the first half of 13):** `.mcp.json` with supplier MCP servers chosen by `sourcing.mcp` (default the keyless hosted `pcbparts`; `partuno` and `nexar` for your own keys), `tools/build bom-refresh` (DigiKey, Mouser and LCSC stock, price, lifecycle and cost target, snapshot in `build/sourcing/`), `tools/build check bom` (MPN completeness), and `tools/build part-import C<n>` (easyeda2kicad into `electrical/lib/`). Setup and keys: `docs/vendors/sourcing.md` in the template. Not verified against the live APIs yet (the build environment could not reach them); unit tests use recorded response shapes. Since built: the scheduled refresh (`bom-refresh.yml`) and distributor BOM upload checks. Still open: McMaster.
 
