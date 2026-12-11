@@ -53,11 +53,13 @@ The template supports both A and B as first-class options, chosen when a project
 
 Ben's experience on DreideLED: once Claude had built a design in build123d, going back to review and change it by hand was hard. This is the strongest argument for FreeCAD, and the platform has to answer it either way:
 
-- **For build123d:** a review layer on top of the code. Each part file starts with a design-intent note and a list of named features and the parameters that drive them. The PR shows a 3D viewer link and Claude's walkthrough of what changed. Comments anchored to a face or feature go to Claude as change requests. Simple changes happen in the parameter file, no Python needed. The engineer can also open the STEP in FreeCAD to measure and inspect.
+- **For build123d:** a review layer on top of the code. Each part file starts with a design-intent note and a list of named features and the parameters that drive them. The PR shows a 3D viewer link and Claude's walkthrough of what changed. Comments anchored to a face or feature go to Claude as change requests. Changes are requested from Claude, in review comments or a session; the engineer can still edit the code or parameters directly, and open the STEP in FreeCAD to measure and inspect.
 - **For FreeCAD:** the GUI is the review tool, and people can edit directly. The gap is the other direction: Claude needs to understand GUI-made changes from a diff, which the unzip-on-commit tools only partly solve.
 - **Hybrid** puts each part where the engineer is most likely to want to edit it: parameter-driven parts in code, hand-shaped parts in FreeCAD.
 
-## Recommendation (for discussion)
+## Recommendation
+
+**Decided (Ben, 2026-12-11): default to build123d for now.** The rest of this section is the reasoning, and the path to FreeCAD support.
 
 Build the template around **D**, with the STEP contract at its core, and start the dogfood project on **build123d** (or hybrid C if its geometry calls for it). Reasons:
 

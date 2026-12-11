@@ -9,4 +9,5 @@ Status: planning. Start here:
 - [docs/vision.md](docs/vision.md): the problem, principles, building blocks and release model
 - [docs/cad-comparison.md](docs/cad-comparison.md): build123d vs FreeCAD, options and a recommendation
 - [docs/template-structure.md](docs/template-structure.md): what a project made from the template looks like, and how to create, restart or update one
+- [docs/release-versioning.md](docs/release-versioning.md): options for naming builds and releases, prototypes through production
 - [docs/lessons-from-dreideled.md](docs/lessons-from-dreideled.md): what the first project taught

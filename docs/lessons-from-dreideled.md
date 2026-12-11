@@ -4,7 +4,7 @@
 
 ## Keep
 
-- **Decision log with rejected options** (D1–D39). Each entry names the choice, the reason and what was rejected, so neither a person nor Claude re-proposes something already ruled out. Superseded reasoning moves to a dated `archive/`.
+- **Decision log with rejected options** (D1–D39). Each entry names the choice, the reason and what was rejected, so neither a person nor Claude re-proposes something already ruled out. (The format changes: see below.)
 - **Docs describe the current plan only**, updated in place. A README status table and `next-steps.md` say where things stand.
 - **Requirements with IDs** (R1–R9), referenced from decisions.
 - **Source vs generated, written down per domain:** KiCad files are the source for the board; build123d scripts are the source for the shell. Never hand-edit an export.
@@ -20,7 +20,10 @@
 ## Change
 
 - **One-shot KiCad generators** (`gen_sch.py`, `build_pcb.py`) became traps once the files were edited by hand. Treat the KiCad files as source from the start.
-- **Bot commits of generated files** (D25 → D38 → D39) took three decisions and a noise filter (`only_noise.py`) to get right. Prefer not committing them, or make it a reusable, tested action.
+- **Bot commits of generated files** (D25 → D38 → D39) took three decisions and a noise filter (`only_noise.py`) to get right. The final design works; package it as one reusable, tested action, and limit it to documentation outputs.
+- **Every PR rebuilt the fab outputs** (Gerbers, drill, print files) even though they only matter when ordering. Build them locally, on demand or at release instead.
+- **One long decisions list plus an archive** made it hard to follow how a single decision changed over time. Use one file per decision with a status and history.
+- **Revision letters were tied to the PCB** and had no notion of stage. See [release-versioning.md](release-versioning.md).
 - **Hard-coded names and paths in CI** (`dreidel.kicad_pcb`, `rev A` text, fab profile for JLC) make the workflows hard to reuse. Drive them from project config.
 - **Parameters lived in `mechanical/params.py`**, so only Python could read them and the board dimensions were duplicated there by hand. Move cross-domain values to a neutral file and check KiCad against it.
 - **CLAUDE.md grew long** and mixed setup, constraints and history. Keep it short and point to overview docs.
