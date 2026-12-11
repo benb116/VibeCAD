@@ -31,6 +31,12 @@ def test_renders_and_loads(tmp_path, name):
     assert "[[" not in (dst / "CLAUDE.md").read_text()
     for w in (dst / ".github/workflows").glob("*.yml"):   # an unparsable workflow only fails on GitHub
         assert isinstance(yaml.safe_load(w.read_text()), dict), w
+        wf_ = yaml.safe_load(w.read_text())
+        for jn, job in wf_["jobs"].items():   # the dev image's /bin/sh is dash: no `set -o pipefail`
+            if "container" in job:
+                for st in job["steps"]:
+                    if "pipefail" in st.get("run", ""):
+                        assert st.get("shell") == "bash" or wf_.get("defaults", {}).get("run", {}).get("shell") == "bash", (w, jn)
     # blank project: params match the blank board and decisions lint clean
     r = sh(dst, "check", "decisions", "kicad-params")
     assert r.returncode == 0, r.stdout + r.stderr

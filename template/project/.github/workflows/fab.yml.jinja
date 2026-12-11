@@ -26,6 +26,11 @@ permissions:
   packages: read
   pull-requests: write
 
+# the dev image's default shell is sh, which has no `set -o pipefail`
+defaults:
+  run:
+    shell: bash
+
 jobs:
   fab:
     # on a PR: only with the label (a new push keeps rebuilding while the label stays)

@@ -21,6 +21,11 @@ concurrency:
   group: bom-refresh
   cancel-in-progress: false
 
+# the dev image's default shell is sh, which has no `set -o pipefail`
+defaults:
+  run:
+    shell: bash
+
 jobs:
   refresh:
     runs-on: ubuntu-24.04

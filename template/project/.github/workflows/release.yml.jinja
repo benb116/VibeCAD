@@ -31,6 +31,11 @@ permissions:
   contents: write   # create the release
   packages: read    # pull the dev image even while its package is private
 
+# the dev image's default shell is sh, which has no `set -o pipefail`
+defaults:
+  run:
+    shell: bash
+
 jobs:
   release:
     runs-on: ubuntu-24.04
