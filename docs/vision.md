@@ -53,6 +53,24 @@ GitHub Actions workflows per domain that run only for what changed:
 - **Firmware:** host unit tests, target build, size report, version string from `git describe`.
 - **Docs and records:** hand-written docs checked against source where they overlap (BOM page vs schematic, pin map doc vs firmware header, requirements traceability).
 
+### Two kinds of outputs: documentation and fabrication
+
+Not every generated file is treated the same:
+
+- **Documentation outputs** (renders, screenshots, schematic PDF, BOM CSV, board STEP for the mechanical checks) help people understand the design, so they're committed to the repo and embedded in the docs. On a pull request, CI rebuilds only the documentation outputs whose inputs changed and a bot commits them to the PR branch, so the PR shows exactly what will land on `main`. Exports that differ only by timestamps or render noise are dropped.
+- **Fabrication outputs** (Gerbers, drill, pick-and-place, print and machining files, firmware binaries) only matter when ordering. They aren't rebuilt on every PR. They're built on demand (a PR label or a manual run), on a release dry run, and on a release tag, and attached to the GitHub Release. Checks that need them (DRC, fit against the board STEP) still run on every PR.
+
+Each output is declared once in a manifest with its kind, its inputs and the command that builds it, so CI knows what to rebuild for a given change and the engineer can add a screenshot or render to the documented set without touching the workflows.
+
+### Human review and editing
+
+Claude may drive most of the design, but the engineer has to be able to look at it, understand it and change it in ways they're used to. In DreideLED this was the weak spot: once a build123d design existed, reviewing it meant reading code. The platform treats review as a first-class path:
+
+- **Look:** an interactive 3D view of every part and assembly at any commit or PR (a web viewer on STEP/glTF exports, linked from the PR), plus the live viewer while editing locally. Measure, section, hide parts, compare two versions overlaid.
+- **Understand:** each part carries a short design-intent note (what it does, its key features and which parameters drive them), and Claude writes a walkthrough of what changed and why on every PR. Features have stable names (`lid.snap_rib`, `body.usb_cutout`) so people and Claude can refer to the same thing.
+- **Comment:** comments pinned to a part, feature or point in the 3D view (and to a schematic or board location) are stored as PR review comments with a machine-readable anchor, so Claude can act on "make this wall thicker" pointing at a face.
+- **Edit:** the engineer can change any value in the parameter file directly; edit KiCad in KiCad; and, for mechanical, edit in a GUI where the project's backend allows it (FreeCAD, or FreeCAD on imported STEP for reference and measurement). See [cad-comparison.md](cad-comparison.md) for how this weighs on the backend choice.
+
 ### Visual diffs on pull requests
 
 The single biggest gap in existing tools. On every PR, a bot comment shows what physically changed:
@@ -129,7 +147,8 @@ Generated from the decision log and merged PR titles between tags, so it says *w
 
 ## Open questions
 
-- Should generated files that reviewers look at (renders, BOM CSV, board STEP) be committed to the PR by a bot, as in DreideLED, or published somewhere else (PR comments, a Pages site, release assets)? DreideLED's approach works but needed noise filtering and some CI subtleties (D38, D39).
+- How should the bot that commits documentation outputs be packaged so each project doesn't re-learn DreideLED's lessons (render noise, CI triggers on bot commits, D38, D39)?
+- How far should the review viewer go: view and comment only, or also light edits (moving a hole, changing a parameter) that write back to source?
 - Which CAD backend should the template default to, and how much should it support mixing? See [cad-comparison.md](cad-comparison.md).
 - How should cross-repo dependencies work when a team does split a subsystem out: git submodules, a package registry for parts libraries, or release assets fetched by version?
 - How much of the vendor guidance can be automated (quotes, orders) without crossing into the engineer making purchases blind?

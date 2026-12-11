@@ -81,17 +81,36 @@ my-widget/
   .claude/
     skills/                 kickoff, trade-study, part-selection, schematic, mechanical, firmware,
                             design-review, release, bench-results
+    review/                 viewer config: which parts and views to show reviewers
   .github/
+    outputs.toml            every generated file: kind (docs | fab), inputs, command
     workflows/
       build.yml             per-domain build + checks on every PR and push, only for what changed
       diff.yml              visual diff comment on PRs
       release.yml           on a rev tag: rebuild everything, verify, publish a GitHub Release
     pull_request_template.md   what changed physically, requirements touched, decisions added
 
-  build/                    all generated output, git-ignored
+  docs/images/, electrical/outputs/   documentation outputs, committed (rebuilt by CI on PRs)
+  build/                    fabrication outputs and everything else generated, git-ignored
 ```
 
-Generated files (`build/`) are not committed: CI builds them, the diff bot shows them on the PR, and releases attach them. See the open question below.
+Generated files come in two kinds, declared in `.github/outputs.toml`:
+
+```toml
+[[output]]
+path = "docs/images/enclosure_exploded.png"
+kind = "docs"                     # committed; rebuilt on PRs when inputs change
+inputs = ["mechanical/**", "params/system.toml", "electrical/*.kicad_pcb"]
+run = "tools/build mechanical --render exploded"
+
+[[output]]
+path = "build/fab/gerbers.zip"
+kind = "fab"                      # artifact only; built on demand, on release dry runs and on tags
+inputs = ["electrical/*.kicad_pcb"]
+run = "tools/build electrical --fab"
+```
+
+On a PR, CI runs every check, rebuilds only the `docs` outputs whose inputs changed, and a bot commits them to the PR branch (dropping timestamp-only and render-noise changes). `fab` outputs are built when the PR has a `fab` label, on a manual run, and by the release workflow. Adding a screenshot to the documented set is one entry in the manifest.
 
 ## Shared parameters, in practice
 
@@ -132,12 +151,13 @@ DreideLED was the learning project, so the template keeps what worked and change
 
 - **Config over copy-paste:** DreideLED's workflows hard-code its file names and tools. The template's are driven by `project.toml`.
 - **No one-shot generator scripts for KiCad.** DreideLED generated its schematic and board by script and then switched to hand edits, which left scripts that must never be re-run. Here the KiCad files are source from day one, and Claude edits them directly.
-- **Generated files not committed** (proposed): DreideLED's bot-commits-to-PR approach needed noise filtering for renders and STEP exports, and careful handling of CI triggers.
+- **Documentation outputs and fabrication outputs are separate.** DreideLED rebuilt everything, Gerbers included, on every PR. Here PRs rebuild and commit only the documentation outputs that changed; fab files wait for a label, a dry run or a release. The bot-commit logic (noise filtering, CI triggers) becomes one reusable, tested action.
+- **A review path for people,** not just Claude: a 3D viewer link on every PR, design-intent notes per part, named features, and comments anchored to geometry.
 - **Shorter CLAUDE.md**, with domain detail in the overview docs, so the always-loaded context stays small.
 - **Parameters in a neutral file** (`params/system.toml`) rather than inside the mechanical code, so FreeCAD and firmware can read them too.
 
 ## Open questions
 
-1. **Where do reviewable outputs live if they're not committed?** Options: PR comment images only (simple, but docs can't embed current renders); publish `main`'s outputs to GitHub Pages or an orphan `outputs` branch that docs link to; or keep DreideLED's bot commits. Leaning towards Pages or an orphan branch.
+1. **Which outputs are documentation by default?** Proposed: renders and screenshots used in docs, schematic PDF, BOM CSV, and the board STEP (the mechanical build needs it). Everything else is fab.
 2. **Decision log as one file or one file per decision?** One file reads best (DreideLED); one file per decision (`docs/decisions/0012-*.md`) avoids merge conflicts when parallel PRs each add a decision. Could keep one file and number decisions at merge time.
 3. **How much tooling lives in the template vs. a versioned package?** Start in the template, move shared scripts into a `vibecading` Python package and reusable Actions once a second project uses them.

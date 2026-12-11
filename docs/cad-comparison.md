@@ -16,6 +16,7 @@ Versions considered: build123d 0.14 (Dec 2026), FreeCAD 1.1 (Mar 2026). Both sit
 | **Interactive modelling** | None: you edit code and look at a viewer (OCP CAD Viewer in VS Code). Sketch-heavy, freeform or fiddly geometry is slow to author this way. | Full GUI: sketcher with constraints, Part Design, surfacing, sheet metal, fillets picked by clicking. Much faster for a human doing exploratory or organic shapes. |
 | **Assemblies** | Joints (rigid, revolute, linear, cylindrical, ball) and a `Compound` tree; positions are computed in code. Fine for tens of parts. No solver, no interactive moving of parts, and every run rebuilds every part from scratch unless you cache STEP exports yourself. | Built-in Assembly workbench (since 1.0, improved in 1.1) with a constraint solver, exploded views, BOMs, and links to parts in other files. Better suited to hundreds of parts, sub-assemblies and purchased-part STEPs. |
 | **Large / complex geometry** | Rebuild time grows with the model; there's no parametric history cache. Complex fillets and lofts hit the same OCCT limits as FreeCAD, but debugging them is code-only. | Recompute only what changed. Topological naming mitigation (1.0) makes edits less likely to break downstream features. Still OCCT, so the same failure modes, but visible in a GUI. |
+| **Human review and editing** | Weak: reviewing means reading code and running a viewer (OCP CAD Viewer). Hard to tell which line made which feature; no click-to-edit. This was the main pain on DreideLED. Mitigations: named features, design-intent notes, editable parameters, a web viewer, comments anchored to geometry. | Strong: the feature tree shows how a part was built, and anyone can click a feature and change it. But a change made in the GUI isn't easy for Claude to review or redo. |
 | **Drawings** | Basic 2D projection to SVG/DXF; manual dimensioning in code. | TechDraw: proper dimensioned drawings, title blocks, section views. |
 | **Simulation / other** | Little built in. | FEM, CAM (Path), sheet metal unfold, and the KiCad StepUp workbench, which pushes and pulls the board outline and parts between KiCad and FreeCAD. |
 | **Ecosystem risk** | Smaller community, one main maintainer, fast-moving API (0.x). | Large, long-lived project with a foundation behind it. |
@@ -48,6 +49,14 @@ Cost: two toolchains to install in CI and to explain in the docs, and a rule for
 
 The template supports both A and B as first-class options, chosen when a project is created, and C as their combination. What makes this cheap is the same STEP contract as C: everything downstream of "build the parts" (checks, diffs, renders, release) works on STEP exports, so the only backend-specific pieces are the build step and the parameter import.
 
+## The review problem
+
+Ben's experience on DreideLED: once Claude had built a design in build123d, going back to review and change it by hand was hard. This is the strongest argument for FreeCAD, and the platform has to answer it either way:
+
+- **For build123d:** a review layer on top of the code. Each part file starts with a design-intent note and a list of named features and the parameters that drive them. The PR shows a 3D viewer link and Claude's walkthrough of what changed. Comments anchored to a face or feature go to Claude as change requests. Simple changes happen in the parameter file, no Python needed. The engineer can also open the STEP in FreeCAD to measure and inspect.
+- **For FreeCAD:** the GUI is the review tool, and people can edit directly. The gap is the other direction: Claude needs to understand GUI-made changes from a diff, which the unzip-on-commit tools only partly solve.
+- **Hybrid** puts each part where the engineer is most likely to want to edit it: parameter-driven parts in code, hand-shaped parts in FreeCAD.
+
 ## Recommendation (for discussion)
 
 Build the template around **D**, with the STEP contract at its core, and start the dogfood project on **build123d** (or hybrid C if its geometry calls for it). Reasons:
@@ -55,6 +64,8 @@ Build the template around **D**, with the STEP contract at its core, and start t
 - It matches the principle that the engineer picks the tool, and it doesn't stake the platform on either tool's weaknesses.
 - The things that make the platform valuable (parameter links, checks, visual diffs, releases) are built once, on STEP, instead of once per tool.
 - build123d first, because it exercises the parts of the platform that matter most (text diffs, Claude authoring, parameters shared with the PCB) and the dogfood project will show where it runs out. FreeCAD support can be proven on the first part that really needs it, rather than up front.
+
+It also means building the review layer (viewer, named features, anchored comments) early, since it's what makes a code-first design reviewable by a person, and it helps FreeCAD projects too.
 
 What would change this: if the dogfood project is a large assembly from the start (a robot arm, say), FreeCAD's assembly workbench may earn its place on day one.
 
@@ -64,7 +75,8 @@ What would change this: if the dogfood project is a large assembly from the star
 2. **FreeCAD in CI:** headless recompute and STEP/PNG export of an assembly in a container. Measure image size, time, and failure modes.
 3. **FreeCAD diffs:** try an unzip-on-commit filter and the History workbench on a real edit; see what a PR shows and whether a two-branch edit can be merged.
 4. **Round trip:** a FreeCAD part that reads the shared parameter file headless, rebuilt in CI when a parameter changes.
-5. **Geometry diff:** green/red volume diff of two STEP versions from each backend.
+5. **Review test:** have Ben review and change a Claude-built build123d part with only the review layer (viewer, intent note, parameters), then the same part rebuilt in FreeCAD. Which felt like engineering, and which felt like reading code?
+6. **Geometry diff:** green/red volume diff of two STEP versions from each backend.
 
 ## Sources
 
