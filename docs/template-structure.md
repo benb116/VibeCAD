@@ -1,12 +1,12 @@
 # Project template: proposed structure
 
-What a new mechatronic project looks like when it's created from the VibeCADing template, and how a project is started, restarted or updated from it. A proposal for review, not built yet.
+What a new mechatronic project looks like when it's created from the VibeCAD template, and how a project is started, restarted or updated from it. A proposal for review, not built yet.
 
 ## Creating, restarting and updating a project
 
 Use [Copier](https://copier.readthedocs.io/) rather than a plain GitHub template repository:
 
-- `copier copy gh:benb116/VibeCADing/template my-project` asks a few questions (name, CAD backend, board house, print service, distributors, firmware toolchain, workshop tools) and writes a project with only the pieces those answers need.
+- `copier copy gh:benb116/VibeCAD/template my-project` asks a few questions (name, CAD backend, board house, print service, distributors, firmware toolchain, workshop tools) and writes a project with only the pieces those answers need.
 - The answers are saved in `.copier-answers.yml`, so `copier update` later pulls template improvements (new checks, better workflows, new skills) into an existing project as a reviewable diff. A GitHub template repo is a one-time copy with no way back.
 - **Restart** a project (a new major revision, or a fresh start after a learning project) by running `copier copy` into a new repo and carrying over only the source you want, or by `copier recopy` in place.
 - Changing a choice later (switching board house, adding FreeCAD) is `copier update` with a new answer, plus a decision record saying why.

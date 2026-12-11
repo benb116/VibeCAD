@@ -1,4 +1,4 @@
-# VibeCADing: vision
+# VibeCAD: vision
 
 **GitHub-native hardware development, with Claude Code as the engineer's hands.**
 
@@ -172,7 +172,7 @@ Generated from the decision log and merged PR titles between tags, so it says *w
 - **Purchasing:** vendor integrations are for research; the engineer uploads files, takes quotes and buys.
 - **Decision records:** one file per decision with an index.
 - **Release naming:** semver with stage pre-releases, stage order sorted by tooling, cohesive prototypes tagged ([release-versioning.md](release-versioning.md)).
-- **Shared tooling:** starts in the template, moves to a `vibecading` package and reusable Actions once a second project uses it.
+- **Shared tooling:** starts in the template, moves to a `vibecad` package and reusable Actions once a second project uses it.
 
 ## Open questions
 

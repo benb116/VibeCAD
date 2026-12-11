@@ -1,4 +1,4 @@
-# VibeCADing
+# VibeCAD
 
 GitHub-native hardware development, with Claude Code as the engineer's hands.
 

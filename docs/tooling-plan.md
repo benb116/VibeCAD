@@ -8,7 +8,7 @@ The plan has two parts: the full map of tooling we could build (thinking big), t
 
 - **Reuse before build.** A lot exists already: KiCad's `kicad-cli` (ERC, DRC, plots, BOM, STEP, renders), [KiBot](https://github.com/INTI-CMNB/KiBot) for KiCad CI outputs, [KiRI](https://github.com/leoheck/kiri) and [KiCad-Diff](https://github.com/Gasman2014/KiCad-Diff) for board and schematic diffs, [InteractiveHtmlBom](https://github.com/openscopeproject/InteractiveHtmlBom) for hand assembly, `easyeda2kicad` for LCSC symbols and footprints, OCP CAD Viewer for build123d, and community MCP servers for [KiCad](https://github.com/lamaalrajih/kicad-mcp), [DigiKey](https://mcpservers.org/servers/bengineer19/digikey_mcp), [Mouser](https://mcpservers.org/servers/cmaurer/mouser-search-mcp) and [Nexar/Octopart](https://cdn.jsdelivr.net/gh/LukeL99/octopart-mcp@main/readme.md). Each item below starts with a short evaluation of what exists; we wrap or fork before writing from scratch, and only build what's missing.
 - **Skill first, script second, service third.** If Claude can do a job well by following written steps (search a distributor's site, write a decision file), start with a skill. Automate it when the dogfood project does it often enough to hurt, or when CI has to enforce it.
-- **Everything in the template to start.** Tooling lives in `template/` in this repo (Copier) and is copied into projects, as [vision.md](vision.md#settled-so-far) settles. It moves into a `vibecading` Python package, reusable Actions and a Claude Code plugin once a second project uses it.
+- **Everything in the template to start.** Tooling lives in `template/` in this repo (Copier) and is copied into projects, as [vision.md](vision.md#settled-so-far) settles. It moves into a `vibecad` Python package, reusable Actions and a Claude Code plugin once a second project uses it.
 - **Tested here, not in the dogfood project.** This repo gets a small example project (a board, two printed parts, a firmware stub) under `examples/`, and CI renders the template with a few answer sets and runs every build and check against them. A template change that breaks a generated project fails here first.
 - **Port DreideLED where it worked.** Its bot-commit design (D39), noise filter, BOM and distributor-upload checks, DRC accepted-findings list, fit checks and release marking check are proven. Port them, generalise the hard-coded names, and add tests.
 
@@ -148,7 +148,7 @@ KiCad editing is the biggest risk: schematic files are verbose S-expressions and
 
 | Tool | What it does | When |
 | --- | --- | --- |
-| `vibecading` package | The shared Python code (params, build, checks, bot, diff) as a versioned package. | Later (second project) |
+| `vibecad` package | The shared Python code (params, build, checks, bot, diff) as a versioned package. | Later (second project) |
 | Claude Code plugin | Skills and MCP config shipped as a plugin so projects get updates without `copier update`. | Later |
 | Release dashboard | Per-project view of lines, builds, waivers, BOM health. | Later |
 | Workbench app | Claude Code, viewer, diffs and releases in one app on the same repo layout. | Later (phase 3) |
@@ -190,7 +190,7 @@ Ordered by when the dogfood project will feel the gap.
 In rough order, but re-ranked by what the dogfood project teaches:
 
 21. Anchored comments in the viewer submitted as GitHub reviews, then the full diff viewer.
-22. `vibecading` package, reusable Actions and a Claude Code plugin (when a second project starts).
+22. `vibecad` package, reusable Actions and a Claude Code plugin (when a second project starts).
 23. Hand-solderability and other workshop-aware checks; release rules and waivers.
 24. FreeCAD bridge and the hybrid workflow, on the first part that needs it.
 25. Quote prep, McMaster/Misumi, datasheet digests.
