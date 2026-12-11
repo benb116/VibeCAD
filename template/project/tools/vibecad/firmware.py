@@ -39,8 +39,13 @@ def run(root: Path, cfg: Config) -> list[Finding]:
     pio = shutil.which("pio") or shutil.which("platformio")
     if not pio:
         return [Finding(NAME, "platformio not found. Run inside the dev container.")]
+    fw = root / "firmware"
+    has = lambda d: any(p.is_file() for p in (fw / d).rglob("*"))
+    if not has("src"):
+        return [Finding(NAME, "firmware/src has no sources yet; skipped the PlatformIO build", "warning")]
+    steps = ([["test", "-e", "native"]] if has("test") else []) + [["run"]]
     findings = []
-    for args in (["test", "-e", "native"], ["run"]):
+    for args in steps:
         if subprocess.run([pio, *args], cwd=root / "firmware").returncode:
             findings.append(Finding(NAME, f"pio {' '.join(args)} failed"))
     return findings

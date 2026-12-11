@@ -40,3 +40,22 @@ def test_unknown_vendor_is_a_clear_error(tmp_path):
         (dst / "project.toml").read_text().replace('board_house = "jlcpcb"', 'board_house = "acme"'))
     r = sh(dst, "check")
     assert r.returncode == 2 and "unknown board house 'acme'" in r.stderr and "jlcpcb" in r.stderr
+
+
+def test_blank_firmware_is_not_a_build_failure(tmp_path):
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    from vibecad import firmware
+
+    class Cfg:  # a blank project has no firmware sources: warn, do not run PlatformIO
+        class firmware:
+            toolchain = "platformio"
+
+    import shutil
+    if not shutil.which("pio"):
+        import types
+        import unittest.mock as m
+        with m.patch("shutil.which", return_value="/bin/true"):
+            findings = firmware.run(dst, Cfg)
+    else:
+        findings = firmware.run(dst, Cfg)
+    assert [f.severity for f in findings] == ["warning"]
