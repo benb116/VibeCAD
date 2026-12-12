@@ -42,6 +42,25 @@ def project_files(root: Path) -> tuple[Path, Path]:
     return sch, pcb
 
 
+def add_board(root: Path) -> list[str]:
+    """Add the blank KiCad project (from tools/scaffold/electrical) and switch `[electrical] tool` to kicad."""
+    import re
+    import shutil
+
+    src, dst = root / "tools" / "scaffold" / "electrical", root / "electrical"
+    if dst.exists():
+        raise SystemExit("electrical/ already exists; nothing to add")
+    if not src.is_dir():
+        raise SystemExit("tools/scaffold/electrical is missing; run `copier update` or copy it from the template")
+    shutil.copytree(src, dst)
+    pt = root / "project.toml"
+    text = pt.read_text()
+    new = re.sub(r'(?m)^(tool\s*=\s*)"none"', r'\1"kicad"', text, count=1)
+    pt.write_text(new)
+    return [f"added {dst.relative_to(root)}/ and set [electrical] tool = \"kicad\" in project.toml",
+            "next: set board size in params/system.toml [board], then `tools/build docs` and `tools/build check`"]
+
+
 def run(root: Path, only: list[str] | None = None) -> list[Finding]:
     only = only or list(STEPS)
     if not (root / "electrical").is_dir():

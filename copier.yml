@@ -10,7 +10,7 @@ _message_after_copy: |
   Project "[[ project_name ]]" created in [[ _copier_conf.dst_path ]].
   Next: git init, commit, push, then open Claude Code and run /new-project.
   Then do the one-time GitHub setup in README.md ("After generating"): Pages, Actions permissions, secrets.
-  Every choice below is a starting point: change it later in project.toml (see docs/template/update.md).
+  Every choice is a starting point: change it later in project.toml (see docs/template/update.md).
 
 project_name:
   type: str
@@ -23,8 +23,8 @@ project_slug:
 
 has_pcb:
   type: bool
-  help: Does this project need a custom circuit board (KiCad)? Say no for a purely mechanical or firmware-only project; electrical/ is then left out
-  default: true
+  help: Create a blank KiCad board and schematic now? Say no if you have not decided (no empty board is made; /new-project or `tools/build add-board` adds one later)
+  default: "[[ false if _copier_operation == 'copy' else true ]]"
 
 board_house:
   type: str

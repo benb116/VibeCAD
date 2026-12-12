@@ -148,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check")
     c.add_argument("names", nargs="*")
     sub.add_parser("all")
+    sub.add_parser("add-board", help="add the blank KiCad project (electrical/) to a project that started without a custom board")
     sub.add_parser("orders", help="orders and shipments from docs/orders.toml: status table and spend")
     sub.add_parser("rules", help="write electrical/<project>.kicad_dru and docs/vendors/capabilities.md from tools/capabilities/*.toml")
     sub.add_parser("bom-refresh", help="look up stock, price and lifecycle at the configured distributors (needs network; keys per docs/vendors/sourcing.md)")
@@ -215,6 +216,9 @@ def main(argv: list[str] | None = None) -> int:
             findings = bom_mod.refresh(root, cfg)
         elif a.cmd == "part-import":
             for line in library.import_lcsc(root, a.lcsc_id):
+                print(line)
+        elif a.cmd == "add-board":
+            for line in electrical.add_board(root):
                 print(line)
         elif a.cmd == "orders":
             print(orders.table(root, cfg))

@@ -10,9 +10,11 @@ TOOLS = REPO / "template" / "project" / "tools"
 sys.path.insert(0, str(TOOLS))
 
 ANSWER_SETS = {
-    "defaults": {"project_name": "Widget"},
+    "defaults": {"project_name": "Widget", "has_pcb": True},
     "pcbway-mouser-none": {
+        "has_pcb": True,
         "project_name": "Widget",
+        "has_pcb": True,
         "board_house": "pcbway",
         "distributors": ["mouser"],
         "print_service": "jlc3dp",
@@ -21,6 +23,7 @@ ANSWER_SETS = {
     "no-pcb": {"project_name": "Widget", "has_pcb": False, "firmware_toolchain": "none"},
     "oshpark-avr": {
         "project_name": "Widget",
+        "has_pcb": True,
         "board_house": "oshpark",
         "distributors": ["digikey", "mouser", "lcsc"],
         "print_service": "craftcloud",

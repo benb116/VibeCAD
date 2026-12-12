@@ -20,6 +20,7 @@ class Output:
     kind: str
     inputs: list[str]
     run: str
+    needs: str = ""
 
 
 def manifest_file(root: Path) -> Path:
@@ -29,11 +30,15 @@ def manifest_file(root: Path) -> Path:
 def load(root: Path) -> list[Output]:
     f = manifest_file(root)
     data = tomllib.loads(f.read_text())
+    from . import config
+    board = not (root / "project.toml").exists() or config.load(root).electrical.tool != "none"
     outs = []
     for o in data.get("output", []):
         if o.get("kind") not in ("docs", "fab"):
             raise ValueError(f"{f}: output {o.get('path')!r} needs kind = \"docs\" or \"fab\"")
-        outs.append(Output(o["path"], o["kind"], list(o["inputs"]), o["run"]))
+        if o.get("needs") == "electrical" and not board:
+            continue
+        outs.append(Output(o["path"], o["kind"], list(o["inputs"]), o["run"], o.get("needs", "")))
     return outs
 
 

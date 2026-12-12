@@ -1,56 +1,63 @@
+# `needs = "electrical"`: skipped while the project has no board (project.toml [electrical] tool = "none").
 # Every generated file: kind (docs: committed, rebuilt by the bot; fab: never committed), inputs, command.
 # `tools/build docs` rebuilds the docs outputs whose inputs changed; `tools/build check stale-outputs` fails if one is stale.
 
-{% if has_pcb %}[[ '[[' ]]output]]
+[[output]]
 path = "generated/schematic.pdf"
 kind = "docs"
+needs = "electrical"
 inputs = ["electrical/*.kicad_sch", "electrical/*.kicad_pro", "electrical/lib/**"]
 run = "tools/build electrical --only schematic-pdf"
 
-[[ '[[' ]]output]]
+[[output]]
 path = "generated/bom.csv"
 kind = "docs"
+needs = "electrical"
 inputs = ["electrical/*.kicad_sch", "electrical/*.kicad_pro", "electrical/lib/**"]
 run = "tools/build electrical --only bom"
 
-[[ '[[' ]]output]]
+[[output]]
 path = "generated/board.step"
 kind = "docs"
+needs = "electrical"
 inputs = ["electrical/*.kicad_pcb", "electrical/*.kicad_pro", "electrical/lib/**"]
 run = "tools/build electrical --only board-step"
 
-[[ '[[' ]]output]]
+[[output]]
 path = "generated/images/board_*.png"
 kind = "docs"
+needs = "electrical"
 inputs = ["electrical/*.kicad_pcb", "electrical/*.kicad_pro", "electrical/lib/**"]
 run = "tools/build electrical --only renders"
 
-{% endif %}[[ '[[' ]]output]]
+[[output]]
 path = "generated/images/parts/*.png"
 kind = "docs"
-inputs = ["mechanical/**", "params/system.toml"{% if has_pcb %}, "generated/board.step"{% endif %} ]
+inputs = ["mechanical/**", "params/system.toml", "generated/board.step"]
 run = "tools/build mechanical --render"
 
-[[ '[[' ]]output]]
+[[output]]
 path = "docs/decisions/README.md"
 kind = "docs"
 inputs = ["docs/decisions/0*.md"]
 run = "tools/build decisions"
 
-{% if has_pcb %}[[ '[[' ]]output]]
+[[output]]
 path = "electrical/*.kicad_dru"
 kind = "docs"
+needs = "electrical"
 inputs = ["project.toml", "tools/capabilities/*.toml", "electrical/*.kicad_pcb"]
 run = "tools/build rules"
 
-[[ '[[' ]]output]]
+[[output]]
 path = "docs/vendors/capabilities.md"
 kind = "docs"
+needs = "electrical"
 inputs = ["project.toml", "tools/capabilities/*.toml", "electrical/*.kicad_pcb"]
 run = "tools/build rules"
 
-{% endif %}[[ '[[' ]]output]]
+[[output]]
 path = "build/fab/"
 kind = "fab"
-inputs = [ {% if has_pcb %}"electrical/*.kicad_pcb", "electrical/*.kicad_sch", "electrical/*.kicad_pro", "electrical/*.kicad_dru", "electrical/lib/**", {% endif %}"mechanical/**", "params/system.toml", "project.toml", "tools/profiles/**"]
+inputs = ["electrical/*.kicad_pcb", "electrical/*.kicad_sch", "electrical/*.kicad_pro", "electrical/*.kicad_dru", "electrical/lib/**", "mechanical/**", "params/system.toml", "project.toml", "tools/profiles/**"]
 run = "tools/build fab"

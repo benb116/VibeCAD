@@ -77,7 +77,8 @@ def test_blank_firmware_is_not_a_build_failure(tmp_path):
 def test_no_pcb_project_builds_and_checks_without_kicad(tmp_path):
     dst = render(tmp_path / "p", ANSWER_SETS["no-pcb"])
     assert not (dst / "electrical").exists()
-    assert "board.step" not in (dst / ".github/outputs.toml").read_text()
+    from vibecad import outputs
+    assert not any(o.needs == "electrical" for o in outputs.load(dst))
     r = sh(dst, "electrical")
     assert r.returncode == 0 and "no custom board" in r.stdout
     r = sh(dst, "check", "decisions", "kicad-params", "board-rules", "orders", "budget")
@@ -94,3 +95,16 @@ def test_orders_lint(tmp_path):
     r = sh(dst, "check", "orders")
     assert r.returncode == 1
     assert "needs an `ordered` date" in r.stdout and "duplicate id" in r.stdout and "status 'lost'" in r.stdout
+
+
+def test_add_board_later(tmp_path):
+    dst = render(tmp_path / "p", ANSWER_SETS["no-pcb"])
+    r = sh(dst, "add-board")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (dst / "electrical/widget.kicad_pcb").exists()
+    assert config.load(dst).electrical.tool == "kicad"
+    from vibecad import outputs
+    assert any(o.needs == "electrical" for o in outputs.load(dst))
+    r = sh(dst, "add-board")
+    assert r.returncode != 0
+    assert sh(dst, "check", "kicad-params").returncode == 0
