@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Workflow `template-update.yml` can read a private template repo: with `BOT_TOKEN` (or the App) set, git uses it for the tag lookup and `copier update`. Without a token, a private template gave `403` / "No release tags". The token needs read access to the template repo. `copier update` picks the workflow up (it touches `.github/workflows/`, so the update PR itself needs `BOT_TOKEN`).
+
 ## v0.1.2
 
 - **Action needed** for existing projects: dev image `vibecad-dev:0.1.1` adds `g++` and the C/C++ headers (`build-essential`; 0.1.0 had only `gcc`), which the firmware host tests need to compile in CI. A recorded `dev_image` answer wins over the new default, so run `copier update --defaults -d dev_image=ghcr.io/benb116/vibecad-dev:0.1.1`. Do not patch `build.yml` with an apt install step.

@@ -50,8 +50,13 @@ jobs:
         id: v
         env:
           INPUT_REF: ${{ inputs.ref }}
+          TEMPLATE_TOKEN: ${{ steps.app.outputs.token || secrets.BOT_TOKEN }}
         run: |
           set -euo pipefail
+          # A private template repo needs a token that can read it (git and copier both clone it).
+          if [ -n "$TEMPLATE_TOKEN" ]; then
+            git config --global url."https://x-access-token:${TEMPLATE_TOKEN}@github.com/".insteadOf "https://github.com/"
+          fi
           commit=$(sed -n 's/^_commit: *//p' .copier-answers.yml | tr -d "\"'")
           src=$(sed -n 's/^_src_path: *//p' .copier-answers.yml | tr -d "\"'")
           case "$src" in
