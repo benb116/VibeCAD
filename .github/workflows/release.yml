@@ -54,7 +54,7 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           import os, re, datetime
-          p = "template/project/docs/template-changelog.md"
+          p = "template/project/docs/template/changelog.md"
           s = open(p).read()
           m = re.search(r"^## Unreleased\n(.*?)(?=^## |\Z)", s, re.S | re.M)
           if not m: raise SystemExit("::error::no '## Unreleased' section in " + p)
@@ -64,7 +64,7 @@ jobs:
           new = f"## Unreleased\n\n## v{v}\n\n{body}\n\n"
           s = s[:m.start()] + new + s[m.end():]
           open(p, "w").write(s)
-          open("/tmp/notes.md", "w").write(body + "\n\nHow to update a project: `docs/template-update.md` (tell Claude \"update the template\").\n")
+          open("/tmp/notes.md", "w").write(body + "\n\nHow to update a project: `docs/template/update.md` (tell Claude \"update the template\").\n")
           PY
           echo "--- release notes ---"; cat /tmp/notes.md
       - name: Commit, tag and release
@@ -76,7 +76,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add template/project/docs/template-changelog.md
+          git add template/project/docs/template/changelog.md
           git commit -m "Release v$VERSION"
           git tag -a "v$VERSION" -m "VibeCAD template v$VERSION"
           git push origin HEAD:main "v$VERSION"
