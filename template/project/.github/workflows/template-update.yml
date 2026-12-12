@@ -1,0 +1,165 @@
+# Weekly check for a newer VibeCAD template version. When there is one, runs `copier update` on the
+# branch `template-update` and opens (or refreshes) a single PR with the changelog entries between the
+# two versions. Conflicts are committed as inline markers and flagged in the PR body (draft PR).
+# Resolve them with Claude ("update the template", skill `template-update`) or by hand: docs/template/update.md.
+#
+# One-time setup: Settings > Actions > General > "Allow GitHub Actions to create pull requests".
+# Optional, `BOT_TOKEN` (or BOT_APP_ID + BOT_APP_PRIVATE_KEY): CI then runs on the PR, and an update that
+# changes .github/workflows/ can be pushed at all (the workflow's own token may not touch workflow files).
+
+name: Template update
+
+on:
+  schedule:
+    - cron: "43 6 * * 1"      # Mondays, 06:43 UTC
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Template tag to update to (default: the newest vX.Y.Z)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: template-update
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    steps:
+      - id: app
+        if: ${{ vars.BOT_APP_ID != '' }}
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token || secrets.BOT_TOKEN || github.token }}
+
+      - name: Find the target version
+        id: v
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          commit=$(sed -n 's/^_commit: *//p' .copier-answers.yml | tr -d "\"'")
+          src=$(sed -n 's/^_src_path: *//p' .copier-answers.yml | tr -d "\"'")
+          case "$src" in
+            gh:*) url="https://github.com/${src#gh:}.git" ;;
+            *)    url="$src" ;;
+          esac
+          if [ -z "$commit" ] || [ -z "$src" ]; then
+            echo "::error::.copier-answers.yml has no _commit/_src_path: this project cannot be updated"; exit 1
+          fi
+          target="$INPUT_REF"
+          if [ -z "$target" ]; then
+            target=$(git ls-remote --tags --refs "$url" | sed 's|.*refs/tags/||' \
+                       | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          fi
+          if [ -z "$target" ]; then echo "No release tags at $url yet."; echo "update=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # _commit is a tag (v0.1.0), a describe (v0.1.0-3-gabc1234) or a bare hash
+          base=$(echo "$commit" | sed -E 's/-[0-9]+-g[0-9a-f]+$//')
+          update=true
+          if [ "$commit" = "$target" ]; then update=false
+          elif echo "$base" | grep -qE '^v[0-9]'; then
+            newest=$(printf '%s\n%s\n' "$base" "$target" | sort -V | tail -1)
+            # same base with commits on top counts as ahead of the tag; older target is never applied
+            if [ "$newest" != "$target" ] || { [ "$base" = "$target" ] && [ -z "$INPUT_REF" ]; }; then update=false; fi
+          fi
+          echo "from=$commit" >> "$GITHUB_OUTPUT"
+          echo "to=$target" >> "$GITHUB_OUTPUT"
+          echo "update=$update" >> "$GITHUB_OUTPUT"
+          echo "Project is on $commit, newest template is $target, update=$update"
+
+      - name: Run copier update
+        id: copier
+        if: steps.v.outputs.update == 'true'
+        env:
+          FROM: ${{ steps.v.outputs.from }}
+          TO: ${{ steps.v.outputs.to }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          pipx install copier >/dev/null
+          git switch -C template-update
+          copier update --defaults --vcs-ref "$TO" . || { echo "::error::copier update failed"; exit 1; }
+          if grep -rlE '^(<<<<<<<|>>>>>>>) ' . --exclude-dir=.git --exclude-dir=generated -I > conflicts.txt 2>/dev/null; then :; fi
+          find . -name '*.rej' -not -path './.git/*' >> conflicts.txt
+          echo "conflicts=$(wc -l < conflicts.txt | tr -d ' ')" >> "$GITHUB_OUTPUT"
+          # the changelog entries between the two versions, from the updated file
+          python3 - "$FROM" "$TO" > notes.md <<'PY'
+          import re, sys
+          old, new = sys.argv[1:3]
+          key = lambda v: tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+          text = open("docs/template/changelog.md").read()
+          parts = re.split(r"^## ", text, flags=re.M)[1:]
+          out = []
+          for p in parts:
+              head, _, body = p.partition("\n")
+              head = head.strip()
+              if head.lower().startswith("unreleased"):
+                  continue
+              m = re.match(r"v\d+\.\d+\.\d+", head)
+              if m and key(old) < key(m.group(0)) <= key(new):
+                  out.append(f"### {head}\n{body.strip()}\n")
+          print("\n".join(out) or "_No changelog entries between these versions._")
+          PY
+          git add -A -- . ':!conflicts.txt' ':!notes.md'
+          if git diff --cached --quiet; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          git commit -q -m "Update template $FROM -> $TO"
+          if ! git push --force origin template-update 2> push.err; then
+            cat push.err
+            echo "::error::Push refused. If the message mentions 'workflows', the update changes .github/workflows/ and needs BOT_TOKEN (fine-grained PAT with Contents and Workflows read/write, or a classic PAT with the workflow scope) or a GitHub App with the Workflows permission. See docs/template/update.md."
+            exit 1
+          fi
+
+      - name: Open or refresh the PR
+        if: steps.copier.outputs.changed == 'true'
+        env:
+          FROM: ${{ steps.v.outputs.from }}
+          TO: ${{ steps.v.outputs.to }}
+          CONFLICTS: ${{ steps.copier.outputs.conflicts }}
+          GH_TOKEN: ${{ steps.app.outputs.token || secrets.BOT_TOKEN || github.token }}
+          HAVE_TOKEN: ${{ (steps.app.outputs.token != '' || secrets.BOT_TOKEN != '') && 'yes' || 'no' }}
+        run: |
+          set -euo pipefail
+          title="Update template $FROM -> $TO"
+          {
+            echo "Template update from \`$FROM\` to \`$TO\`, made by the Template update workflow. Guide: \`docs/template/update.md\`; to finish it with Claude, say \"update the template\" (skill \`template-update\`)."
+            echo
+            if [ "$CONFLICTS" != "0" ]; then
+              echo "> **Conflicts: $CONFLICTS file(s)** have inline \`<<<<<<<\` markers (the PR is a draft). Files:"
+              echo; sed 's/^/> - `/; s/$/`/' conflicts.txt; echo
+              echo "> Resolve them on the \`template-update\` branch (rules in \`docs/template/update.md\`), then mark the PR ready."
+              echo
+            fi
+            if [ "$HAVE_TOKEN" = no ]; then
+              echo "> **Note:** opened with the workflow's own token, so CI does not start on this PR by itself. Push a commit to the branch (or set \`BOT_TOKEN\`, see README) to run it."
+              echo
+            fi
+            echo "## Changelog"; echo
+            cat notes.md; echo
+            echo "Check \`action needed\` entries above before merging."
+          } > body.md
+          num=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY%%/*}:template-update" --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$num" -f title="$title" -F body=@body.md >/dev/null
+            echo "Updated PR #$num"
+          else
+            draft=false; [ "$CONFLICTS" != "0" ] && draft=true
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pulls" -f title="$title" -f head=template-update \
+              -f base="${{ github.event.repository.default_branch }}" -F body=@body.md -F draft=$draft >/dev/null
+            echo "Opened PR"
+          fi

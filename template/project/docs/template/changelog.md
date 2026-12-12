@@ -4,6 +4,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Workflow `template-update.yml`: weekly (and manual) check for a newer VibeCAD tag; runs `copier update` and opens or refreshes one PR with the changelog entries, conflicts left as markers in a draft PR. **Action needed** to use it: enable Settings > Actions > General > "Allow GitHub Actions to create pull requests"; set `BOT_TOKEN` (with workflow-file write) if you want CI on that PR or an update touches `.github/workflows/`. See `docs/template/update.md`.
 - **Action needed** for existing projects: `docs/template-update.md` and `docs/template-changelog.md` moved to `docs/template/update.md` and `docs/template/changelog.md`, so `docs/` is about the project and `docs/template/` about the template. `copier update` moves them; fix any links of your own.
 - New question `has_pcb` ("create a blank KiCad board now?"), default **no** for a new project, so no empty board is made before the design needs one. Without it `electrical/` is absent, `project.toml` has `[electrical] tool = "none"`, and the build, checks, fab defaults and outputs skip KiCad. `tools/build add-board` (also offered by `/new-project`) adds the blank board later. `copier update` on an existing project keeps its board (the default is yes there).
 - The questionnaire says that every choice (board house, print service, distributors, firmware toolchain) is a starting point and can be changed later in `project.toml`; several can be listed under `[fab] packages`.

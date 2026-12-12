@@ -2,6 +2,15 @@
 
 This project was made from the VibeCAD template. The version it came from is `_commit` in `.copier-answers.yml`. When the template gets new checks, workflows, skills or fixes, `copier update` brings them in as a normal reviewable PR. Tell Claude "update the template" and the `template-update` skill does the steps below; this page is the same process for a person.
 
+## Automatic update PR
+
+The `Template update` workflow (`.github/workflows/template-update.yml`) runs on Mondays and from the Actions tab ("Run workflow", optionally with a tag). If the VibeCAD repository has a newer `vX.Y.Z` tag than `_commit`, it runs `copier update --defaults --vcs-ref <tag>` on the branch `template-update` and opens one PR (`Update template v<old> -> v<new>`; later runs refresh the same PR) whose body has the changelog entries between the two versions.
+
+- **Conflicts** are committed as inline markers, listed in the PR body, and the PR is a draft. Tell Claude "update the template" (skill `template-update`, it picks up the existing branch) or follow the steps below, then mark the PR ready.
+- **One-time setting:** Settings > Actions > General > "Allow GitHub Actions to create pull requests".
+- **Token:** with `BOT_TOKEN` (or the App) CI runs on the PR. Without it the PR opens with the workflow's own token, says so in its body, and CI waits until you push a commit to the branch. An update that changes `.github/workflows/` can only be pushed with a token that may write workflow files (fine-grained PAT with Workflows read/write, classic PAT with `workflow`, or an App with Workflows permission); otherwise the run fails with a message saying so, and you update by hand.
+- Nothing merges by itself. Close the PR to skip a version; the next run reopens one for the newest tag.
+
 ## When to update
 
 - When `docs/template/changelog.md` upstream has something you want (a new check, a CI fix, a skill).

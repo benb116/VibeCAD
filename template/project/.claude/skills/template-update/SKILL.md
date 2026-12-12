@@ -7,7 +7,7 @@ description: Pull a newer VibeCAD template version into this project with `copie
 
 Human version, with the reasoning: `docs/template/update.md`. This is the procedure.
 
-**Before you start.**
+**Before you start.** The `Template update` workflow may already have opened a PR on branch `template-update` (conflicts as markers, draft). If so, check that branch out and resolve it instead of starting a new one.
 1. Working tree clean, on `main`, up to date. No other PR in flight that touches the same files if you can avoid it (finish or merge it first).
 2. Read `.copier-answers.yml`: `_commit` is the template version the project is on, `_src_path` where it comes from. Find the newest tag (`git ls-remote --tags <_src_path>`, or `gh api repos/benb116/VibeCAD/tags` for a GitHub source). Propose it; the engineer may pin an older one.
 3. Read `docs/template/changelog.md` from the new version (`gh api repos/<owner>/<repo>/contents/template/project/docs/template/changelog.md?ref=<tag>`, or after the update, the file itself) for every entry between `_commit` and the target. Tell the engineer in a few lines what changes and what needs a decision (a new answer, a renamed file, a bumped dev image).

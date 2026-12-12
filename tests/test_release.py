@@ -172,9 +172,9 @@ def test_session_hook_and_workflows_are_in_the_template(proj):
     settings = json.loads((proj / ".claude/settings.json").read_text())
     cmd = settings["hooks"]["SessionStart"][0]["hooks"][0]["command"]
     assert "tools/status" in cmd and "--brief" in cmd and cmd.endswith("|| true")
-    for wf in ("release", "fab", "bom-refresh"):
+    for wf in ("release", "fab", "bom-refresh", "template-update"):
         text = (proj / f".github/workflows/{wf}.yml").read_text()
-        assert "ghcr.io/" in text and "[[" not in text
+        assert ("ghcr.io/" in text or wf == "template-update") and "[[" not in text
     rel = (proj / ".github/workflows/release.yml").read_text()
     assert "release package" in rel and "--prerelease" in rel and "--verify-tag" in rel
     for s in ("release", "status", "design-review", "pr-walkthrough"):
