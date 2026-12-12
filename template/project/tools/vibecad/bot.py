@@ -91,6 +91,10 @@ def run(root: Path, dry_run: bool, head_ref: str | None, base_sha: str | None, s
     dropped = drop_noise(root, files)
     for f in dropped:
         print(f"{f}: export noise only, not committed.")
+    if dropped:
+        # a reverted file is an input of other outputs: re-hash against what is committed, or the
+        # manifest stays tied to the noisy export and those outputs read as stale/missing
+        outputs.refresh(root, [o for o in outputs.load(root) if o.kind == "docs"])
     if not inputs_changed_since_last_bot(root, base_sha):
         print("No generator input changed since the last bot commit: nothing to commit.")
         git(root, "checkout", "--", *[f for f in specs if git(root, "ls-files", "--", f).strip()], check=False)
