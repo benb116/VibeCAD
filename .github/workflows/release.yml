@@ -1,0 +1,84 @@
+# Cut a template release from the Actions tab: Run workflow, enter a version like 0.2.0.
+# Moves "Unreleased" in the template changelog under the new version, commits that to main,
+# tags the commit vX.Y.Z and creates a GitHub Release with those notes.
+# If main is protected, allow github-actions to push, or run this with a PAT in secrets.RELEASE_TOKEN.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "New version, semver without the v (e.g. 0.2.0)"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark the GitHub Release as a pre-release"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Only validate and show the notes; change nothing"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN || github.token }}
+      - name: Validate version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          v="${VERSION#v}"
+          re='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+          [[ "$v" =~ $re ]] || { echo "::error::'$VERSION' is not semver (X.Y.Z or X.Y.Z-pre.N)"; exit 1; }
+          git rev-parse -q --verify "refs/tags/v$v" >/dev/null && { echo "::error::tag v$v already exists"; exit 1; }
+          last=$(git tag --list 'v[0-9]*' | grep -v -- '-' | sort -V | tail -1 || true)
+          if [ -n "$last" ]; then
+            newest=$(printf '%s\n%s\n' "${last#v}" "${v%%-*}" | sort -V | tail -1)
+            if [ "${v%%-*}" = "${last#v}" ] && [[ "$v" != *-* ]]; then
+              echo "::error::v$v is not newer than $last"; exit 1
+            fi
+            [ "$newest" = "${v%%-*}" ] || { echo "::error::v$v is not newer than $last"; exit 1; }
+          fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "Last release: ${last:-none}; new: v$v"
+      - name: Roll the changelog and write notes
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, datetime
+          p = "template/project/docs/template-changelog.md"
+          s = open(p).read()
+          m = re.search(r"^## Unreleased\n(.*?)(?=^## |\Z)", s, re.S | re.M)
+          if not m: raise SystemExit("::error::no '## Unreleased' section in " + p)
+          body = m.group(1).strip()
+          if not body: raise SystemExit("::error::the Unreleased section is empty; nothing to release")
+          v = os.environ["VERSION"]
+          new = f"## Unreleased\n\n## v{v}\n\n{body}\n\n"
+          s = s[:m.start()] + new + s[m.end():]
+          open(p, "w").write(s)
+          open("/tmp/notes.md", "w").write(body + "\n\nHow to update a project: `docs/template-update.md` (tell Claude \"update the template\").\n")
+          PY
+          echo "--- release notes ---"; cat /tmp/notes.md
+      - name: Commit, tag and release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          PRE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add template/project/docs/template-changelog.md
+          git commit -m "Release v$VERSION"
+          git tag -a "v$VERSION" -m "VibeCAD template v$VERSION"
+          git push origin HEAD:main "v$VERSION"
+          flags=(); [ "$PRE" = "true" ] && flags+=(--prerelease)
+          gh release create "v$VERSION" --title "v$VERSION" --notes-file /tmp/notes.md --verify-tag "${flags[@]}"

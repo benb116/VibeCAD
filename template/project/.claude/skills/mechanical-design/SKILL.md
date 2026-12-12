@@ -5,7 +5,7 @@ description: Author or change a mechanical part or assembly in build123d, run th
 
 # Mechanical design (build123d)
 
-**Layout.** One file per part in `mechanical/parts/<name>.py`, assemblies in `mechanical/assemblies/<name>.py`, fit rules in `mechanical/checks/fit.toml`, vendor STEP files in `mechanical/purchased/`.
+**Layout.** One file per part in `mechanical/parts/<name>.py`, assemblies in `mechanical/assemblies/<name>.py`, fit rules in `mechanical/checks/fit.toml`, vendor STEP files in `mechanical/purchased/`. For a bought part with no CAD (often Amazon), model it from the listed dimensions and record the ASIN, seller and where the dimensions came from.
 
 **A part file** has:
 - a module docstring that is the **design-intent note**: what the part does, its key features, which parameters drive them;
