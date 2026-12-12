@@ -95,7 +95,7 @@ This is where the template will most earn its keep. Distributor and fab APIs exi
 Coverage to start:
 
 - **Parts:** DigiKey, Mouser, LCSC/JLCPCB parts library, Octopart/Nexar as an aggregator. Search, parametric filtering, stock, price breaks, datasheets, lifecycle status.
-- **Mechanical hardware:** McMaster-Carr (its API needs an approved account; otherwise part numbers and CAD downloads are handled manually), Misumi.
+- **Mechanical hardware:** McMaster-Carr (its API needs an approved account; otherwise part numbers and CAD downloads are handled manually), Misumi, and Amazon (link-only, no CAD: dimensions come from the listing).
 - **Fabrication:** board houses (JLCPCB, PCBWay, OSH Park), print and machining services: capabilities and design rules (which feed the project's checks), indicative pricing, and the exact upload package each one expects.
 - **BOM checks in CI:** every part has a manufacturer part number; stock and price are refreshed and flagged when a part goes out of stock, end-of-life, or over the cost target.
 
