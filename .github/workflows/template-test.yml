@@ -37,16 +37,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: docker/setup-buildx-action@v3
-      # Layer cache for the steps on top of the (uncacheable, multi-GB) KiCad base image.
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/dev/Dockerfile
-          load: true
-          tags: vibecad-dev
-          cache-from: type=gha,scope=dev-image
-          cache-to: type=gha,scope=dev-image,mode=max
+      # No buildx layer cache here: with the docker-container driver the multi-GB KiCad base is
+      # stored twice (builder + daemon) and the runner runs out of disk. Plain build instead.
+      - run: docker build -f docker/dev/Dockerfile -t vibecad-dev .
       - run: |
           docker run --rm -v "$PWD":/work -w /work vibecad-dev bash -c \
             "pip install -q copier==9.19.1 pytest && git config --global --add safe.directory '*' && python -m pytest tests/test_kicad.py -q -rs"
