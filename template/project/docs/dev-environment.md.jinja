@@ -24,7 +24,7 @@ KiCad 9.0.9, the Python packages in `tools/requirements.txt` (build123d, pydanti
   (`DIGIKEY_CLIENT_ID`, `DIGIKEY_CLIENT_SECRET`, `MOUSER_API_KEY`; see `docs/vendors/sourcing.md`): without them the release's
   stock rule fails, since a part that could not be checked is not known to be in stock. Releases need the repository
   to allow Actions to create releases (Settings > Actions > General > Workflow permissions: read and write).
-- **Session start:** `.claude/settings.json` runs `tools/status --brief`, so Claude sees what is unreleased and what
+- **Session start:** a hook (`.claude/settings.json`, `.codex/config.toml`) runs `tools/status --brief`, so the agent sees what is unreleased and what
   would block the next tag before changing anything.
 - **Updating a pin:** edit `tools/requirements.txt` or the KiCad tag in the VibeCAD dev-image Dockerfile,
   publish a new image, and bump `dev_image` via `copier update`.

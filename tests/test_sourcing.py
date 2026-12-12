@@ -105,6 +105,11 @@ def test_mcp_render_and_template_file(tmp_path):
     from conftest import REPO
     shipped = json.loads((REPO / "template/project/.mcp.json").read_text())
     assert shipped == mcp.render(["pcbparts"])
+    import tomllib
+    from vibecad import agents
+    toml = tomllib.loads(agents.codex_config(["pcbparts", "partuno"]))["mcp_servers"]
+    assert toml["pcbparts"]["url"] == cfgd_url(mcp, "pcbparts")
+    assert toml["partuno"]["env_vars"] == ["DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET", "MOUSER_API_KEY"]  # names, never values
 
 
 def test_library_import(tmp_path):
@@ -123,3 +128,7 @@ def test_library_import(tmp_path):
     assert (tmp_path / "electrical/lib/parts.md").read_text().count("| C2040 |") == 1
     with pytest.raises(SystemExit):
         library.import_lcsc(tmp_path, "foo", runner)
+
+
+def cfgd_url(m, name):
+    return m.render([name])["mcpServers"][name]["url"]

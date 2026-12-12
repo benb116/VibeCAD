@@ -7,7 +7,7 @@ description: Send feedback about the VibeCAD template itself (a bug in tools/, a
 
 Turns "the template got in my way" into an issue on the template repo, `benb116/VibeCAD`. Nothing is filed without the engineer's explicit OK on the exact text.
 
-**Is it a template issue?** Template-owned files are `tools/`, `.github/`, `.claude/skills/`, `.mcp.json`, `docs/vendors/` and the generated scaffolding. A problem in the engineer's own design (parts, board, firmware, decisions) is not feedback; fix it here. If unsure, ask once.
+**Is it a template issue?** Template-owned files are `tools/`, `.github/`, `.agents/skills/`, `.claude/skills/`, `.mcp.json`, `.codex/`, `.gemini/`, `docs/vendors/` and the generated scaffolding. A problem in the engineer's own design (parts, board, firmware, decisions) is not feedback; fix it here. If unsure, ask once.
 
 **Gather context.**
 1. Template version: `_commit` and `_src_path` from `.copier-answers.yml`. If the project is behind the newest tag (`gh api repos/benb116/VibeCAD/tags --jq '.[0].name'`), say so; the bug may already be fixed, and `docs/template/changelog.md` upstream may show it.

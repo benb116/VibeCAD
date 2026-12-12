@@ -22,7 +22,7 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | --- | --- | --- |
 | Copier template | `copier copy` asks the questions, writes the layout in [template-structure.md](template-structure.md), records answers for `copier update`. | Now |
 | `project.toml` schema + loader | One validated schema (pydantic or JSON Schema) for tool, vendor and workshop choices, read by `tools/build`, CI and skills. Clear errors for unknown vendors. | Now |
-| Docs scaffolding | `requirements.md`, `docs/decisions/` with a template file, overview stubs, `next-steps.md`, README status table, a short `CLAUDE.md`. | Now |
+| Docs scaffolding | `requirements.md`, `docs/decisions/` with a template file, overview stubs, `next-steps.md`, README status table, a short `AGENTS.md` (with a `CLAUDE.md` that imports it). | Now |
 | Dev environment | A pinned container image (KiCad, build123d/OCP, PlatformIO) used by CI, a devcontainer, and a setup script for Claude Code cloud sessions so Claude can run the same builds remotely. Replaces DreideLED's machine-specific setup notes. | Now |
 | Template self-test | Render the template with several answer sets and run the full build in CI. | Now |
 | `copier update` guide | How to pull template changes into a project and resolve conflicts, plus a skill that does it and explains the diff. Built: `template-update` skill, `docs/template/update.md`, `docs/template/changelog.md`. | Built |

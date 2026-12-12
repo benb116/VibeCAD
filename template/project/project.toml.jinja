@@ -23,7 +23,7 @@ print_service = "[[ print_service ]]"
 # cost_target_usd = 25
 # build_quantity = 1             # boards per order, for stock and price checks
 # require_mpn = true             # BOM lines without an MPN fail `tools/build check` (turn on before the first order)
-mcp = ["pcbparts"]               # supplier MCP servers in .mcp.json: pcbparts | partuno | nexar (`tools/build mcp` rewrites it)
+mcp = ["pcbparts"]               # supplier MCP servers in .mcp.json and .codex/config.toml: pcbparts | partuno | nexar (`tools/build agents` rewrites them)
 
 [fab]
 # Packages `tools/build fab` builds into build/fab/<name>/ and releases attach. Empty means what the

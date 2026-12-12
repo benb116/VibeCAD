@@ -1,12 +1,10 @@
-"""Write `.mcp.json` (Claude Code project MCP config) from `sourcing.mcp` in project.toml.
+"""Supplier MCP servers chosen by `sourcing.mcp` in project.toml; `vibecad.agents` writes them to `.mcp.json` and `.codex/config.toml`.
 
 Servers are community projects, not ours: check each one's README before trusting it with keys. Secrets are
-never written to the file; it references ${ENV_VARS}, which Claude Code expands from your environment.
+never written to the file; it references ${ENV_VARS} (Claude Code expands them) or names the variables to forward (Codex `env_vars`).
 """
 from __future__ import annotations
 
-import json
-from pathlib import Path
 
 # name -> (server config, what it covers, env vars it can use)
 SERVERS: dict[str, dict] = {
@@ -38,9 +36,3 @@ def render(names: list[str]) -> dict:
     if unknown:
         raise SystemExit(f"unknown MCP server {unknown}; known: {', '.join(SERVERS)}")
     return {"mcpServers": {n: SERVERS[n]["config"] for n in names}}
-
-
-def write(root: Path, names: list[str]) -> Path:
-    f = root / ".mcp.json"
-    f.write_text(json.dumps(render(names), indent=2) + "\n")
-    return f

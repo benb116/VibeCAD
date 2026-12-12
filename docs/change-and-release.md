@@ -55,7 +55,7 @@ A GitHub Release (a pre-release for `-proto`, `-evt`, `-dvt`, `-pvt` builds) who
 - whether the next release would pass, and what's blocking it (only the rules that need no build and no network: it says what it didn't check);
 - open waivers.
 
-A Claude Code session-start hook (`.claude/settings.json`) prints the brief form, so Claude knows what's unreleased before changing anything.
+A session-start hook (`.claude/settings.json` for Claude Code, `.codex/config.toml` for Codex) prints the brief form, so Claude knows what's unreleased before changing anything.
 
 ### Production fixes
 

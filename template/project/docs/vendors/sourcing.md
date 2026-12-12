@@ -6,12 +6,12 @@ Research and checks only. Nothing here buys parts.
 
 | Need | Command or tool | Keys |
 | --- | --- | --- |
-| Search, stock, price and alternates while designing | MCP servers listed in `.mcp.json` (`sourcing.mcp` in `project.toml`) | none for `pcbparts` |
+| Search, stock, price and alternates while designing | MCP servers listed in `.mcp.json` and `.codex/config.toml` (`sourcing.mcp` in `project.toml`) | none for `pcbparts` |
 | Is every BOM line buyable, in stock, in budget | `tools/build bom-refresh` writes `build/sourcing/bom-status.md` | per distributor, below |
 | Does every BOM line have an MPN | `tools/build check bom` (offline; set `require_mpn = true` to make it fail CI) | none |
 | Symbol, footprint, 3D model for an LCSC part | `tools/build part-import C2040` | none |
 
-All of it is pluggable: `sourcing.distributors` picks the lookups, `sourcing.mcp` picks the MCP servers. Run `tools/build mcp` after changing `sourcing.mcp`.
+All of it is pluggable: `sourcing.distributors` picks the lookups, `sourcing.mcp` picks the MCP servers. Run `tools/build agents` after changing `sourcing.mcp`.
 
 ## MCP servers (community projects, not ours)
 

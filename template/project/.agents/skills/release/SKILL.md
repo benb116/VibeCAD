@@ -1,0 +1,21 @@
+---
+name: release
+description: Cut a release (a tagged build) - choose the version, run the release guarantees, fix or waive what blocks, tag, verify the package, write order notes. Use when the engineer wants to order, tag or publish a build.
+---
+
+# Release
+
+A release is a tag on a cohesive build (the whole system or a whole subsystem you would order, assemble and test). A one-off check ("printed this bracket to test the fit") is not a release: write a bench note in `docs/bench/` that names the commit.
+
+**Version.** Semver with stage suffixes: `v1.0.0-proto.2`, `-evt.N`, `-dvt.N`, `-pvt.N`, then `v1.0.0`. Major: form, fit or function changed (not interchangeable); minor: an interchangeable improvement; patch: a production fix with no visible change. Run `tools/status` for the last tag on this line. A production fix goes on `release/N.x` as a PR, then gets a patch or minor tag. The engineer picks the stage and number; propose the next one and say why.
+
+**Steps.**
+1. `tools/status --for <tag>`: what is unreleased and what blocks it. Decisions touched since the last tag should be accepted, not `proposed`.
+2. The hardware must carry the version: a silkscreen text on `F.SilkS`/`B.SilkS` reading the short form (`1.0 EVT2`, `1.0 PROTO1`), or `${REVISION}` with the title block revision set to it. Change it in a PR, merge, then tag. The firmware version string is set from the tag by the release build.
+3. `tools/build release check <tag>` (needs KiCad, so the dev image or CI; `--offline` skips the stock lookup, never for a real release). It refuses when: the tag isn't valid or isn't on `main`/`release/N.x` (`tag`, `branch`); a check fails (`checks`); a fab package can't be built (`fab`) or a distributor BOM upload is malformed (`bom-upload`); the version mark is wrong (`marking`); a committed output is stale (`stale-outputs`); a part has no MPN (`mpn`) or isn't in stock (`stock`); plus any rule of `.github/release-rules.toml` that applies from this stage.
+4. Fix what it reports. Fix the cause (set the MPN, rebuild outputs, pick an in-stock part) rather than waive. If the engineer decides to release anyway, record it with the decision-record skill: a decision with `waives: [stock]` and `release: <tag>` in its header says why; the release notes list it. Never waive for the engineer.
+5. Tag the merged commit on `main` and push the tag (`git tag v1.0.0-proto.2 && git push origin v1.0.0-proto.2`). The Release workflow reruns the guarantees, builds the package and publishes a GitHub Release (a pre-release for stage builds). To rehearse, run it by hand from the Actions tab with "publish" off.
+6. Verify the release: assets are `<project>-<tag>-*` (fab zips, BOM uploads, stock snapshot, STEP and print files, firmware, changelog); the notes list the decisions and PRs since the previous tag in stage order, and any waivers. Open each fab package's `MANIFEST.json` and confirm the commit.
+7. Order notes: for each fab package, what to upload where (`upload` line in its MANIFEST.json), the quantity and options the engineer chose, and any warnings the build printed. Claude does not buy: the engineer uploads and orders.
+
+Stage-specific rules are the project's own, in `.github/release-rules.toml` (the template ships defaults: no NRND/EOL parts from `dvt`, stock margin from `pvt`). Read it before proposing a stage, since it says what that stage will refuse. Change it only when the engineer asks, in a PR with a decision explaining why; `tools/build check release-rules` validates it. A rule defined there is waived like a built-in one (`waives: [<rule id>]`).

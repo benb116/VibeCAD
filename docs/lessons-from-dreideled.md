@@ -26,7 +26,7 @@
 - **Revision letters were tied to the PCB** and had no notion of stage. See [release-versioning.md](release-versioning.md).
 - **Hard-coded names and paths in CI** (`dreidel.kicad_pcb`, `rev A` text, fab profile for JLC) make the workflows hard to reuse. Drive them from project config.
 - **Parameters lived in `mechanical/params.py`**, so only Python could read them and the board dimensions were duplicated there by hand. Move cross-domain values to a neutral file and check KiCad against it.
-- **CLAUDE.md grew long** and mixed setup, constraints and history. Keep it short and point to overview docs.
+- **CLAUDE.md (now AGENTS.md) grew long** and mixed setup, constraints and history. Keep it short and point to overview docs.
 - **Before/after PR images were made by hand** (committed, linked by SHA, then deleted). Automate with a diff bot.
 - **Machine-specific setup** (KiCad paths on macOS, a Homebrew Python venv symlink) belongs in a dev container or a setup script, not in the docs.
 - **Requirements weren't linked to checks.** Add a "verified by" column and a traceability report.

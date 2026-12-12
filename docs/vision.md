@@ -26,13 +26,13 @@ Software has a mature loop: source in a repo, builds and tests in CI, diffs on e
 5. **Requirements are continuously checked.** Each requirement has an ID and, where possible, an automated check (fit, clearance, mass budget, BOM cost, stock, ERC/DRC, firmware tests). CI shows which requirements are verified, by what, on every PR.
 6. **Docs are navigation, for people and for Claude.** Short markdown docs explain the system: requirements, a decision log, an overview per subsystem, next steps. Decisions are one file each, with a status and history, so a reversed or modified decision keeps its trail. Physical test results (bench measurements, photos, print fits) are added as reference material that informs the design and the virtual checks, not a separate system.
 7. **The engineer chooses the tools and vendors.** CAD backend (build123d or FreeCAD), board house, 3D print service, parts distributors and assembly route are choices, not defaults baked into the platform. The template ships guidance and working integrations for several options per role, and a project records its own picks as decisions it can change later.
-8. **Claude Code is the primary interface, not the only one.** Everything is plain files, scripts and CLIs, so Claude Code can drive it and so can a person. The native GUIs (KiCad, FreeCAD) stay usable for the work they are best at.
+8. **Claude Code is the primary interface, not the only one.** Instructions are `AGENTS.md` and skills are Agent Skills in `.agents/skills/`, so Codex and other agents work too (thin generated shims for the agent-specific paths). Everything is plain files, scripts and CLIs, so Claude Code can drive it and so can a person. The native GUIs (KiCad, FreeCAD) stay usable for the work they are best at.
 
 ## Building blocks
 
 ### Repo layout and conventions
 
-A standard layout (see [template-structure.md](template-structure.md)) with a `CLAUDE.md` that tells Claude where things are, what is source and what is generated, and which constraints are easy to break.
+A standard layout (see [template-structure.md](template-structure.md)) with an `AGENTS.md` that tells the agent where things are, what is source and what is generated, and which constraints are easy to break.
 
 ### Shared parameters
 

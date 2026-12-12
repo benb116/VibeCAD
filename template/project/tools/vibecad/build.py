@@ -6,14 +6,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import bot, budget, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, orders, outputs, release, release_rules, requirements, review
+from . import agents, bot, budget, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, orders, outputs, release, release_rules, requirements, review
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
-from .sourcing import library, mcp
+from .sourcing import library
 from .report import Finding, has_errors, print_findings
 
-CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review", "release-rules", "requirements", "budget", "orders")
+CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review", "release-rules", "requirements", "budget", "orders", "agents")
 
 
 def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
@@ -35,6 +35,8 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
             findings += requirements.lint(root)
         elif n == "orders":
             findings += orders.check(root)
+        elif n == "agents":
+            findings += agents.check(root, config.load(root).sourcing.mcp)
         elif n == "budget":
             findings += budget.check(root, config.load(root))
         elif n == "review":
@@ -154,7 +156,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("bom-refresh", help="look up stock, price and lifecycle at the configured distributors (needs network; keys per docs/vendors/sourcing.md)")
     pi = sub.add_parser("part-import", help="import symbol, footprint and 3D model into electrical/lib by LCSC number")
     pi.add_argument("lcsc_id")
-    sub.add_parser("mcp", help="write .mcp.json from sourcing.mcp in project.toml")
+    sub.add_parser("mcp", help="same as `agents` (kept for older notes)")
+    sub.add_parser("agents", help="write the agent-specific files (.claude/skills copy, .mcp.json, .codex/, .gemini/, hooks) from AGENTS.md, .agents/skills and sourcing.mcp")
     ch = sub.add_parser("changes", help="print which domains changed (for CI)")
     ch.add_argument("--base")
     ch.add_argument("--all", action="store_true")
@@ -223,8 +226,8 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "orders":
             print(orders.table(root, cfg))
             findings = orders.check(root)
-        elif a.cmd == "mcp":
-            print(f"wrote {mcp.write(root, cfg.sourcing.mcp).relative_to(root)}")
+        elif a.cmd in ("mcp", "agents"):
+            print("wrote: " + (", ".join(agents.sync(root, cfg.sourcing.mcp)) or "nothing to change"))
         elif a.cmd == "check":
             findings = run_checks(root, a.names or list(CHECKS))
         elif a.cmd == "changes":

@@ -5,7 +5,7 @@ description: Choose electronic components using distributor parametric search an
 
 # Part selection
 
-Uses the distributors in `project.toml` (`sourcing.distributors`). If supplier MCP tools are connected (`.mcp.json`, see `docs/vendors/sourcing.md`), use them for parametric search, stock, price breaks and alternates; otherwise browse the distributors' parametric search pages and datasheets. Either way, confirm the final MPN, stock and price on the distributor's own page or API response, not from memory.
+Uses the distributors in `project.toml` (`sourcing.distributors`). If supplier MCP tools are connected (`.mcp.json` or `.codex/config.toml`, see `docs/vendors/sourcing.md`), use them for parametric search, stock, price breaks and alternates; otherwise browse the distributors' parametric search pages and datasheets. Either way, confirm the final MPN, stock and price on the distributor's own page or API response, not from memory.
 
 1. **Write the need first:** function, key electrical values, package constraints, voltage, current, temperature, quantity, target price. Check `docs/requirements.md` and `[workshop]` in `project.toml`: with only a soldering iron avoid QFN, LGA, BGA and passives below 0603; with a hot plate or reflow oven and a stencil, leadless is fine.
 2. **Search** the first distributor's parametric search with the real filters (in stock, active lifecycle, package, ratings). Also check LCSC/JLCPCB if the board house or assembly route is JLCPCB (basic and preferred parts avoid extra fees).

@@ -19,15 +19,15 @@ Human version, with the reasoning: `docs/template/update.md`. This is the proced
 
 **Resolve conflicts.** Conflicts are inline markers (`<<<<<<<` / `>>>>>>>`) in files both sides changed; `git status` shows them as `UU`. Find them with `grep -rln '^<<<<<<<' . --exclude-dir=.git`.
 - Files the engineer owns (`project.toml`, `params/system.toml`, `docs/requirements.md`, `docs/overview/*`, `docs/decisions/*`, the KiCad files, `mechanical/`, `firmware/`): keep their content, take only new keys, sections or headings from the template. Never drop their values.
-- Files the template owns (`tools/`, `.github/`, `.claude/skills/`, `.mcp.json`, `docs/vendors/`): take the template's version, then re-apply a project change only if it was deliberate (look at `git log -p` for that file; if a decision record explains it, keep it, otherwise ask).
-- `CLAUDE.md` and `docs/template/update.md`: take the template's wording, keep project-specific lines.
+- Files the template owns (`tools/`, `.github/`, `.agents/skills/`, `docs/vendors/`; `.claude/skills/`, `.mcp.json`, `.codex/`, `.gemini/` are generated, so take either side and run `tools/build agents`): take the template's version, then re-apply a project change only if it was deliberate (look at `git log -p` for that file; if a decision record explains it, keep it, otherwise ask).
+- `AGENTS.md` and `docs/template/update.md`: take the template's wording, keep project-specific lines. `CLAUDE.md` must end up as just the `@AGENTS.md` import; if the project's old `CLAUDE.md` had its own lines (a conflict here), move them into `AGENTS.md`.
 - Generated files (`generated/`): do not merge by hand. Take either side; the bot or `tools/build docs` rewrites them.
 - Deleted-by-template files that the project edited: keep the file and say so in the PR, or delete it if the changelog says it moved.
 When unsure which side wins, ask the engineer one question with the two versions side by side. Do not guess on anything in a decision record or a requirement.
 
 **Check locally.**
 1. `grep -rn '^<<<<<<<\|^>>>>>>>' . --exclude-dir=.git` finds nothing.
-2. `tools/build check` (and `tools/build docs` to regenerate `generated/` yourself if the dev image is available; otherwise CI's bot does it). If a check now fails because the template got stricter, fix the project or, for ERC/DRC findings only, accept in `electrical/checks.toml` with a reason. If it fails because of the template, say so; do not patch `tools/` here (that is fixed upstream).
+2. `tools/build agents` (regenerates `.claude/skills/`, `.mcp.json` and the other agent files), then `tools/build check` (and `tools/build docs` to regenerate `generated/` yourself if the dev image is available; otherwise CI's bot does it). If a check now fails because the template got stricter, fix the project or, for ERC/DRC findings only, accept in `electrical/checks.toml` with a reason. If it fails because of the template, say so; do not patch `tools/` here (that is fixed upstream).
 3. If `dev_image` changed, a decision-less pin bump is fine; note it in the PR.
 
 **Commit and PR.**

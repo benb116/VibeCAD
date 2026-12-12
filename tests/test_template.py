@@ -21,7 +21,7 @@ def test_renders_and_loads(tmp_path, name):
     assert cfg.electrical.board_house == d.get("board_house", "jlcpcb")
     assert cfg.firmware.toolchain == d.get("firmware_toolchain", "platformio")
     has_pcb = d.get("has_pcb", True)
-    for f in ("CLAUDE.md", "README.md", ".copier-answers.yml", ".github/workflows/build.yml", "params/system.toml",
+    for f in ("AGENTS.md", "CLAUDE.md", ".claude/skills/release/SKILL.md", ".agents/skills/release/SKILL.md", ".codex/config.toml", ".gemini/settings.json", "docs/template/agents.md", "README.md", ".copier-answers.yml", ".github/workflows/build.yml", "params/system.toml",
               "tools/build", "docs/orders.toml", "docs/template/update.md", "docs/template/changelog.md"):
         assert (dst / f).exists(), f
     for f in ("electrical/widget.kicad_pcb", "electrical/widget.kicad_sch"):
@@ -31,7 +31,8 @@ def test_renders_and_loads(tmp_path, name):
     assert "${{ github.ref }}" in wf and "[[" not in wf
     import yaml
     assert yaml.safe_load(wf)["jobs"]["build"]["container"]["image"] == "ghcr.io/benb116/vibecad-dev:0.1.0"
-    assert "[[" not in (dst / "CLAUDE.md").read_text()
+    assert "[[" not in (dst / "AGENTS.md").read_text()
+    assert (dst / "CLAUDE.md").read_text().startswith("@AGENTS.md")
     for w in (dst / ".github/workflows").glob("*.yml"):   # an unparsable workflow only fails on GitHub
         assert isinstance(yaml.safe_load(w.read_text()), dict), w
         wf_ = yaml.safe_load(w.read_text())
@@ -108,3 +109,19 @@ def test_add_board_later(tmp_path):
     r = sh(dst, "add-board")
     assert r.returncode != 0
     assert sh(dst, "check", "kicad-params").returncode == 0
+
+
+def test_agent_files_are_generated_and_in_step(tmp_path):
+    """One canonical copy (AGENTS.md, .agents/skills, sourcing.mcp); everything agent-specific is derived."""
+    from conftest import REPO
+    from vibecad import agents
+
+    for root in (REPO / "template/project", render(tmp_path / "p", ANSWER_SETS["defaults"])):
+        assert agents.check(root, ["pcbparts"]) == [], root
+    dst = tmp_path / "p"
+    (dst / ".agents/skills/release/SKILL.md").write_text((dst / ".agents/skills/release/SKILL.md").read_text() + "\nedit\n")
+    assert any("differs" in f.message for f in agents.check(dst, ["pcbparts"]))
+    assert "tools/build agents" in sh(dst, "check", "agents").stdout + sh(dst, "check", "agents").stderr
+    assert sh(dst, "agents").returncode == 0
+    assert sh(dst, "check", "agents").returncode == 0
+    assert (dst / ".claude/skills/release/SKILL.md").read_text().endswith("edit\n")
