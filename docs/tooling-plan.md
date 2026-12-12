@@ -153,6 +153,52 @@ KiCad editing is the biggest risk: schematic files are verbose S-expressions and
 | Release dashboard | Per-project view of lines, builds, waivers, BOM health. | Later |
 | Workbench app | Claude Code, viewer, diffs and releases in one app on the same repo layout. | Later (phase 3) |
 
+## Status at a glance
+
+Status values: **done** (built and on main), **in progress** (someone is working on it now), **waiting** (blocked on Ben or on another step), **ready** (can start now). As of 12 Dec 2026.
+
+| Step | What | Status | Note |
+| --- | --- | --- | --- |
+| 1 | Pick the dogfood project | done | The Magic 8 ball (MagicAightBall). |
+| 2 | Dev environment and CI image | done | |
+| 3 | Copier template skeleton | done | |
+| 4 | Template self-test and example project | done | |
+| 5 | `params` loader and firmware header generator | done | |
+| 6 | `tools/build` and `outputs.toml` | done | |
+| 7 | Core checks | done | |
+| 8 | `build.yml` and the doc-output bot | done | The bot runs checks in the same job, so no token is needed. |
+| 9 | Starter skills | done | |
+| 10 | Basic PR visual diff | done | |
+| 11 | Static web viewer | done | |
+| 12 | Library import, BOM completeness | done | |
+| 13 | Distributor MCP servers, BOM refresh | done | Not verified against the live APIs. |
+| 14 | Fab capability data, design rules | done | Checking the vendor limits against the vendor pages is waiting on Ben (see below). |
+| 15 | Fab profiles, `fab.yml` | done | |
+| 16 | `release.yml`, release checks, stage release rules | done | The rehearsal is below. |
+| 17 | `tools/status` and session hook | done | |
+| 18 | Claude-picked views, geometric 3D diff | done | |
+| 19 | Requirements traceability, budgets | done | |
+| 20 | Remaining skills | done | Includes template update, firmware and pin map check, bench, trade study and iBOM. |
+| 21 | Anchored comments, full diff viewer | ready | |
+| 22 | `vibecad` package, Actions, plugin | waiting | Waits for a second project. |
+| 23 | Hand-solderability and workshop-aware checks | ready | Release rules and waivers are already built. |
+| 24 | FreeCAD bridge | waiting | Waits for the first part that needs it. |
+| 25 | Quote prep, McMaster/Misumi, datasheet digests | waiting | Waits for the dogfood project to need them. |
+| 26 | Drawings, assembly instructions, harnesses | waiting | Same. |
+| 27 | Hardware-in-the-loop | waiting | Waits for a board on the bench. |
+| 28 | Simulation hooks, tolerance stack-ups | waiting | Waits for the dogfood project to need them. |
+| 29 | Submodule dependencies | waiting | Waits for a second project. |
+| 30 | Release dashboard, workbench app | waiting | Waits for steps 22 and later. |
+
+Open work outside the numbered steps:
+
+| Item | Status | Note |
+| --- | --- | --- |
+| Release rehearsal on MagicAightBall | in progress | The proto tag was refused, a template fix is pending, and silkscreen revision text is being added. |
+| Tag the template `v0.1.0` | waiting | Waiting on Ben. |
+| Compare vendor limits in `tools/capabilities` with the vendor pages | waiting | Waiting on Ben. |
+| Magic 8 ball design kickoff | ready | |
+
 ## The ordered list
 
 ### Now: enough to start the dogfood project
