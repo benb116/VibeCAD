@@ -1,0 +1,30 @@
+name: Feedback
+description: Confusing docs, an awkward workflow or a bad default
+labels: ["template-feedback", "feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not include secrets, API keys or private project details. Use placeholders.
+  - type: input
+    id: version
+    attributes:
+      label: Template version
+      description: "`_commit` in your project's `.copier-answers.yml`"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What was the experience
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What would have been better
+  - type: textarea
+    id: output
+    attributes:
+      label: Steps to reproduce and relevant output
+      render: text
