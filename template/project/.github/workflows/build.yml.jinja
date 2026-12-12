@@ -256,6 +256,8 @@ jobs:
             fi
             rm -rf "pages/$dest"; mkdir -p "pages/$dest"; cp -r site/. "pages/$dest/"
             touch pages/.nojekyll
+            # The site root has no page of its own: send it to the viewer for main.
+            [ -f pages/index.html ] || printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=latest/"><a href="latest/">Latest preview</a>\n' > pages/index.html
             git -C pages add -A
             git -C pages commit -q -m "Preview $dest at ${GITHUB_SHA::7}" || break
             git -C pages push -q origin gh-pages && break

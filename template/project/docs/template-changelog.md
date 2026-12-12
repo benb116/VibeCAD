@@ -2,6 +2,10 @@
 
 What changed in the VibeCAD template, newest first. A project reads the entries between its `_commit` (in `.copier-answers.yml`) and the version it updates to. **Action needed** marks anything the update cannot do for you. How to update: [template-update.md](template-update.md).
 
+## Unreleased
+
+- Preview site: the gh-pages root now redirects to `latest/` (it used to 404). A closed PR's `pr/<n>/` preview is removed by design, so open previews of closed PRs 404; use `latest/`.
+
 ## v0.1.0
 
 First tagged version: everything built so far. A project made before this tag updates from a commit, not a version.
