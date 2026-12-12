@@ -13,8 +13,23 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            template/project/tools/requirements.txt
+            template/project/tools/requirements-nodeps.txt
       - run: pip install -r template/project/tools/requirements.txt && pip install --no-deps -r template/project/tools/requirements-nodeps.txt && pip install copier==9.19.1 pytest playwright
-      - run: playwright install --with-deps chromium   # for the viewer's browser test
+      # Browser for the viewer's browser test. The download is cached; the apt libraries are not.
+      - id: pw
+        run: echo "version=$(playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: pwcache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - if: steps.pwcache.outputs.cache-hit != 'true'
+        run: playwright install --with-deps chromium
+      - if: steps.pwcache.outputs.cache-hit == 'true'
+        run: playwright install-deps chromium
       - run: python -m pytest tests -q
   kicad:
     # Builds the pinned dev image (this also tests the Dockerfile) and runs the KiCad steps in it
@@ -22,7 +37,16 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - run: docker build -f docker/dev/Dockerfile -t vibecad-dev .
+      - uses: docker/setup-buildx-action@v3
+      # Layer cache for the steps on top of the (uncacheable, multi-GB) KiCad base image.
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/dev/Dockerfile
+          load: true
+          tags: vibecad-dev
+          cache-from: type=gha,scope=dev-image
+          cache-to: type=gha,scope=dev-image,mode=max
       - run: |
           docker run --rm -v "$PWD":/work -w /work vibecad-dev bash -c \
             "pip install -q copier==9.19.1 pytest && git config --global --add safe.directory '*' && python -m pytest tests/test_kicad.py -q -rs"
