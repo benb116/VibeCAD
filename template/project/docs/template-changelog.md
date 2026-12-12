@@ -4,6 +4,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Suppliers `adafruit` and `amazon` for `sourcing.distributors`: link-only, with fab profiles `adafruit-bom` and `amazon-bom` (order lists from the `Adafruit` product ID and `Amazon` ASIN symbol fields) and no stock lookup. `copier update` picks them up; list them in `project.toml` to use them. See `docs/vendors/sourcing.md` for what the vendors offer.
 - Viewer: a project with no mechanical parts yet no longer hangs on "Loading…"; it opens the Board tab (or says there are no models).
 - Preview site: the gh-pages root now redirects to `latest/` (it used to 404). A closed PR's `pr/<n>/` preview is removed by design, so open previews of closed PRs 404; use `latest/`.
 

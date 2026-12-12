@@ -40,6 +40,13 @@ Without a key `bom-refresh` skips that distributor with a warning. `.github/work
 
 `tools/build part-import C2040` runs [easyeda2kicad](https://github.com/uPesy/easyeda2kicad.py) (AGPL-3.0, used as an external command) and writes `electrical/lib/easyeda.kicad_sym`, `easyeda.pretty/` and `easyeda.3dshapes/`, registers them in `electrical/sym-lib-table` and `fp-lib-table`, and logs the part in `electrical/lib/parts.md`. The geometry comes from a community database: compare the footprint with the datasheet's land pattern before layout and mark it verified in the log.
 
+## Adafruit and Amazon: order lists, no lookups
+
+Adding `adafruit` or `amazon` to `sourcing.distributors` builds an order list (`adafruit-bom`, `amazon-bom`; set the `Adafruit` product ID or `Amazon` ASIN field on the symbol). `bom-refresh` and the release stock rule skip them: nothing is looked up, so they never count as "not checked". Use them for dev boards, breakouts, cables, tools and other things the engineer buys in a shop. What exists, as of December 2026:
+
+- **Amazon.** The Product Advertising API v5 was retired in May 2026. Its successor, the Creators API, is only for Amazon Associates with an approved account and recent qualifying sales (sources say 10 in 30 days), and is meant for sites that link to Amazon: not a fit for a design repo. The Amazon MCP servers found (scrapers of public pages, or purchase brokers) are unofficial and break on markup changes, so none is wired in. Search Amazon by hand and record the ASIN and seller; for exact parts prefer a distributor with an MPN lookup.
+- **Adafruit.** There is a public JSON API (`adafruit.com/api/products`, `/api/product/<pid>`, `/api/categories`; docs at [adafruit.com/products_api](https://www.adafruit.com/products_api)) with a limit of 5 requests a minute, and use beyond an online store needs Adafruit's permission. No official MCP server. It is not wired into `bom-refresh` for that reason (and its response fields were not checked against a live call); check stock on the product page. An Adafruit lookup could be added as a `Provider` in `tools/vibecad/sourcing/providers.py` once permission is in hand.
+
 ## Not covered yet
 
 McMaster-Carr (its API needs an approved account and a client certificate) and Misumi: use the part-selection skill by hand and put purchased STEP files in `mechanical/purchased/` with their source URL. Ordering is always the engineer's.

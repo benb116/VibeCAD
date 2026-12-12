@@ -1,0 +1,15 @@
+title = "Amazon order list"
+vendor = "Amazon"
+kind = "bom"
+upload = "Amazon has no BOM upload. Open each ASIN at amazon.com/dp/<ASIN> and add the quantity to the cart or a list. Amazon has no stock or price lookup here, and the seller matters (counterfeit and mislabelled parts): check it on the product page."
+
+[[steps]]
+type = "bom"
+group_by = ["Value", "Footprint", "MPN"]
+columns = [
+  { header = "Quantity", field = "${QUANTITY}" },
+  { header = "ASIN", field = "Amazon", required = true },
+  { header = "Manufacturer Part Number", field = "MPN" },
+  { header = "Description", field = "Value" },
+  { header = "Customer Reference", field = "Reference" },
+]

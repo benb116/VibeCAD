@@ -14,7 +14,8 @@ Uses the distributors in `project.toml` (`sourcing.distributors`). If supplier M
 5. **Do not guess part numbers.** If a page does not load or a number cannot be confirmed, say so and ask the engineer. Never put an unverified MPN in the schematic.
 6. Flag single-source, low-stock, NRND or EOL parts and name an alternate.
 
-7. **Check the whole BOM** once parts are on the board: `tools/build electrical`, then `tools/build bom-refresh` (stock, price, lifecycle; needs network and keys for DigiKey/Mouser) and read `build/sourcing/bom-status.md`.
-8. **Symbols and footprints:** for an LCSC part run `tools/build part-import C<number>`, then check the footprint against the datasheet land pattern and mark it verified in `electrical/lib/parts.md`. For other parts use the manufacturer's or SnapEDA/SamacSys files and put them in `electrical/lib/`.
+7. **Adafruit and Amazon** have no lookups: browse the product page, record the Adafruit product ID or Amazon ASIN (and the seller) in the symbol's `Adafruit` or `Amazon` field, and read stock and price off the page with the date. `bom-refresh` skips them.
+8. **Check the whole BOM** once parts are on the board: `tools/build electrical`, then `tools/build bom-refresh` (stock, price, lifecycle; needs network and keys for DigiKey/Mouser) and read `build/sourcing/bom-status.md`.
+9. **Symbols and footprints:** for an LCSC part run `tools/build part-import C<number>`, then check the footprint against the datasheet land pattern and mark it verified in `electrical/lib/parts.md`. For other parts use the manufacturer's or SnapEDA/SamacSys files and put them in `electrical/lib/`.
 
 Purchasing is the engineer's: prepare the list, do not order.

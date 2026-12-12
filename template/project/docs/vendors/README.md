@@ -17,9 +17,10 @@ Pick packages for the project in `project.toml`: `[fab] packages = ["jlcpcb-pcba
 | `jlcpcb`, `pcbway`, `oshpark` | `gerbers.zip` (Gerbers with the vendor's recommended settings, Excellon drill); OSH Park also gets the `.kicad_pcb`, which it prefers |
 | `jlcpcb-pcba`, `pcbway-assembly` | the above plus paste layers, `bom.csv` and `cpl.csv` in the vendor's columns |
 | `digikey-bom`, `mouser-bom`, `lcsc-bom` | `bom.csv` in the distributor's upload columns |
+| `adafruit-bom`, `amazon-bom` | `bom.csv` order list (quantity, product ID or ASIN, MPN): these shops have no BOM upload, so you order from it by hand |
 | `jlc3dp`, `craftcloud`, `home-fdm` | `parts/*.step` and `*.stl` from the mechanical build |
 
-**Part-number fields.** Distributor and assembly BOMs read custom symbol fields: `MPN` always, plus `LCSC` (JLCPCB assembly, LCSC), `DigiKey`, `Mouser`. Lines missing a required field produce a warning that lists them. The `part-selection` skill sets these.
+**Part-number fields.** Distributor and assembly BOMs read custom symbol fields: `MPN` always, plus `LCSC` (JLCPCB assembly, LCSC), `DigiKey`, `Mouser`, `Adafruit` (product ID) and `Amazon` (ASIN). Lines missing a required field produce a warning that lists them. The `part-selection` skill sets these.
 
 **Known limits.** JLCPCB orients some packages differently from KiCad (SOT-23, SOIC, QFN often need 90 or 180 degrees). The placement review at JLCPCB shows it, and `rotation_fixes` in the profile applies a correction by footprint name. Bottom-side X mirroring is off by default (`bottom_negate_x`); check the placement preview on a two-sided assembly.
 

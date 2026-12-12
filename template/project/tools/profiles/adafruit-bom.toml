@@ -1,0 +1,15 @@
+title = "Adafruit order list"
+vendor = "Adafruit"
+kind = "bom"
+upload = "Adafruit has no BOM upload. Open each product ID at adafruit.com/product/<ID> and add the quantity to the cart (or a wishlist). Adafruit has no stock or price lookup here: check availability on the product page."
+
+[[steps]]
+type = "bom"
+group_by = ["Value", "Footprint", "MPN"]
+columns = [
+  { header = "Quantity", field = "${QUANTITY}" },
+  { header = "Adafruit Product ID", field = "Adafruit", required = true },
+  { header = "Manufacturer Part Number", field = "MPN" },
+  { header = "Description", field = "Value" },
+  { header = "Customer Reference", field = "Reference" },
+]
