@@ -30,7 +30,7 @@ def test_renders_and_loads(tmp_path, name):
     wf = (dst / ".github/workflows/build.yml").read_text()
     assert "${{ github.ref }}" in wf and "[[" not in wf
     import yaml
-    assert yaml.safe_load(wf)["jobs"]["build"]["container"]["image"] == "ghcr.io/benb116/vibecad-dev:0.1.0"
+    assert yaml.safe_load(wf)["jobs"]["build"]["container"]["image"] == "ghcr.io/benb116/vibecad-dev:0.1.1"
     assert "[[" not in (dst / "AGENTS.md").read_text()
     assert (dst / "CLAUDE.md").read_text().startswith("@AGENTS.md")
     for w in (dst / ".github/workflows").glob("*.yml"):   # an unparsable workflow only fails on GitHub

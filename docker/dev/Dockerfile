@@ -1,13 +1,13 @@
 # Pinned dev image for VibeCAD projects: KiCad CLI plus the Python tooling. Used by CI, the
 # devcontainer and anyone who wants the same builds locally.
-# Build:  docker build -f docker/dev/Dockerfile -t ghcr.io/benb116/vibecad-dev:0.1.0 .
+# Build:  docker build -f docker/dev/Dockerfile -t ghcr.io/benb116/vibecad-dev:0.1.1 .
 # The -full KiCad tag includes the 3D model library that board STEP exports and renders need.
 FROM kicad/kicad:9.0.9-full
 
 USER root
 RUN apt-get update -q \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-      python3 python3-venv python3-pip git gcc make ca-certificates \
+      python3 python3-venv python3-pip git build-essential ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
 # The base image's Python may be older than the tooling needs (3.12+), so uv provisions it.
