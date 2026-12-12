@@ -31,7 +31,7 @@ Copier regenerates the old template version and the new one from your recorded a
 
 On a PR from the same repo, the Build workflow regenerates `generated/` and pushes it as a `Regenerate outputs for <sha>` commit. GitHub does not start a normal run for a push made with the workflow's own token; it holds the run for approval. Two things follow:
 
-- The `checks` status for the bot commit is posted by the run that made it, so the PR can still go green with no approval.
+- The same job runs `tools/build check` on the bot commit right after pushing it, and the `checks` status for that commit is posted by this run, so the PR goes green with no approval and no token.
 - If you see "approve and run" on the Actions tab, you do not have to. Approve only if `checks` is missing on the head commit.
 
 To remove the approval step, give the bot a token that is not the workflow's own (the workflow uses the first it finds):

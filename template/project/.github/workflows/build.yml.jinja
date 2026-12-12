@@ -141,6 +141,12 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SRC_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: tools/build bot
+      # GitHub starts no run for a push made with the workflow's own token, so the bot commit is
+      # checked here, in the same job, on the tree that was just pushed. The "checks" job below posts
+      # the result on that commit. (Skipped on dry runs, where nothing was pushed.)
+      - name: Check the bot commit (stale outputs, ERC/DRC findings, fit, BOM, requirements)
+        if: ${{ env.DRY_RUN == 'false' && steps.bot.outputs.sha != '' }}
+        run: tools/build check
 
   checks:
     # The single required status check. Skipped jobs count as passing. If the bot pushed, its
