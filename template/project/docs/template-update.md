@@ -34,6 +34,13 @@ On a PR from the same repo, the Build workflow regenerates `generated/` and push
 - The `checks` status for the bot commit is posted by the run that made it, so the PR can still go green with no approval.
 - If you see "approve and run" on the Actions tab, you do not have to. Approve only if `checks` is missing on the head commit.
 
+To remove the approval step, give the bot a token that is not the workflow's own (the workflow uses the first it finds):
+
+1. **GitHub App (preferred):** create an App with Contents: read/write on this repository, install it there, then add the repository variable `BOT_APP_ID` and the secret `BOT_APP_PRIVATE_KEY` (the generated `.pem`).
+2. **Or a PAT:** a fine-grained token limited to this repository with Contents: read/write, saved as the secret `BOT_TOKEN`.
+
+If the repository has a ruleset that blocks the bot, add the App (or the PAT's owner) to its bypass list for PR branches only. Pushes by these identities start the Build and Fab runs normally.
+
 Do not push empty commits or close and reopen the PR to retrigger. Pull the bot commit before you push your own changes to the branch.
 
 ## If it goes wrong

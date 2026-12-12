@@ -2,9 +2,9 @@
 
 What changed in the VibeCAD template, newest first. A project reads the entries between its `_commit` (in `.copier-answers.yml`) and the version it updates to. **Action needed** marks anything the update cannot do for you. How to update: [template-update.md](template-update.md).
 
-## Unreleased (first tag will be v0.1.0)
+## v0.1.0
 
-Everything built so far; nothing is released yet, so a project made before the first tag updates from a commit, not a version.
+First tagged version: everything built so far. A project made before this tag updates from a commit, not a version.
 
 - Visual PR diff, 3D viewer with Board and Schematic tabs, picked views and PR walkthrough (`.github/review.toml`).
 - Release workflow (`release.yml`), `tools/build release`, release waivers, `tools/status`, session-start hook; skills `release`, `status`, `design-review`, `pr-walkthrough`.
@@ -13,6 +13,7 @@ Everything built so far; nothing is released yet, so a project made before the f
 - Fixes: `fab.yml` input description quoted (the workflow did not parse); blank board has no footprints; firmware build skips PlatformIO with a warning while `firmware/src` is empty.
 - **Action needed** if you want it: set `dev_image` to the current pin with `copier update -d dev_image=<pin>`. Recorded answers are kept otherwise.
 - **Action needed:** new workflows may need repository secrets (`bom-refresh.yml`: distributor keys, see `docs/vendors/sourcing.md`).
+- Bot push token: the `Regenerate outputs` commit can be pushed with a GitHub App (`BOT_APP_ID` variable + `BOT_APP_PRIVATE_KEY` secret) or a PAT (`BOT_TOKEN` secret) so follow-up runs start without approval; falls back to the workflow token. **Action needed** if you want it: see [template-update.md](template-update.md).
 - Skill `template-update` and this guide.
 - Skills `trade-study` and `bench-results`, with `docs/studies/TEMPLATE.md` and `docs/bench/TEMPLATE.md`.
 - Interactive BOM for hand assembly: fab profile `hand-assembly` (`tools/build fab --for hand-assembly`, in the defaults when `assembly = "hand"`), via InteractiveHtmlBom. **Action needed** outside the dev image: `pip install --no-deps -r tools/requirements-nodeps.txt` and a Python that can `import pcbnew` (KiCad's), or the step warns and skips.
