@@ -5,12 +5,12 @@ description: Pull a newer VibeCAD template version into this project with `copie
 
 # Template update
 
-Human version, with the reasoning: `docs/template-update.md`. This is the procedure.
+Human version, with the reasoning: `docs/template/update.md`. This is the procedure.
 
 **Before you start.**
 1. Working tree clean, on `main`, up to date. No other PR in flight that touches the same files if you can avoid it (finish or merge it first).
 2. Read `.copier-answers.yml`: `_commit` is the template version the project is on, `_src_path` where it comes from. Find the newest tag (`git ls-remote --tags <_src_path>`, or `gh api repos/benb116/VibeCAD/tags` for a GitHub source). Propose it; the engineer may pin an older one.
-3. Read `docs/template-changelog.md` from the new version (`gh api repos/<owner>/<repo>/contents/template/project/docs/template-changelog.md?ref=<tag>`, or after the update, the file itself) for every entry between `_commit` and the target. Tell the engineer in a few lines what changes and what needs a decision (a new answer, a renamed file, a bumped dev image).
+3. Read `docs/template/changelog.md` from the new version (`gh api repos/<owner>/<repo>/contents/template/project/docs/template/changelog.md?ref=<tag>`, or after the update, the file itself) for every entry between `_commit` and the target. Tell the engineer in a few lines what changes and what needs a decision (a new answer, a renamed file, a bumped dev image).
 
 **Run it.**
 1. `git switch -c template-update-<version>`.
@@ -20,7 +20,7 @@ Human version, with the reasoning: `docs/template-update.md`. This is the proced
 **Resolve conflicts.** Conflicts are inline markers (`<<<<<<<` / `>>>>>>>`) in files both sides changed; `git status` shows them as `UU`. Find them with `grep -rln '^<<<<<<<' . --exclude-dir=.git`.
 - Files the engineer owns (`project.toml`, `params/system.toml`, `docs/requirements.md`, `docs/overview/*`, `docs/decisions/*`, the KiCad files, `mechanical/`, `firmware/`): keep their content, take only new keys, sections or headings from the template. Never drop their values.
 - Files the template owns (`tools/`, `.github/`, `.claude/skills/`, `.mcp.json`, `docs/vendors/`): take the template's version, then re-apply a project change only if it was deliberate (look at `git log -p` for that file; if a decision record explains it, keep it, otherwise ask).
-- `CLAUDE.md` and `docs/template-update.md`: take the template's wording, keep project-specific lines.
+- `CLAUDE.md` and `docs/template/update.md`: take the template's wording, keep project-specific lines.
 - Generated files (`generated/`): do not merge by hand. Take either side; the bot or `tools/build docs` rewrites them.
 - Deleted-by-template files that the project edited: keep the file and say so in the PR, or delete it if the changelog says it moved.
 When unsure which side wins, ask the engineer one question with the two versions side by side. Do not guess on anything in a decision record or a requirement.

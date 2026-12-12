@@ -119,9 +119,11 @@ def load(name: str) -> Profile:
 def defaults(cfg) -> list[str]:
     """Packages when none are listed: what the project's own choices imply."""
     e, s = cfg.electrical, cfg.sourcing
-    out = [e.board_house] if e.assembly == "hand" else [e.assembly]
-    if e.assembly == "hand":
-        out.append("hand-assembly")
+    out = []
+    if e.tool != "none":
+        out = [e.board_house] if e.assembly == "hand" else [e.assembly]
+        if e.assembly == "hand":
+            out.append("hand-assembly")
     out += [f"{d}-bom" for d in s.distributors]
     out.append(s.print_service)
     return out

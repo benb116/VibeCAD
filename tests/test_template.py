@@ -20,10 +20,13 @@ def test_renders_and_loads(tmp_path, name):
     assert cfg.project.name == "Widget"
     assert cfg.electrical.board_house == d.get("board_house", "jlcpcb")
     assert cfg.firmware.toolchain == d.get("firmware_toolchain", "platformio")
-    for f in ("CLAUDE.md", "README.md", ".copier-answers.yml", "electrical/widget.kicad_pcb",
-              "electrical/widget.kicad_sch", ".github/workflows/build.yml", "params/system.toml",
-              "tools/build"):
+    has_pcb = d.get("has_pcb", True)
+    for f in ("CLAUDE.md", "README.md", ".copier-answers.yml", ".github/workflows/build.yml", "params/system.toml",
+              "tools/build", "docs/orders.toml", "docs/template/update.md", "docs/template/changelog.md"):
         assert (dst / f).exists(), f
+    for f in ("electrical/widget.kicad_pcb", "electrical/widget.kicad_sch"):
+        assert (dst / f).exists() == has_pcb, f
+    assert cfg.electrical.tool == ("kicad" if has_pcb else "none")
     wf = (dst / ".github/workflows/build.yml").read_text()
     assert "${{ github.ref }}" in wf and "[[" not in wf
     import yaml
@@ -69,3 +72,25 @@ def test_blank_firmware_is_not_a_build_failure(tmp_path):
     else:
         findings = firmware.run(dst, Cfg)
     assert [f.severity for f in findings] == ["warning"]
+
+
+def test_no_pcb_project_builds_and_checks_without_kicad(tmp_path):
+    dst = render(tmp_path / "p", ANSWER_SETS["no-pcb"])
+    assert not (dst / "electrical").exists()
+    assert "board.step" not in (dst / ".github/outputs.toml").read_text()
+    r = sh(dst, "electrical")
+    assert r.returncode == 0 and "no custom board" in r.stdout
+    r = sh(dst, "check", "decisions", "kicad-params", "board-rules", "orders", "budget")
+    assert r.returncode == 0, r.stdout + r.stderr
+    r = sh(dst, "orders")
+    assert r.returncode == 0 and "No orders yet" in r.stdout
+
+
+def test_orders_lint(tmp_path):
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    (dst / "docs/orders.toml").write_text(
+        '[[order]]\nid = "O1"\nvendor = "jlcpcb"\nstatus = "shipped"\ntotal_usd = 12.5\n'
+        '[[order]]\nid = "O1"\nvendor = "x"\nstatus = "lost"\n')
+    r = sh(dst, "check", "orders")
+    assert r.returncode == 1
+    assert "needs an `ordered` date" in r.stdout and "duplicate id" in r.stdout and "status 'lost'" in r.stdout

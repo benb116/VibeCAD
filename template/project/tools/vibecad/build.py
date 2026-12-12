@@ -6,14 +6,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import bot, budget, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, outputs, release, release_rules, requirements, review
+from . import bot, budget, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, orders, outputs, release, release_rules, requirements, review
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
 from .sourcing import library, mcp
 from .report import Finding, has_errors, print_findings
 
-CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review", "release-rules", "requirements", "budget")
+CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review", "release-rules", "requirements", "budget", "orders")
 
 
 def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
@@ -33,6 +33,8 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
             findings += mechanical.check_features(root)
         elif n == "requirements":
             findings += requirements.lint(root)
+        elif n == "orders":
+            findings += orders.check(root)
         elif n == "budget":
             findings += budget.check(root, config.load(root))
         elif n == "review":
@@ -146,6 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check")
     c.add_argument("names", nargs="*")
     sub.add_parser("all")
+    sub.add_parser("orders", help="orders and shipments from docs/orders.toml: status table and spend")
     sub.add_parser("rules", help="write electrical/<project>.kicad_dru and docs/vendors/capabilities.md from tools/capabilities/*.toml")
     sub.add_parser("bom-refresh", help="look up stock, price and lifecycle at the configured distributors (needs network; keys per docs/vendors/sourcing.md)")
     pi = sub.add_parser("part-import", help="import symbol, footprint and 3D model into electrical/lib by LCSC number")
@@ -213,6 +216,9 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "part-import":
             for line in library.import_lcsc(root, a.lcsc_id):
                 print(line)
+        elif a.cmd == "orders":
+            print(orders.table(root, cfg))
+            findings = orders.check(root)
         elif a.cmd == "mcp":
             print(f"wrote {mcp.write(root, cfg.sourcing.mcp).relative_to(root)}")
         elif a.cmd == "check":

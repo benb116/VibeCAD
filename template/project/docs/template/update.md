@@ -4,7 +4,7 @@ This project was made from the VibeCAD template. The version it came from is `_c
 
 ## When to update
 
-- When `docs/template-changelog.md` upstream has something you want (a new check, a CI fix, a skill).
+- When `docs/template/changelog.md` upstream has something you want (a new check, a CI fix, a skill).
 - Between releases of your own hardware, not in the middle of one. Merge or park open PRs first: an update touches `.github/`, `tools/` and the skills, and conflicts with anything else that edits them.
 - Before you tag a release, if CI behaviour or the release checks changed upstream.
 You are never forced to: a project stays on its version for as long as it works.
@@ -15,7 +15,7 @@ Copier regenerates the old template version and the new one from your recorded a
 
 ## Steps
 
-1. **Read the changelog** for the versions between yours and the target ([`template-changelog.md`](template-changelog.md) after the update, or upstream before it). Look for entries marked **action needed**.
+1. **Read the changelog** for the versions between yours and the target ([`changelog.md`](changelog.md) after the update, or upstream before it). Look for entries marked **action needed**.
 2. **Clean tree, new branch from up-to-date `main`:** `git switch -c template-update-<version>`.
 3. **Run it:** `copier update --defaults --vcs-ref <tag>`. `--defaults` keeps your answers. To change one at the same time, add `-d dev_image=...` (new defaults for old questions are *not* applied automatically: your recorded answer wins, so a bumped dev image needs this). `--pretend` shows the plan without writing.
 4. **Resolve conflicts.** Files with `<<<<<<<` markers (`git status` shows `UU`). Rule of thumb:

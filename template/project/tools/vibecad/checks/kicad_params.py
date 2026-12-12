@@ -17,6 +17,8 @@ def find_pcb(root: Path) -> Path | None:
 
 
 def check(root: Path, params: Table, tol: float = TOL_MM) -> list[Finding]:
+    if not (root / "electrical").is_dir():
+        return []  # no custom board in this project
     p = params.to_dict()
     board = p.get("board")
     if not board:

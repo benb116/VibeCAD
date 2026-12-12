@@ -4,6 +4,13 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- **Action needed** for existing projects: `docs/template-update.md` and `docs/template-changelog.md` moved to `docs/template/update.md` and `docs/template/changelog.md`, so `docs/` is about the project and `docs/template/` about the template. `copier update` moves them; fix any links of your own.
+- New question `has_pcb` ("does this project need a custom circuit board?"). Answer no and `electrical/` is not created, `project.toml` gets `[electrical] tool = "none"`, and the build, checks, fab defaults and `.github/outputs.toml` skip KiCad. `board_house` is only asked when there is a board. Existing projects are unaffected (`tool = "kicad"` stays the default).
+- The questionnaire says that every choice (board house, print service, distributors, firmware toolchain) is a starting point and can be changed later in `project.toml`; several can be listed under `[fab] packages`.
+- `project.toml` gains `[project] description`, `[workflow] autonomy` (guided | balanced | autonomous) and `commits` (ask | checkpoints | auto), and `[workshop] equipment` / `other`. `/new-project` now asks what you want to build, how guided you want to be, when it may commit and what tools you have, instead of guessing from the repo name. The default is that Claude does not commit unless told.
+- Orders and shipments: `docs/orders.toml`, `tools/build orders` (status table and spend against the cost target) and `tools/build check orders`.
+- `docs/next-steps.md` has Open and Completed sections; finished items move to the bottom.
+- The project README has an "After generating" GitHub setup list (Pages, Actions permissions, distributor secrets, optional `BOT_TOKEN`); the VibeCAD README says Copier must be installed first.
 - Viewer: a project with no mechanical parts yet no longer hangs on "Loading…"; it opens the Board tab (or says there are no models).
 - Preview site: the gh-pages root now redirects to `latest/` (it used to 404). A closed PR's `pr/<n>/` preview is removed by design, so open previews of closed PRs 404; use `latest/`.
 

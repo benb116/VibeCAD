@@ -11,5 +11,11 @@
 - **Change and release**: every change is a PR to `main`. `tools/status` says what is unreleased, what blocks the next tag and what is waived (printed at session start). A release is a version tag (`v1.0.0-proto.2`, stages proto < evt < dvt < pvt < release); `tools/build release check <tag>` runs the release guarantees, the Release workflow publishes. Skills: `release`, `status`, `design-review`, `pr-walkthrough` (writes `.github/review.toml`: the 2-3 views and walkthrough of the PR comment). Fab rules (KiCad `.kicad_dru`, `docs/vendors/capabilities.md`) come from `tools/capabilities/*.toml` via `tools/build rules`.
 - **Sourcing**: supplier MCP servers are in `.mcp.json` (see `docs/vendors/sourcing.md`). `tools/build bom-refresh` checks stock, price and lifecycle; `tools/build part-import C<LCSC#>` brings a symbol, footprint and 3D model into `electrical/lib/`. Never invent an MPN.
 - **ERC/DRC**: new findings fail CI; accept one only in `electrical/checks.toml` with a reason.
-- Choices: `project.toml` ([[ board_house ]], [[ distributors | join(', ') ]], [[ print_service ]], [[ firmware_toolchain ]]). Skills in `.claude/skills/`.
+- Choices: `project.toml` ([[ board_house if has_pcb else "no custom board" ]], [[ distributors | join(', ') ]], [[ print_service ]], [[ firmware_toolchain ]]). Skills in `.claude/skills/`.
 - Overview docs: `docs/overview/*.md`. Open work: `docs/next-steps.md`.
+- **Working agreement**: `project.toml` `[workflow]` says how self-directed to be (`autonomy`) and when to commit (`commits`; default `ask`: do not commit unless told, and never push to `main` or merge unasked). `[workshop]` lists the tools the engineer has; design to them. `[project] description` is what the engineer wants to build.
+- **Orders and costs**: log purchases and shipments in `docs/orders.toml` (`tools/build orders` shows status and spend; `tools/build check orders` lints it); estimates stay in `docs/budget.toml`.
+- **next-steps.md**: open work on top; when an item is done, move it to the "Completed" section at the bottom with the date and PR.
+- **Template docs** (updating, changelog) are in `docs/template/`; the rest of `docs/` is about this project.
+{% if not has_pcb %}- This project has no custom board (`[electrical] tool = "none"`, no `electrical/`).
+{% endif %}

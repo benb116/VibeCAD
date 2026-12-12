@@ -1,4 +1,5 @@
-# VibeCAD project template. Use:  copier copy gh:benb116/VibeCAD my-project   (see docs/template-structure.md)
+# VibeCAD project template. Needs Copier >= 9.4 installed (pipx install copier, or pip install copier).
+# Use:  copier copy gh:benb116/VibeCAD my-project   (see docs/template-structure.md)
 _subdirectory: template/project
 _templates_suffix: .jinja
 _envops:
@@ -8,6 +9,8 @@ _min_copier_version: "9.4.0"
 _message_after_copy: |
   Project "[[ project_name ]]" created in [[ _copier_conf.dst_path ]].
   Next: git init, commit, push, then open Claude Code and run /new-project.
+  Then do the one-time GitHub setup in README.md ("After generating"): Pages, Actions permissions, secrets.
+  Every choice below is a starting point: change it later in project.toml (see docs/template/update.md).
 
 project_name:
   type: str
@@ -18,11 +21,17 @@ project_slug:
   default: "[[ project_name | lower | regex_replace('[^a-z0-9]+', '-') | trim('-') ]]"
   when: false
 
+has_pcb:
+  type: bool
+  help: Does this project need a custom circuit board (KiCad)? Say no for a purely mechanical or firmware-only project; electrical/ is then left out
+  default: true
+
 board_house:
   type: str
-  help: PCB fabrication house (guidance and design rules follow this choice)
+  help: Starting PCB fabrication house (rules follow it; change later in project.toml, or list several in [fab] packages)
   choices: [jlcpcb, pcbway, oshpark]
   default: jlcpcb
+  when: "[[ has_pcb ]]"
 
 distributors:
   type: str
@@ -33,15 +42,19 @@ distributors:
 
 print_service:
   type: str
-  help: Where 3D prints come from
+  help: Starting source of 3D prints (change later in project.toml, or list several in [fab] packages)
   choices: [jlc3dp, craftcloud, home-fdm]
   default: home-fdm
 
 firmware_toolchain:
   type: str
-  help: Firmware toolchain
+  help: Starting firmware toolchain (change later in project.toml)
   choices: [platformio, zephyr, avr-gcc, esp-idf, none]
   default: platformio
+
+_tasks:
+  - command: "rm -rf electrical generated/images/board* generated/board*"
+    when: "[[ not has_pcb and _copier_operation == 'copy' ]]"
 
 dev_image:
   type: str

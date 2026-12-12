@@ -16,9 +16,12 @@ DISTRIBUTORS = {"digikey", "mouser", "lcsc"}
 MCP_SERVERS = {"pcbparts", "partuno", "nexar"}
 PRINT_SERVICES = {"jlc3dp", "craftcloud", "home-fdm"}
 FAB_PACKAGES = set(profiles.names())  # one file per package in tools/profiles/
-SOLDERING = {"iron", "hot-air", "hot-plate", "reflow-oven"}
+SOLDERING = {"iron", "hot-air", "hot-plate", "reflow-oven", "none"}
 MAGNIFICATION = {"none", "loupe", "microscope"}
+EQUIPMENT = {"multimeter", "bench-supply", "oscilloscope", "logic-analyzer", "calipers", "cnc", "laser-cutter", "lathe", "mill", "drill-press", "hand-tools", "heat-gun"}
 PRINTERS = {"fdm", "sla", "none"}
+AUTONOMY = {"guided", "balanced", "autonomous"}
+COMMITS = {"ask", "checkpoints", "auto"}
 
 
 def _one_of(kind: str, allowed: set[str]):
@@ -48,6 +51,7 @@ class _Model(BaseModel):
 
 class Project(_Model):
     name: str = Field(min_length=1)
+    description: str = ""  # what the engineer wants to design and build, in their words (written by /new-project)
 
 
 class Mechanical(_Model):
@@ -55,7 +59,7 @@ class Mechanical(_Model):
 
 
 class Electrical(_Model):
-    tool: Annotated[str, _one_of("electrical tool", {"kicad"})] = "kicad"
+    tool: Annotated[str, _one_of("electrical tool", {"kicad", "none"})] = "kicad"  # none: no custom board, no electrical/
     board_house: Annotated[str, _one_of("board house", BOARD_HOUSES)] = "jlcpcb"
     assembly: Annotated[str, _one_of("assembly route", ASSEMBLY)] = "hand"
     house_class: str | None = None  # a class in tools/capabilities/<board house>.toml; default: the one for the board's copper layers
@@ -84,6 +88,14 @@ class Workshop(_Model):
     stencil: bool = False
     magnification: Annotated[str, _one_of("magnification", MAGNIFICATION)] = "loupe"
     printers: Annotated[list[str], _each("printer", PRINTERS)] = ["fdm"]
+    equipment: Annotated[list[str], _each("equipment", EQUIPMENT)] = []  # other bench and shop tools Claude may plan around
+    other: str = ""  # anything not listed: "Prusa MK4, 0.4 nozzle", "no workshop, outsource everything"
+
+
+class Workflow(_Model):
+    # How Claude works with this engineer. Written by /new-project; change any time.
+    autonomy: Annotated[str, _one_of("autonomy", AUTONOMY)] = "guided"
+    commits: Annotated[str, _one_of("commit policy", COMMITS)] = "ask"
 
 
 class Config(_Model):
@@ -94,6 +106,7 @@ class Config(_Model):
     sourcing: Sourcing = Sourcing()
     fab: Fab = Fab()
     workshop: Workshop = Workshop()
+    workflow: Workflow = Workflow()
 
 
 class ConfigError(Exception):

@@ -1,11 +1,16 @@
 [project]
 name = "[[ project_name ]]"
+description = ""                # what you want to design and build; /new-project fills this in
+
+[workflow]
+autonomy = "guided"             # guided (explain, ask before each decision) | balanced | autonomous (decide, report after)
+commits = "ask"                 # ask (never commit unless told) | checkpoints (commit at agreed milestones) | auto (commit as it works)
 
 [mechanical]
 backend = "build123d"           # build123d (default) | freecad | hybrid
 
 [electrical]
-tool = "kicad"
+tool = "[[ 'kicad' if has_pcb else 'none' ]]"             # kicad | none (no custom board: electrical/ is absent)
 board_house = "[[ board_house ]]"
 assembly = "hand"               # hand | jlcpcb-pcba | pcbway-assembly
 
@@ -31,3 +36,5 @@ soldering = ["iron"]            # iron | hot-air | hot-plate | reflow-oven
 stencil = false
 magnification = "loupe"         # none | loupe | microscope
 printers = ["fdm"]              # fdm | sla | none
+equipment = []                  # multimeter | bench-supply | oscilloscope | logic-analyzer | calipers | cnc | laser-cutter | lathe | mill | drill-press | hand-tools | heat-gun
+other = ""                      # anything else, in words

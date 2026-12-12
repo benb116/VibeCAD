@@ -44,6 +44,9 @@ def project_files(root: Path) -> tuple[Path, Path]:
 
 def run(root: Path, only: list[str] | None = None) -> list[Finding]:
     only = only or list(STEPS)
+    if not (root / "electrical").is_dir():
+        print("electrical: no electrical/ directory (project has no custom board), skipped")
+        return []
     exe = kicad_cli()
     sch, pcb = project_files(root)
     gen = root / "generated"

@@ -18,6 +18,7 @@ ANSWER_SETS = {
         "print_service": "jlc3dp",
         "firmware_toolchain": "none",
     },
+    "no-pcb": {"project_name": "Widget", "has_pcb": False, "firmware_toolchain": "none"},
     "oshpark-avr": {
         "project_name": "Widget",
         "board_house": "oshpark",
