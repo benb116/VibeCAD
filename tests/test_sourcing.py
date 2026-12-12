@@ -14,6 +14,12 @@ def cfg(extra=""):
         f'[project]\nname="x"\n[sourcing]\ndistributors=["lcsc","digikey"]\n{extra}'))
 
 
+def test_link_only_distributors_have_no_provider():
+    names = [p.name for p in bom.make_providers(["lcsc", "adafruit", "amazon"], env={})]
+    assert names == ["lcsc"]
+    assert config.LINK_ONLY <= config.DISTRIBUTORS
+
+
 def project(tmp_path, text=BOM):
     (tmp_path / "generated").mkdir()
     (tmp_path / "generated" / "bom.csv").write_text(text)

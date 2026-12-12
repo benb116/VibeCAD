@@ -39,7 +39,8 @@ def check_mpns(root: Path, strict: bool = False) -> list[Finding]:
 
 
 def make_providers(names: list[str], **kw) -> list[Provider]:
-    return [PROVIDERS[n](**kw) for n in names]
+    """Providers for the configured distributors. Link-only ones (adafruit, amazon) have no lookup and are left out."""
+    return [PROVIDERS[n](**kw) for n in names if n in PROVIDERS]
 
 
 def refresh(root: Path, cfg: Config, providers: list[Provider] | None = None) -> list[Finding]:

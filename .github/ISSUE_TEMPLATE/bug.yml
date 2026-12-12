@@ -1,0 +1,30 @@
+name: Bug report
+description: Something in the template, tools or skills is broken
+labels: ["template-feedback", "bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not include secrets, API keys or private project details. Use placeholders.
+  - type: input
+    id: version
+    attributes:
+      label: Template version
+      description: "`_commit` in your project's `.copier-answers.yml`"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+  - type: textarea
+    id: output
+    attributes:
+      label: Steps to reproduce and relevant output
+      render: text

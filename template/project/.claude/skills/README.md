@@ -1,1 +1,1 @@
-Skills for Claude Code in this project: new-project, decision-record, mechanical-design, schematic-layout, part-selection, trade-study, bench-results, release, status, design-review, pr-walkthrough, template-update, firmware.
+Skills for Claude Code in this project: new-project, decision-record, mechanical-design, schematic-layout, part-selection, trade-study, bench-results, release, status, design-review, pr-walkthrough, template-update, template-feedback, firmware.

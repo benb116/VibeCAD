@@ -47,6 +47,7 @@ Do not push empty commits or close and reopen the PR to retrigger. Pull the bot 
 
 - **`Destination repository is dirty`:** commit or stash first.
 - **Conflict markers in a file you do not understand:** take the template's version, finish the update, and look at the file's history afterwards.
+- **The template itself is wrong or confusing:** tell Claude "send template feedback"; the `template-feedback` skill drafts an issue on benb116/VibeCAD for you to approve.
 - **You resolved something badly:** nothing is merged yet. `git switch main && git branch -D template-update-<version>` and start over.
 - **Update after a long gap:** do it in one go; Copier handles several versions at once. If the diff is too large to review, step through intermediate tags (`--vcs-ref` each in turn, one PR per step).
 - **Changing a choice** (board house, print service): `copier update -d board_house=pcbway`, plus a decision record saying why.
