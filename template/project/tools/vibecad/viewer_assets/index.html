@@ -281,8 +281,10 @@ for (const s of manifest.scenes) $("scene").append(new Option(s.name + (s.diff ?
 const q = new URLSearchParams(location.hash.slice(1));
 featureSel = q.get("feature");
 mode = q.get("mode") || (manifest.scenes.some((s) => s.diff) ? "diff" : "head");
-setScene(q.get("scene") || (manifest.scenes.find((s) => s.diff) || manifest.scenes[0]).name);
-setTab(q.get("tab") || "3d");
+const hasE = manifest.electrical && (manifest.electrical.board || (manifest.electrical.schematic || []).length);
+if (manifest.scenes.length) setScene(q.get("scene") || (manifest.scenes.find((s) => s.diff) || manifest.scenes[0]).name);
+else { $("msg").textContent = "No mechanical models yet" + (hasE ? ": see the Board and Schematic tabs." : "."); $("msg").hidden = false; }
+setTab(q.get("tab") || (manifest.scenes.length || !hasE ? "3d" : "board"));
 window.__viewer = { scene, camera, group, overlay };   // for tests and scripting
 </script>
 </body>
