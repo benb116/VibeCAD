@@ -8,7 +8,7 @@ KiCad 9.0.9, the Python packages in `tools/requirements.txt` (build123d, pydanti
 - **CI:** `.github/workflows/build.yml` runs every job in the same image.
 - **Claude Code cloud sessions:** put `scripts/setup-cloud.sh` in the environment's setup script and allow
   the hosts it needs (KiCad PPA at launchpad, PyPI). Without the PPA, Claude can still run the Python checks.
-- **Review (visual diff and 3D viewer):** on every same-repo PR the `preview` job runs `tools/build diff` and
+- **Review (visual diff and 3D viewer):** on every same-repo PR the `build` job runs `tools/build diff` and
   `publish-preview` posts one comment (at most three before/after/changes images, a table of changed
   parts, parameters and BOM lines, and a link to the viewer) and publishes the viewer to the `gh-pages`
   branch under `pr/<number>/`; `latest/` follows main. One-time setup: Settings > Pages > deploy from branch

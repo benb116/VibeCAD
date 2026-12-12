@@ -4,6 +4,10 @@
 # (generated/, per .github/outputs.toml) are committed to the PR branch in one bot commit, so the
 # PR holds everything that will land. Pushes to main, forks and manual runs are dry runs.
 # The "checks" job is the one status check to require in branch protection.
+#
+# One job ("build") runs in the dev container and does everything that needs it: what changed, the
+# builds, the bot commit, the check of that commit and the preview. The image is several GB, so it is
+# pulled once per run; the jobs around it (checks, publish-preview) run on plain runners.
 
 name: Build
 
@@ -30,80 +34,7 @@ env:
   DEV_IMAGE: [[ dev_image ]]
 
 jobs:
-  changes:
-    runs-on: ubuntu-24.04
-    container:
-      image: [[ dev_image ]]
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-    outputs:
-      kicad: ${{ steps.c.outputs.kicad }}
-      mech: ${{ steps.c.outputs.mech }}
-      firmware: ${{ steps.c.outputs.firmware }}
-      docs: ${{ steps.c.outputs.docs }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - id: c
-        env:
-          ALL: ${{ inputs.all }}
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          base="$BASE"
-          if [ "${{ github.event_name }}" = pull_request ]; then base=$(git merge-base "$BASE" HEAD); fi
-          flag=""; [ "$ALL" = true ] && flag="--all"
-          tools/build changes --base "$base" $flag | tee -a "$GITHUB_OUTPUT"
-
   build:
-    needs: changes
-    runs-on: ubuntu-24.04
-    container:
-      image: [[ dev_image ]]
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      - name: Fast checks (decision lint, KiCad vs params)
-        run: tools/build check decisions kicad-params
-
-      - name: Electrical (ERC, DRC, schematic, BOM, board STEP, renders)
-        if: needs.changes.outputs.kicad == 'true'
-        run: tools/build electrical
-
-      - name: Mechanical (build, fit checks, renders)
-        if: needs.changes.outputs.mech == 'true'
-        run: tools/build mechanical --render
-
-      - name: Firmware
-        if: needs.changes.outputs.firmware == 'true'
-        run: tools/build firmware
-
-      - name: Regenerate documentation outputs that are stale
-        run: tools/build docs
-
-      - uses: actions/upload-artifact@v6
-        with:
-          name: generated
-          path: |
-            generated/
-            docs/decisions/README.md
-            docs/vendors/capabilities.md
-            electrical/*.kicad_dru
-          include-hidden-files: true
-
-  commit:
-    # Same-repo PRs: commit regenerated outputs to the PR branch. Anything else is a dry run.
-    needs: [changes, build]
-    if: needs.build.result == 'success'
     runs-on: ubuntu-24.04
     container:
       image: [[ dev_image ]]
@@ -111,32 +42,94 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
     permissions:
-      contents: write
+      contents: write   # the bot commit (read-only for forks, which are dry runs anyway)
       packages: read
     outputs:
       sha: ${{ steps.bot.outputs.sha }}
+      site: ${{ steps.site.outputs.site }}
     env:
+      # Same-repo PRs commit the regenerated outputs to the PR branch. Anything else is a dry run.
       DRY_RUN: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+      # The preview (visual diff and viewer) is a review aid: same-repo PRs and pushes to main.
+      PREVIEW: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     steps:
       # Optional: push the bot commit with an App token (vars.BOT_APP_ID + secrets.BOT_APP_PRIVATE_KEY)
       # or a PAT (secrets.BOT_TOKEN), so GitHub starts the follow-up runs without approval.
       # With neither, the workflow's own token is used (follow-up runs wait for approval).
       - id: app
-        if: ${{ vars.BOT_APP_ID != '' }}
+        if: ${{ vars.BOT_APP_ID != '' && env.DRY_RUN == 'false' }}
         uses: actions/create-github-app-token@v2
         with:
           app-id: ${{ vars.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           token: ${{ steps.app.outputs.token || secrets.BOT_TOKEN || github.token }}
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: actions/download-artifact@v7
+
+      - name: What changed
+        id: c
+        env:
+          ALL: ${{ inputs.all }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          base="$BASE"
+          if [ "${{ github.event_name }}" = pull_request ]; then base=$(git merge-base "$BASE" HEAD); fi
+          flag=""; [ "$ALL" = true ] && flag="--all"
+          tools/build changes --base "$base" $flag | tee -a "$GITHUB_OUTPUT"
+
+      - name: Fast checks (decision lint, KiCad vs params)
+        run: tools/build check decisions kicad-params
+
+      - name: Electrical (ERC, DRC, schematic, BOM, board STEP, renders)
+        if: steps.c.outputs.kicad == 'true'
+        run: tools/build electrical
+
+      - name: Mechanical (build, fit checks, renders)
+        if: steps.c.outputs.mech == 'true'
+        run: tools/build mechanical --render
+
+      - name: Firmware
+        if: steps.c.outputs.firmware == 'true'
+        run: tools/build firmware
+
+      - name: Regenerate documentation outputs that are stale
+        run: tools/build docs
+
+      # Preview, from the outputs this run just built (before the bot reverts export noise). A failure
+      # here does not fail the build: it is a review aid, not part of "checks".
+      - name: Visual diff and viewer
+        if: env.PREVIEW == 'true'
+        continue-on-error: true
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            tools/build diff --base "$(git merge-base "$BASE" HEAD)" --out build/site
+          else
+            tools/build viewer --out build/site
+          fi
+      - name: Requirements and budgets
+        # Appended to the PR comment body. A failing requirement is reported there, not a second red check.
+        if: env.PREVIEW == 'true' && github.event_name == 'pull_request'
+        continue-on-error: true
+        run: tools/build requirements --append build/site/summary.md || true
+      - uses: actions/upload-artifact@v6
+        if: env.PREVIEW == 'true'
+        continue-on-error: true
         with:
-          name: generated
-          path: .
+          name: site
+          path: build/site
+          include-hidden-files: true
+          if-no-files-found: ignore
+      - id: site
+        if: env.PREVIEW == 'true'
+        run: |
+          [ -n "$(ls -A build/site 2>/dev/null)" ] && echo "site=true" >> "$GITHUB_OUTPUT" || true
+
       - id: bot
         env:
           HEAD_REF: ${{ github.head_ref }}
@@ -153,7 +146,7 @@ jobs:
   checks:
     # The single required status check. Skipped jobs count as passing. If the bot pushed, its
     # commit gets a "checks" status with this result: GitHub holds the run a bot push starts.
-    needs: [changes, build, commit]
+    needs: [build]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
@@ -161,7 +154,7 @@ jobs:
     steps:
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
-          BOT_SHA: ${{ needs.commit.outputs.sha }}
+          BOT_SHA: ${{ needs.build.outputs.sha }}
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -176,54 +169,11 @@ jobs:
           fi
           [ "$ok" = true ]
 
-  preview:
-    # Visual diff and 3D viewer. Not part of the required "checks": it is a review aid. Same-repo
-    # PRs get the diff against the merge base; pushes to main get the plain viewer ("latest").
-    needs: [changes, build]
-    if: >-
-      needs.build.result == 'success' &&
-      ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
-       (github.event_name == 'push' && github.ref == 'refs/heads/main'))
-    runs-on: ubuntu-24.04
-    container:
-      image: [[ dev_image ]]
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: actions/download-artifact@v7   # the outputs this run just built, not the stale committed ones
-        with:
-          name: generated
-          path: .
-      - name: Visual diff and viewer
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ "$EVENT" = pull_request ]; then
-            tools/build diff --base "$(git merge-base "$BASE" HEAD)" --out build/site
-          else
-            tools/build viewer --out build/site
-          fi
-      - name: Requirements and budgets
-        # Appended to the PR comment body. A failing requirement is reported there, not a second red check.
-        if: github.event_name == 'pull_request'
-        run: tools/build requirements --append build/site/summary.md || true
-      - uses: actions/upload-artifact@v6
-        with:
-          name: site
-          path: build/site
-          include-hidden-files: true
-
   publish-preview:
     # Publishes the site to the gh-pages branch (pr/<number>/ or latest/) and keeps one visual diff
     # comment on the PR. One-time setup: Settings > Pages > deploy from branch gh-pages (docs/dev-environment.md).
-    needs: preview
+    needs: build
+    if: always() && needs.build.outputs.site == 'true'
     runs-on: ubuntu-24.04
     concurrency:
       group: preview-pages
