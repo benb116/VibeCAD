@@ -47,14 +47,14 @@ def test_mechanical_build_fit_render_and_cache(proj):
     r2 = sh(proj, "mechanical")
     assert "base (cached)" in r2.stdout and "lid (cached)" in r2.stdout
     # a params change invalidates the cache
-    f = proj / "src/params/system.toml"
+    f = proj / "src/system.toml"
     f.write_text(f.read_text().replace("wall_mm = 2.0", "wall_mm = 2.5"))
     r3 = sh(proj, "mechanical", "--no-check")
     assert "base built" in r3.stdout
 
 
 def test_fit_catches_interference(proj):
-    f = proj / "src/params/system.toml"
+    f = proj / "src/system.toml"
     f.write_text(f.read_text().replace("standoff_height_mm = 3.0", "standoff_height_mm = 4.0"))
     r = sh(proj, "mechanical")
     # taller standoff pushes nothing (board position is derived), but the lid/base fit must still hold
@@ -96,7 +96,7 @@ def test_stale_outputs_flow(proj):
     assert r.returncode == 0, r.stdout + r.stderr
     assert sh(proj, "check", "stale-outputs").returncode == 0
     assert (proj / ".github/outputs-manifest.json").exists()
-    f = proj / "src/params/system.toml"
+    f = proj / "src/system.toml"
     f.write_text(f.read_text().replace("wall_mm = 2.0", "wall_mm = 2.5"))
     r = sh(proj, "check", "stale-outputs")
     assert r.returncode == 1 and "mechanical/generated/*.png is stale" in r.stdout
@@ -105,7 +105,7 @@ def test_stale_outputs_flow(proj):
 
 
 def test_bad_params_fail_early(proj):
-    f = proj / "src/params/system.toml"
+    f = proj / "src/system.toml"
     f.write_text(f.read_text() + "\n[x]\nlength = 5.0\n")
     r = sh(proj, "check")
     assert r.returncode == 2 and "x.length" in r.stderr

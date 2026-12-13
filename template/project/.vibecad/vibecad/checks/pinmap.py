@@ -1,4 +1,4 @@
-"""Pin map consistency: schematic nets <-> [pins] in src/params/system.toml <-> firmware (params.h and sources).
+"""Pin map consistency: schematic nets <-> [pins] in src/system.toml <-> firmware (params.h and sources).
 
 Convention: every `[pins]` entry `status_led = "GPIO5"` has a net named `STATUS_LED` (any case, with or without a
 `PIN_` prefix, in any sheet) in the schematic, and the net reaches the MCU or SBC-header pin whose name is `GPIO5`.

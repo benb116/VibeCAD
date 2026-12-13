@@ -70,8 +70,7 @@ my-widget/
   vibecad                   the one command: ./vibecad {check|ci|status|mechanical|electrical|firmware|docs|fab|release|...}
 
   src/                      the design
-    params/
-      system.toml           shared cross-domain parameters (board outline, holes, connectors, pins, clearances)
+    system.toml             shared cross-domain parameters (board outline, holes, connectors, pins, clearances)
     mechanical/
       README.md             how the mechanical design works and meets the others
       parts/                one file per part: *.py (build123d) and/or *.FCStd (FreeCAD), each with a design-intent note
@@ -147,7 +146,7 @@ Two kinds, declared in `.github/outputs.toml`:
 [[output]]
 path = "src/mechanical/generated/enclosure_exploded.png"
 kind = "docs"                     # committed; rebuilt on PRs when inputs change
-inputs = ["src/mechanical/**", "src/params/system.toml", "src/electrical/*.kicad_pcb"]
+inputs = ["src/mechanical/**", "src/system.toml", "src/electrical/*.kicad_pcb"]
 run = "./vibecad mechanical --render exploded"
 
 [[output]]
@@ -175,7 +174,7 @@ This takes DreideLED's final design (its D39, reached after D25 and D38) and pac
 
 ## Shared parameters, in practice
 
-`src/params/system.toml` holds only values that cross a domain boundary, with units in the key names:
+`src/system.toml` holds only values that cross a domain boundary, with units in the key names:
 
 ```toml
 [board]
@@ -205,7 +204,7 @@ A monorepo by default. When a team does split out a subsystem (a motor driver bo
 
 - A check fails if a submodule points at a commit that isn't a release tag, so a project only ever depends on something that was released.
 - Updating is a PR that moves the pin from one tag to another; CI re-runs every check against the new version, and the diff bot shows what changed in it.
-- The dependency's shared parameters (its board outline and connector positions) are read from `vendor/<dep>/src/params/system.toml` like the project's own.
+- The dependency's shared parameters (its board outline and connector positions) are read from `vendor/<dep>/src/system.toml` like the project's own.
 
 Alternative: fetch the dependency's release assets (STEP, BOM, KiCad library) by version instead of the whole repo. Lighter, but loses the ability to read its source. Submodules first; revisit if they get painful.
 
@@ -226,5 +225,5 @@ DreideLED was the learning project, so the template keeps what worked and change
 - **One file per decision** with status and history, instead of one long list plus an archive.
 - **A review path for people:** a 3D viewer link and at most 2–3 images on each PR, design-intent notes per part, named features, and comments submitted as a GitHub review.
 - **Shorter AGENTS.md**, with domain detail in `src/<discipline>/README.md` and `docs/architecture.md`.
-- **Parameters in a neutral file** (`src/params/system.toml`) rather than inside the mechanical code.
+- **Parameters in a neutral file** (`src/system.toml`) rather than inside the mechanical code.
 - **Versions rather than revision letters** (proposed, [release-versioning.md](release-versioning.md)).

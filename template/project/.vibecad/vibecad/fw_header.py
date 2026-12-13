@@ -1,4 +1,4 @@
-"""Generate params.h for firmware from src/params/system.toml."""
+"""Generate params.h for firmware from src/system.toml."""
 from __future__ import annotations
 
 import re
@@ -30,7 +30,7 @@ def _val(v) -> str:
 
 def generate(data: dict[str, Any]) -> str:
     out = [
-        "/* Generated from src/params/system.toml by ./vibecad firmware. Do not edit. */",
+        "/* Generated from src/system.toml by ./vibecad firmware. Do not edit. */",
         "#ifndef PARAMS_H",
         "#define PARAMS_H",
         "",

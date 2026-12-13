@@ -1,4 +1,4 @@
-"""Loader for src/params/system.toml (and vendor/*/src/params/system.toml).
+"""Loader for src/system.toml (and vendor/*/src/system.toml).
 
 Rules: numeric values must carry their unit in the key name (``width_mm``);
 strings and booleans are free; the ``[pins]`` table holds strings only.
@@ -42,7 +42,7 @@ class Table:
         return iter(self._d)
 
     def __setattr__(self, k, v):
-        raise AttributeError("params are read-only; edit src/params/system.toml")
+        raise AttributeError("params are read-only; edit src/system.toml")
 
     def to_dict(self) -> dict[str, Any]:
         return self._d

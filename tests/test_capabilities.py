@@ -89,7 +89,7 @@ def test_board_rules(proj):
 
 def test_printability(proj):
     assert sh(proj, "check", "printability").returncode == 0
-    f = proj / "src/params/system.toml"
+    f = proj / "src/system.toml"
     f.write_text(f.read_text().replace("wall_mm = 2.0", "wall_mm = 0.8"))
     r = sh(proj, "check", "printability")
     assert r.returncode == 1 and "enclosure.wall_mm = 0.8 mm is thinner" in r.stdout

@@ -1,6 +1,6 @@
 """Where things live in a project: the one module that knows the folder layout.
 
-    src/{mechanical,electrical,firmware,params}/   source, edited by the engineer (and the agent)
+    src/{mechanical,electrical,firmware}/, src/system.toml   source, edited by the engineer (and the agent)
     docs/                                          requirements, decisions, studies, bench notes, vendor guides
     src/<discipline>/generated/                    committed outputs of that discipline, rebuilt by CI's bot
     build/<discipline>/                            everything else generated (git-ignored)
@@ -35,7 +35,12 @@ def firmware(root: Path) -> Path:
 
 
 def params_file(root: Path) -> Path:
-    return _source(root, "params") / "system.toml"
+    """src/system.toml (the shared parameters); older layouts: src/params/system.toml, params/system.toml."""
+    new = root / "src" / "system.toml"
+    for old in (root / "src" / "params" / "system.toml", root / "params" / "system.toml"):
+        if not new.exists() and old.exists():
+            return old
+    return new
 
 
 def generated(root: Path, discipline: str) -> Path:

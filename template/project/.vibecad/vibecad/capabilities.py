@@ -5,7 +5,7 @@ process (print services). They feed three things:
   * `./vibecad rules` writes `src/electrical/<project>.kicad_dru`, so KiCad's DRC checks what the chosen
     fab can make, and `docs/vendors/capabilities.md`, the human-readable table;
   * `./vibecad check board-rules` compares the board (copper layers, size, thickness) with the class;
-  * `./vibecad check printability` compares walls in src/params/system.toml and part sizes with the process.
+  * `./vibecad check printability` compares walls in src/system.toml and part sizes with the process.
 Each file says where its numbers came from (`source`, `as_of`) and whether anyone has compared them
 with the vendor's page (`verified`). Treat `verified = false` numbers as a starting point.
 """
@@ -259,7 +259,7 @@ def check_board(root: Path, cfg: Config) -> list[Finding]:
 
 
 def check_printability(root: Path, cfg: Config, part_sizes: dict[str, tuple[float, float, float]] | None = None) -> list[Finding]:
-    """Walls and sizes against the print process. Every `*wall_mm` value in src/params/system.toml is a wall
+    """Walls and sizes against the print process. Every `*wall_mm` value in src/system.toml is a wall
     that will be printed (convention: name it so); part_sizes (bounding boxes, mm) are compared with the build volume."""
     from . import params as params_mod
 

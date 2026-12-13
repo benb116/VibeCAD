@@ -20,7 +20,7 @@ Human version, with the reasoning: `.vibecad/docs/update.md`. This is the proced
 3. Do not edit `.copier-answers.yml` by hand; Copier owns it.
 
 **Resolve conflicts.** Conflicts are inline markers (`<<<<<<<` / `>>>>>>>`) in files both sides changed; `git status` shows them as `UU`. Find them with `grep -rln '^<<<<<<<' . --exclude-dir=.git`.
-- Files the engineer owns (`project.toml`, `src/params/system.toml`, `docs/requirements.md`, `docs/architecture.md`, `docs/decisions/*`, the KiCad files, `src/mechanical/`, `src/firmware/`): keep their content, take only new keys, sections or headings from the template. Never drop their values.
+- Files the engineer owns (`project.toml`, `src/system.toml`, `docs/requirements.md`, `docs/architecture.md`, `docs/decisions/*`, the KiCad files, `src/mechanical/`, `src/firmware/`): keep their content, take only new keys, sections or headings from the template. Never drop their values.
 - Files the template owns (`.vibecad/`, `vibecad`, `.github/`, `docs/vendors/`; `.claude/`, `.agents/skills/`, `CLAUDE.md`, `.mcp.json`, `.codex/`, `.gemini/` are generated, so take either side and run `./vibecad agents`): take the template's version, then re-apply a project change only if it was deliberate (look at `git log -p` for that file; if a decision record explains it, keep it, otherwise ask).
 - `AGENTS.md` and `.vibecad/docs/update.md`: take the template's wording, keep project-specific lines. `CLAUDE.md` must end up as just the `@AGENTS.md` import; if the project's old `CLAUDE.md` had its own lines (a conflict here), move them into `AGENTS.md`.
 - Generated files (`src/*/generated/`): do not merge by hand. Take either side; the bot or `./vibecad docs` rewrites them.

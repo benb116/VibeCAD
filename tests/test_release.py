@@ -60,7 +60,7 @@ def proj(tmp_path):
     overlay_example(dst)
     git_init(dst)
     git(dst, "tag", "v1.0.0-proto.1")
-    f = dst / "src/params/system.toml"
+    f = dst / "src/system.toml"
     f.write_text(f.read_text().replace("wall_mm = 2.0", "wall_mm = 2.4"))
     commit(dst, "Thicker walls (#4)")
     d = next((dst / "docs/decisions").glob("0002-*.md"))

@@ -22,7 +22,7 @@ def test_renders_and_loads(tmp_path, name):
     assert cfg.firmware.toolchain == d.get("firmware_toolchain", "platformio")
     has_pcb = d.get("has_pcb", True)
     for f in ("AGENTS.md", "CLAUDE.md", ".claude/skills/release/SKILL.md", ".vibecad/skills/release/SKILL.md", ".vibecad/docs/agents.md", "README.md",
-              ".copier-answers.yml", ".github/workflows/build.yml", "src/params/system.toml", "vibecad", "docs/orders.toml", "docs/architecture.md",
+              ".copier-answers.yml", ".github/workflows/build.yml", "src/system.toml", "vibecad", "docs/orders.toml", "docs/architecture.md",
               ".vibecad/docs/update.md", ".vibecad/docs/changelog.md", "src/mechanical/README.md", "src/firmware/README.md"):
         assert (dst / f).exists(), f
     for f in ("src/electrical/widget.kicad_pcb", "src/electrical/widget.kicad_sch", "src/electrical/README.md"):
@@ -198,6 +198,7 @@ def test_layout_resolves_old_and_new(tmp_path):
     old = tmp_path / "old"
     (old / "mechanical").mkdir(parents=True)
     (old / "params").mkdir()
+    (old / "params" / "system.toml").write_text("")
     assert layout.mechanical(old) == old / "mechanical" and layout.params_file(old) == old / "params" / "system.toml"
     new = tmp_path / "new"
     (new / "src" / "mechanical").mkdir(parents=True)

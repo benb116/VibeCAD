@@ -11,7 +11,7 @@ What is compared:
   for any CAD backend that exports STEP.
 - Board: ``src/electrical/generated/board_top.png`` at the base and now (the bot commits these).
 - Schematic: ``src/electrical/generated/schematic.pdf`` at the base and now, one page rendered per sheet.
-- Parameters (``src/params/system.toml``) and the BOM (``src/electrical/generated/bom.csv``) as tables.
+- Parameters (``src/system.toml``) and the BOM (``src/electrical/generated/bom.csv``) as tables.
 
 Images are chosen, not dumped: the best one per domain first (mechanical, board, schematic), then
 the next largest mechanical changes, up to MAX_IMAGES. A change nobody can see gets no image.
@@ -47,7 +47,7 @@ BEFORE_AFTER = ("#8aa4c8", "#8aa4c8")
 PCB_IMAGE = ("src/electrical/generated/board_top.png", "generated/images/board_top.png")
 SCHEMATIC_PDF = ("src/electrical/generated/schematic.pdf", "generated/schematic.pdf")
 BOM = ("src/electrical/generated/bom.csv", "generated/bom.csv")
-PARAMS = ("src/params/system.toml", "params/system.toml")
+PARAMS = ("src/system.toml", "src/params/system.toml", "params/system.toml")
 
 
 # ---------------------------------------------------------------- git helpers

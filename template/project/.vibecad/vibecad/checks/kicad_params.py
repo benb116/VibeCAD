@@ -1,4 +1,4 @@
-"""KiCad board vs src/params/system.toml: outline, thickness, mounting holes, connector positions."""
+"""KiCad board vs src/system.toml: outline, thickness, mounting holes, connector positions."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -23,7 +23,7 @@ def check(root: Path, params: Table, tol: float = TOL_MM) -> list[Finding]:
     p = params.to_dict()
     board = p.get("board")
     if not board:
-        return [Finding(NAME, "src/params/system.toml has no [board] table", "warning")]
+        return [Finding(NAME, "src/system.toml has no [board] table", "warning")]
     pcb = find_pcb(root)
     if pcb is None:
         return [Finding(NAME, "no src/electrical/*.kicad_pcb to check")]

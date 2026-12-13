@@ -1,7 +1,7 @@
 """Minimal .kicad_pcb reader: outline, mounting holes, tagged connector footprints.
 
 Coordinates are KiCad's (x right, y down), reported relative to the outline's
-top-left corner, which is the convention src/params/system.toml uses.
+top-left corner, which is the convention src/system.toml uses.
 """
 from __future__ import annotations
 

@@ -5,7 +5,8 @@
 
 What moves (your files only; `git mv`, so history follows):
 
-    electrical/ mechanical/ firmware/ params/   ->  src/<same>/
+    electrical/ mechanical/ firmware/           ->  src/<same>/
+    params/system.toml                          ->  src/system.toml
     generated/{schematic.pdf,bom.csv,board.step,images/board_*.png}  ->  src/electrical/generated/
     generated/images/parts/*.png                                      ->  src/mechanical/generated/
     docs/overview/system.md                     ->  docs/architecture.md
@@ -79,8 +80,13 @@ def main() -> int:
         print("src/ already exists: this project looks migrated", file=sys.stderr)
         return 2
 
-    for d in ("electrical", "mechanical", "firmware", "params"):
+    for d in ("electrical", "mechanical", "firmware"):
         move(root / d, root / "src" / d)
+    move(root / "params" / "system.toml", root / "src" / "system.toml")
+    if not DRY and (root / "params").is_dir() and not any((root / "params").iterdir()):
+        (root / "params").rmdir()
+    elif (root / "params").is_dir():
+        print("NOTE params/ has other files; move them by hand (only system.toml is read by the tooling)")
 
     g = root / "generated"
     ge, gm = root / "src" / "electrical" / "generated", root / "src" / "mechanical" / "generated"

@@ -35,7 +35,7 @@ def proj(tmp_path):
 
 
 def change_geometry(proj):
-    f = proj / "src/params/system.toml"
+    f = proj / "src/system.toml"
     f.write_text(f.read_text().replace("wall_mm = 2.0", "wall_mm = 2.5").replace("cavity_height_mm = 12.0", "cavity_height_mm = 14.0"))
 
 

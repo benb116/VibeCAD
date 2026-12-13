@@ -5,7 +5,7 @@ description: Kick off a VibeCAD project. Use right after `copier copy`, or when 
 
 # New project kickoff
 
-1. Read `project.toml`, `docs/requirements.md`, `docs/next-steps.md`, `src/params/system.toml`. Do not guess what the project is from the repository or project name.
+1. Read `project.toml`, `docs/requirements.md`, `docs/next-steps.md`, `src/system.toml`. Do not guess what the project is from the repository or project name.
 2. **Ask three things first, in one message** (the engineer can answer in a sentence each):
    - **What do you want to design and build?** In their words, however rough. Save it as `[project] description` in `project.toml` and as the README's one-line description.
    - **How self-directed or guided do you want this to be?** `guided` (you explain options and ask before each design decision), `balanced` (you decide the small things, ask on the big ones), or `autonomous` (you decide and report after). Save as `[workflow] autonomy`.
@@ -17,7 +17,7 @@ description: Kick off a VibeCAD project. Use right after `copier copy`, or when 
 7. Write `docs/requirements.md` as a table: `R1..Rn`, one testable sentence each, and a "Verified by" column naming a check (`fit`, `kicad-params`, `firmware host test`, ...) or `manual` with the bench note that will hold the evidence.
 8. Write the first decisions for choices already made (architecture, main parts families, board form factor, enclosure approach, firmware platform). Follow the `decision-record` skill. Keep rejected options.
 9. Fill `docs/architecture.md` (block diagram in text or mermaid, how subsystems meet, the frame of reference) and the short description at the top of each `src/<discipline>/README.md` you use (mechanical, electrical, firmware); delete the ones for disciplines the project does not have.
-10. Put cross-domain values you now know (board size, mounting holes, connector positions, pins) in `src/params/system.toml` with units in the key names. Update the board outline in KiCad to match, then run `./vibecad check`.
+10. Put cross-domain values you now know (board size, mounting holes, connector positions, pins) in `src/system.toml` with units in the key names. Update the board outline in KiCad to match, then run `./vibecad check`.
 11. Update the README status table and `docs/next-steps.md`.
 12. Run `./vibecad decisions` and `./vibecad check`, and summarise what you wrote and what is still open. Commit only as `[workflow] commits` allows (by default, offer and wait).
 

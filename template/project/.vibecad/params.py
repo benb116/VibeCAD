@@ -1,4 +1,4 @@
-"""`import params` for build123d parts: attribute access to src/params/system.toml.
+"""`import params` for build123d parts: attribute access to src/system.toml.
 
     import params
     params.board.width_mm

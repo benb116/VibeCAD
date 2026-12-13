@@ -59,7 +59,7 @@ def add_board(root: Path) -> list[str]:
     new = re.sub(r'(?m)^(tool\s*=\s*)"none"', r'\1"kicad"', text, count=1)
     pt.write_text(new)
     return [f"added {dst.relative_to(root)}/ and set [electrical] tool = \"kicad\" in project.toml",
-            "next: set board size in src/params/system.toml [board], then `./vibecad docs` and `./vibecad check`"]
+            "next: set board size in src/system.toml [board], then `./vibecad docs` and `./vibecad check`"]
 
 
 def run(root: Path, only: list[str] | None = None) -> list[Finding]:

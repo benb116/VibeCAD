@@ -36,7 +36,7 @@ A standard layout (see [template-structure.md](template-structure.md)) with an `
 
 ### Shared parameters
 
-One machine-readable parameter file (for example `src/params/system.toml`) holds the cross-domain values. Each domain uses it in the direction that suits its tool:
+One machine-readable parameter file (for example `src/system.toml`) holds the cross-domain values. Each domain uses it in the direction that suits its tool:
 
 - **Code CAD (build123d):** imports it directly.
 - **FreeCAD:** a small macro or script loads it into a spreadsheet that the model references.

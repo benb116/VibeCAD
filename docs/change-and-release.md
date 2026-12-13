@@ -9,7 +9,7 @@ Every change to the design goes through a pull request to `main` (or to a `relea
 - **PR template:** what changed physically, which build it's for (if any), and any decisions added or changed. Short, and skippable for trivial PRs.
 - **CI on every PR:** all checks for what changed, documentation outputs regenerated and committed, and the 2–3 image diff with a link to the full viewer. The author (usually Claude, with the `pr-walkthrough` skill) can pick the views and write a short walkthrough in `.github/review.toml`; the comment shows them above the pictures, with the named features the change touches. The `design-review` skill reads that comment to review the PR against requirements and decisions.
 - **Fab packages on demand:** a `fab` label on a PR (or a manual run) builds the packages as a run artifact, so a quote can be prepared before any release. A weekly workflow refreshes stock, price and lifecycle of the BOM and keeps a "BOM health" issue current.
-- **Record checks:** decision headers are valid and links between decisions resolve; every new part has an MPN and a sourcing row; a change to `src/params/system.toml` re-runs every domain that reads it.
+- **Record checks:** decision headers are valid and links between decisions resolve; every new part has an MPN and a sourcing row; a change to `src/system.toml` re-runs every domain that reads it.
 - **Decisions:** when a PR changes *why* the design is the way it is, it adds or updates a decision file (one per decision, with status and history). Claude does this as part of the change; the engineer reviews it with the rest of the PR.
 
 ## Releases

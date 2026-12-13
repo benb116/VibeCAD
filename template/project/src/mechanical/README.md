@@ -1,6 +1,6 @@
 # Mechanical
 
-_Short description of how the mechanical design works and meets the other disciplines (what constrains the enclosure, which parameters it takes from `src/params/system.toml`)._
+_Short description of how the mechanical design works and meets the other disciplines (what constrains the enclosure, which parameters it takes from `src/system.toml`)._
 
 - `parts/<name>.py`: one build123d part each, with a design-intent note in its docstring and named features.
 - `assemblies/`: top-level and sub-assemblies.
