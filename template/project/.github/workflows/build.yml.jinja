@@ -74,6 +74,9 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           token: ${{ steps.app.outputs.token || secrets.BOT_TOKEN || github.token }}
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Free runner disk (the Android SDK, mounted by `ci-env`)
+        if: needs.env.outputs.container != 'null'
+        run: rm -rf /free/android/* || true
       - name: Install the tools
         run: ./vibecad setup --yes${{ needs.env.outputs.container != 'null' && ' --system-deps' || '' }}
 

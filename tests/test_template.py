@@ -215,7 +215,7 @@ def test_ci_env_picks_the_container_from_the_project(tmp_path, has_pcb):
     assert r.returncode == 0, r.stderr
     out = dict(l.split("=", 1) for l in r.stdout.splitlines())
     box = json.loads(out["container"])
-    assert bool(box and box["image"].startswith("kicad/kicad:") and box["options"] == "--user root") == has_pcb
+    assert bool(box and box["image"].startswith("kicad/kicad:") and box["options"].startswith("--user root")) == has_pcb
     assert out["kicad"] == str(has_pcb).lower()
     import yaml
     for w in (dst / ".github/workflows").glob("*.yml"):

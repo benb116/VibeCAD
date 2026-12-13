@@ -17,6 +17,9 @@ from pathlib import Path
 KICAD_SUPPORTED_MAJOR = 10
 # CI runs board projects in KiCad's own image (no image of ours to build or publish) and installs the Python tools on top.
 KICAD_IMAGE = "kicad/kicad:10.0.9-full"
+# The runner's big preinstalled toolchains, mounted into the container so a step can delete them: the
+# KiCad image plus a PlatformIO ESP32 toolchain otherwise fill the runner's disk ("No space left on device").
+_FREE_MOUNTS = " -v /usr/local/lib/android:/free/android"
 KICAD_FLATPAK = ["flatpak", "run", "--command=kicad-cli", "org.kicad.KiCad"]
 _MAC_APPS = ("/Applications/KiCad/KiCad.app", "/Applications/KiCad.app", str(Path.home() / "Applications/KiCad/KiCad.app"))
 
@@ -97,7 +100,7 @@ def reexec_in_venv(root: Path) -> None:
 def ci_env(root: Path) -> list[str]:
     """Lines for $GITHUB_OUTPUT: the container a CI job should run in (`null` = the plain runner)."""
     if project_features(root)["kicad"]:
-        box = json.dumps({"image": KICAD_IMAGE, "options": "--user root"})  # the image's default user cannot apt-get
+        box = json.dumps({"image": KICAD_IMAGE, "options": "--user root" + _FREE_MOUNTS})  # the image's default user cannot apt-get
         return [f"container={box}", "kicad=true"]
     return ["container=null", "kicad=false"]
 
