@@ -40,10 +40,8 @@ def run(root: Path, cfg: Config) -> list[Finding]:
     tc = cfg.firmware.toolchain
     if tc == "none":
         return []
-    if tc == "avr-gcc":
-        return _run_avr(root)
     if tc != "platformio":
-        return [Finding(NAME, f"toolchain {tc!r} has no build wiring yet (platformio and avr-gcc do); headers were generated", "warning")]
+        return _run_commands(root, cfg)
     pio = shutil.which("pio") or shutil.which("platformio") or next((str(p) for p in (Path(sys.prefix) / "bin" / "pio", Path(sys.prefix) / "Scripts" / "pio.exe") if p.exists()), None)
     if not pio:
         return [Finding(NAME, "platformio not found. Run inside the dev container.")]
@@ -59,22 +57,35 @@ def run(root: Path, cfg: Config) -> list[Finding]:
     return findings
 
 
-def _run_avr(root: Path) -> list[Finding]:
-    """avr-gcc: `make test` (host compiler) and `make` (avr-gcc) in src/firmware, which owns its Makefile."""
+PRESETS = {
+    "avr-gcc": {"test": "make test", "build": "make", "artifacts": ["build/firmware/avr/*.hex", "build/firmware/avr/*.elf"]},
+    "make": {"test": "make test", "build": "make", "artifacts": ["build/firmware/**/*.hex", "build/firmware/**/*.elf", "build/firmware/**/*.bin"]},
+}
+
+
+def commands(cfg: Config) -> dict:
+    """The effective test, build and artifacts: the toolchain's preset, overridden by what project.toml sets."""
+    fw = cfg.firmware
+    preset = PRESETS.get(fw.toolchain, {})
+    return {"test": fw.test or preset.get("test"), "build": fw.build or preset.get("build"),
+            "artifacts": fw.artifacts or preset.get("artifacts", [])}
+
+
+def _run_commands(root: Path, cfg: Config) -> list[Finding]:
+    """Any toolchain but PlatformIO: run the project's test and build commands in src/firmware/."""
+    c = commands(cfg)
     fw = layout.firmware(root)
-    has = lambda d: (fw / d).is_dir() and any(p.is_file() for p in (fw / d).rglob("*"))
-    if not has("src"):
-        return [Finding(NAME, "src/firmware/src has no sources yet; skipped the avr-gcc build", "warning")]
-    if not (fw / "Makefile").exists():
-        return [Finding(NAME, "src/firmware/Makefile not found (toolchain avr-gcc needs one with `all` and `test` targets)")]
-    make = shutil.which("make")
-    if not make:
-        return [Finding(NAME, "make not found. Run .vibecad/setup --add avr")]
+    if not c["test"] and not c["build"]:
+        return [Finding(NAME, f"toolchain {cfg.firmware.toolchain!r}: set [firmware] test and/or build in project.toml (headers were generated)", "warning")]
+    if not fw.is_dir() or not any(p.is_file() for p in fw.rglob("*") if p.name != "README.md"):
+        return [Finding(NAME, "src/firmware has no sources yet; skipped the firmware build", "warning")]
+    env = {**os.environ, "VIBECAD_ROOT": str(root), "VIBECAD_FIRMWARE_GEN": str(root / "build" / "firmware")}
+    if cfg.firmware.toolchain == "avr-gcc":
+        miss = [t for t in ("avr-gcc", "make") if not shutil.which(t)]
+        if miss:
+            return [Finding(NAME, f"{', '.join(miss)} not found. Run .vibecad/setup --add avr")]
     findings = []
-    if has("test") and subprocess.run([make, "test"], cwd=fw).returncode:
-        findings.append(Finding(NAME, "make test failed"))
-    if not shutil.which("avr-gcc"):
-        findings.append(Finding(NAME, "avr-gcc not found. Run .vibecad/setup --add avr"))
-    elif subprocess.run([make], cwd=fw).returncode:
-        findings.append(Finding(NAME, "make (avr-gcc target build) failed"))
+    for kind in ("test", "build"):
+        if c[kind] and subprocess.run(c[kind], shell=True, cwd=fw, env=env).returncode:
+            findings.append(Finding(NAME, f"firmware {kind} failed: {c[kind]}"))
     return findings

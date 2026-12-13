@@ -81,7 +81,7 @@ def project_features(root: Path) -> dict[str, bool]:
     toolchain = re.search(r'(?m)^toolchain\s*=\s*"([^"]*)"', text)
     el, fw = layout.electrical(root), layout.firmware(root)
     # The toolchain in project.toml decides; platformio.ini only decides when none is recorded.
-    tc = toolchain.group(1) if toolchain else ("platformio" if (fw / "platformio.ini").exists() else "")
+    tc = {"zephyr": "custom", "esp-idf": "custom"}.get(toolchain.group(1), toolchain.group(1)) if toolchain else ("platformio" if (fw / "platformio.ini").exists() else "")
     return {
         "kicad": any(el.glob("*.kicad_pcb")) or any(el.glob("*.kicad_sch")),
         "firmware": fw.is_dir() and tc == "platformio",  # the PlatformIO Python layer
@@ -124,6 +124,10 @@ def _cli(argv: list[str]) -> int:
     a = argv[0] if argv else ""
     if a == "need":
         print("yes" if project_features(root)[argv[1]] else "no")
+    elif a == "firmware-install":  # the project's own install command ([firmware] install), if any
+        import tomllib
+        toml = root / "project.toml"
+        print((tomllib.loads(toml.read_text()).get("firmware", {}).get("install") or "") if toml.exists() else "")
     elif a == "kicad-ok":
         print("yes" if kicad_status()[0] in ("ok", "warn") else "no")
     elif a == "kicad-info":

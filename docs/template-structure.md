@@ -32,7 +32,7 @@ board_house = "jlcpcb"          # jlcpcb | pcbway | oshpark | ...
 assembly = "hand"               # hand | jlcpcb-pcba | pcbway-assembly
 
 [firmware]
-toolchain = "platformio"        # platformio | zephyr | avr-gcc | esp-idf | none
+toolchain = "platformio"        # platformio | avr-gcc | make | custom | none
 
 [sourcing]
 distributors = ["digikey", "lcsc"]   # digikey | mouser | lcsc | adafruit | amazon (the last two are link-only: order lists, no lookups)

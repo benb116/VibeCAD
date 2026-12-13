@@ -57,7 +57,7 @@ print_service:
 firmware_toolchain:
   type: str
   help: Starting firmware toolchain (change later in project.toml)
-  choices: [platformio, zephyr, avr-gcc, esp-idf, none]
+  choices: [platformio, avr-gcc, make, custom, none]
   default: platformio
 
 _tasks:
