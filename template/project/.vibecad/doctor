@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""What is installed, what this project needs, and the command to fix what is missing."""
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vibecad import env  # noqa: E402
+
+env.reexec_in_venv(root)
+bad = 0
+print(f"python   {sys.version.split()[0]} ({sys.prefix})")
+try:
+    import build123d, pydantic  # noqa: F401, E401
+    print("core     ok")
+except ImportError as e:
+    print(f"core     MISSING ({e.name}): run .vibecad/setup")
+    bad = 1
+feat = env.project_features(root)
+status, msg = env.kicad_status()
+if feat["kicad"]:
+    print(f"kicad    {status.upper()}: {msg}" + ("" if status == "ok" else "  -> .vibecad/setup --add kicad (or set KICAD_CLI)"))
+    bad |= status in ("missing", "error")
+else:
+    print(f"kicad    not needed (no board); {msg}")
+if feat["firmware"]:
+    import shutil
+    ok = shutil.which("pio") or (root / ".venv/bin/pio").exists()
+    print(f"firmware {'ok' if ok else 'MISSING: .vibecad/setup --add firmware'}")
+    bad |= not ok
+else:
+    print("firmware not needed")
+sys.exit(1 if bad else 0)

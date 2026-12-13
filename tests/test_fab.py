@@ -16,6 +16,8 @@ STUB = '''#!{py}
 import json, sys
 from pathlib import Path
 a = sys.argv[1:]
+if a == ["--version"]:
+    print("9.0.9"); sys.exit(0)
 Path("{log}").open("a").write(json.dumps(a) + "\\n")
 def opt(n):
     return a[a.index(n) + 1] if n in a else None

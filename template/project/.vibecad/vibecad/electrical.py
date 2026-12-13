@@ -5,7 +5,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import layout
+from . import env, layout
 from . import kicad_reports
 from .report import Finding
 
@@ -20,10 +20,16 @@ class KiCadMissing(Exception):
     pass
 
 
-def kicad_cli() -> str:
-    exe = shutil.which("kicad-cli")
+def kicad_cli() -> list[str]:
+    """kicad-cli as an argv prefix: a local install if there is one ($KICAD_CLI, PATH, macOS app, Flatpak)."""
+    exe = env.find_kicad_cli()
     if not exe:
-        raise KiCadMissing("kicad-cli not found. Run inside the dev container (see docs/dev-environment.md).")
+        raise KiCadMissing("kicad-cli not found. Install KiCad or run `.vibecad/setup --add kicad` (set KICAD_CLI to use one in a custom place).")
+    status, msg = env.kicad_status(exe)
+    if status == "error":
+        raise KiCadMissing(msg)
+    if status == "warn":
+        print(f"electrical: warning: {msg}")
     return exe
 
 
@@ -75,21 +81,21 @@ def run(root: Path, only: list[str] | None = None) -> list[Finding]:
     rep.mkdir(parents=True, exist_ok=True)
     findings: list[Finding] = []
     if "erc" in only:
-        _run([exe, "sch", "erc", "--format", "json", "--severity-all", "-o", str(rep / "erc.json"), str(sch)], True)
+        _run([*exe, "sch", "erc", "--format", "json", "--severity-all", "-o", str(rep / "erc.json"), str(sch)], True)
         findings += kicad_reports.check_file("erc", rep / "erc.json", root)
     if "drc" in only:
-        _run([exe, "pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",
+        _run([*exe, "pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",
               "-o", str(rep / "drc.json"), str(pcb)], True)
         findings += kicad_reports.check_file("drc", rep / "drc.json", root)
     if "schematic-pdf" in only:
-        _run([exe, "sch", "export", "pdf", "-o", str(gen / "schematic.pdf"), str(sch)])
+        _run([*exe, "sch", "export", "pdf", "-o", str(gen / "schematic.pdf"), str(sch)])
     if "bom" in only:
-        _run([exe, "sch", "export", "bom", "--fields", BOM_FIELDS, "--labels", BOM_LABELS,
+        _run([*exe, "sch", "export", "bom", "--fields", BOM_FIELDS, "--labels", BOM_LABELS,
               "--group-by", BOM_GROUP, "--sort-field", "Reference", "-o", str(gen / "bom.csv"), str(sch)])
     if "board-step" in only:
-        _run([exe, "pcb", "export", "step", "--force", "--subst-models", "-o", str(gen / "board.step"), str(pcb)])
+        _run([*exe, "pcb", "export", "step", "--force", "--subst-models", "-o", str(gen / "board.step"), str(pcb)])
     if "renders" in only:
         for side in ("top", "bottom"):
-            _run([exe, "pcb", "render", "--side", side, "--quality", "basic", "--width", "1000", "--height", "1000",
+            _run([*exe, "pcb", "render", "--side", side, "--quality", "basic", "--width", "1000", "--height", "1000",
                   "-o", str(gen / f"board_{side}.png"), str(pcb)])
     return findings
