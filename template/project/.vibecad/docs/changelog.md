@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+## v0.2.1
+
 - Fix: `copier copy` and `copier update` no longer print a numpy traceback and "Could not run ./vibecad agents" in a project that has not run `.vibecad/setup` yet. `./vibecad agents` now loads only what it needs (pydantic, which copier brings). Any other command in that state says to run `.vibecad/setup` instead of showing a traceback. If an update already left the agent files unwritten, run `.vibecad/setup` and then `./vibecad agents`.
 
 ## v0.2.0
