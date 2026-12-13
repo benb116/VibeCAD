@@ -28,22 +28,25 @@ concurrency:
 
 permissions:
   contents: read
-  packages: read   # pull the dev image even while its package is private
-
-env:
-  DEV_IMAGE: [[ dev_image ]]
 
 jobs:
+  # Picks where the job runs: KiCad's own image for a project with a board, the plain runner otherwise
+  # (decided from what is in src/electrical/, so adding a board later needs no workflow change).
+  env:
+    runs-on: ubuntu-24.04
+    outputs:
+      container: ${{ steps.e.outputs.container }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: e
+        run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
+
   build:
     runs-on: ubuntu-24.04
-    container:
-      image: [[ dev_image ]]
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
+    needs: env
+    container: ${{ fromJSON(needs.env.outputs.container) }}
     permissions:
       contents: write   # the bot commit (read-only for forks, which are dry runs anyway)
-      packages: read
     outputs:
       sha: ${{ steps.bot.outputs.sha }}
       site: ${{ steps.site.outputs.site }}
@@ -53,6 +56,9 @@ jobs:
       # The preview (visual diff and viewer) is a review aid: same-repo PRs and pushes to main.
       PREVIEW: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     steps:
+      - name: Git for the checkout, in a bare container
+        if: needs.env.outputs.container != 'null'
+        run: command -v git >/dev/null || (apt-get update -q && apt-get install -y -q git ca-certificates)
       # Optional: push the bot commit with an App token (vars.BOT_APP_ID + secrets.BOT_APP_PRIVATE_KEY)
       # or a PAT (secrets.BOT_TOKEN), so GitHub starts the follow-up runs without approval.
       # With neither, the workflow's own token is used (follow-up runs wait for approval).
@@ -68,6 +74,8 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           token: ${{ steps.app.outputs.token || secrets.BOT_TOKEN || github.token }}
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install the tools
+        run: ./vibecad setup --yes${{ needs.env.outputs.container != 'null' && ' --system-deps' || '' }}
 
       - name: What changed
         id: c

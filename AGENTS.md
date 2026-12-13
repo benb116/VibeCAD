@@ -1,6 +1,6 @@
 # AGENTS.md
 
-VibeCAD is a platform for GitHub-native, Claude Code-driven mechatronic design. The repo holds the design docs, the Copier template (`template/project/`, selected by `copier.yml`; in a generated project `src/` is the engineer's, `.vibecad/` is the template's and `./vibecad` is the one command), an example project (`examples/widget/`, source files only), the dev image (`docker/dev/`) and tests (`tests/`, run with `pytest tests`; they render the template and run every build and check against it).
+VibeCAD is a platform for GitHub-native, Claude Code-driven mechatronic design. The repo holds the design docs, the Copier template (`template/project/`, selected by `copier.yml`; in a generated project `src/` is the engineer's, `.vibecad/` is the template's and `./vibecad` is the one command), an example project (`examples/widget/`, source files only), and tests (`tests/`, run with `pytest tests`; they render the template and run every build and check against it).
 
 - Read [docs/vision.md](docs/vision.md) first, then [docs/template-structure.md](docs/template-structure.md) and [docs/release-versioning.md](docs/release-versioning.md). What to build, and in what order, is in [docs/tooling-plan.md](docs/tooling-plan.md).
 - [benb116/DreideLED](https://github.com/benb116/DreideLED) is the first project built this way. Treat it as lessons learned, not a blueprint ([docs/lessons-from-dreideled.md](docs/lessons-from-dreideled.md)).

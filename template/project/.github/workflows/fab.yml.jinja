@@ -23,15 +23,27 @@ concurrency:
 
 permissions:
   contents: read
-  packages: read
   pull-requests: write
 
-# the dev image's default shell is sh, which has no `set -o pipefail`
+# the KiCad image's default shell is sh, which has no `set -o pipefail`
 defaults:
   run:
     shell: bash
 
 jobs:
+  # Picks where the job runs: KiCad's own image for a project with a board, the plain runner otherwise
+  # (decided from what is in src/electrical/, so adding a board later needs no workflow change).
+  env:
+    runs-on: ubuntu-24.04
+    outputs:
+      container: ${{ steps.e.outputs.container }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - id: e
+        run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
+
   fab:
     # on a PR: only with the label (a new push keeps rebuilding while the label stays)
     if: >-
@@ -39,21 +51,23 @@ jobs:
       (github.event.pull_request.head.repo.full_name == github.repository &&
        contains(github.event.pull_request.labels.*.name, 'fab'))
     runs-on: ubuntu-24.04
-    container:
-      image: [[ dev_image ]]
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
+    needs: env
+    container: ${{ fromJSON(needs.env.outputs.container) }}
     outputs:
       artifact-url: ${{ steps.art.outputs.artifact-url }}
     env:
       PROFILES: ${{ inputs.profiles }}
     steps:
+      - name: Git for the checkout, in a bare container
+        if: needs.env.outputs.container != 'null'
+        run: command -v git >/dev/null || (apt-get update -q && apt-get install -y -q git ca-certificates)
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install the tools
+        run: ./vibecad setup --yes${{ needs.env.outputs.container != 'null' && ' --system-deps' || '' }}
 
       - name: Build the packages
         run: |
@@ -69,7 +83,7 @@ jobs:
           path: build/fab
           if-no-files-found: error
 
-  # the dev image has no gh: the comment is posted from a plain runner
+  # the KiCad image has no gh: the comment is posted from a plain runner
   comment:
     needs: fab
     if: github.event_name == 'pull_request'

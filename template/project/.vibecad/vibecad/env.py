@@ -4,6 +4,7 @@ Stdlib only, so .vibecad/setup can run it before the Python dependencies exist.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -14,6 +15,8 @@ from pathlib import Path
 # KiCad major versions the tooling is written for. A different major is an error, a different minor
 # or patch is only a warning (outputs record the version they were made with).
 KICAD_SUPPORTED_MAJOR = 10
+# CI runs board projects in KiCad's own image (no image of ours to build or publish) and installs the Python tools on top.
+KICAD_IMAGE = "kicad/kicad:10.0.9-full"
 KICAD_FLATPAK = ["flatpak", "run", "--command=kicad-cli", "org.kicad.KiCad"]
 _MAC_APPS = ("/Applications/KiCad/KiCad.app", "/Applications/KiCad.app", str(Path.home() / "Applications/KiCad/KiCad.app"))
 
@@ -91,6 +94,24 @@ def reexec_in_venv(root: Path) -> None:
         os.execv(str(py), [str(py), *sys.argv])
 
 
+def ci_env(root: Path) -> list[str]:
+    """Lines for $GITHUB_OUTPUT: the container a CI job should run in (`null` = the plain runner)."""
+    if project_features(root)["kicad"]:
+        box = json.dumps({"image": KICAD_IMAGE, "options": "--user root"})  # the image's default user cannot apt-get
+        return [f"container={box}", "kicad=true"]
+    return ["container=null", "kicad=false"]
+
+
+def light_main(argv: list[str], root: Path) -> int:
+    """Commands that run with the standard library only (before `.vibecad/setup`, on a plain runner)."""
+    if argv[0] == "ci-env":
+        print("\n".join(ci_env(root)))
+        return 0
+    if argv[0] == "setup":
+        os.execv(str(root / ".vibecad" / "setup"), [str(root / ".vibecad" / "setup"), *argv[1:]])
+    return 2
+
+
 def _cli(argv: list[str]) -> int:
     root = Path(__file__).resolve().parent.parent.parent
     sys.path.insert(0, str(root / ".vibecad"))
@@ -101,6 +122,8 @@ def _cli(argv: list[str]) -> int:
         print("yes" if kicad_status()[0] in ("ok", "warn") else "no")
     elif a == "kicad-info":
         print(kicad_status()[1])
+    elif a == "kicad-image":
+        print(KICAD_IMAGE)
     elif a == "kicad-series":
         print(f"{KICAD_SUPPORTED_MAJOR}.0")
     else:

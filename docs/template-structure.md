@@ -13,7 +13,7 @@ Use [Copier](https://copier.readthedocs.io/) rather than a plain GitHub template
 
 A Claude skill (`/new-project`) wraps this: it runs the kickoff conversation, answers the questions, and writes the first requirements and decisions.
 
-The template is in [`template/project/`](../template/project) (selected by `_subdirectory` in the root [`copier.yml`](../copier.yml)). Template files use `[[ ]]` for Jinja variables, so GitHub Actions `${{ }}` expressions in workflows pass through untouched. Tooling lives in the project's `.vibecad/` (the `.vibecad/vibecad/` Python package, `.vibecad/params.py` for `import params`), is run through `./vibecad`, and is pinned by `.vibecad/requirements.txt` and the dev image ([`docker/dev/Dockerfile`](../docker/dev/Dockerfile)).
+The template is in [`template/project/`](../template/project) (selected by `_subdirectory` in the root [`copier.yml`](../copier.yml)). Template files use `[[ ]]` for Jinja variables, so GitHub Actions `${{ }}` expressions in workflows pass through untouched. Tooling lives in the project's `.vibecad/` (the `.vibecad/vibecad/` Python package, `.vibecad/params.py` for `import params`), is run through `./vibecad`, and is pinned by `.vibecad/requirements.txt` (Python) and by `KICAD_SUPPORTED_MAJOR` / `KICAD_IMAGE` in `.vibecad/vibecad/env.py` (KiCad).
 
 ## Tool and vendor choices
 

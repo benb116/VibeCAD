@@ -12,7 +12,7 @@ Turns "the template got in my way" into an issue on the template repo, `benb116/
 **Gather context.**
 1. Template version: `_commit` and `_src_path` from `.copier-answers.yml`. If the project is behind the newest tag (`gh api repos/benb116/VibeCAD/tags --jq '.[0].name'`), say so; the bug may already be fixed, and `.vibecad/docs/changelog.md` upstream may show it.
 2. What happened: the command or skill used, the exact error (trimmed to the relevant lines), what the engineer expected instead. Ask for anything missing; do not guess.
-3. Environment only if relevant: dev image pin (`dev_image`), whether it ran in CI or locally.
+3. Environment only if relevant: KiCad version (`kicad-cli --version`), whether it ran in CI or locally.
 4. Check for a duplicate: `gh issue list -R benb116/VibeCAD --search "<keywords>" --state all --limit 10`. If one matches, offer to add a comment instead.
 
 **Keep it private.** Write the issue so it makes sense without this project. Do not include secrets, API keys, tokens, distributor or account details, repository secrets, personal data, or project specifics (project name, part numbers, requirements, design content, file contents) unless the engineer agrees to that specific item. Replace with placeholders (`<project>`, `<MPN>`) or a minimal reproduction. Logs often contain paths, usernames and keys: scan and redact them. The issue is public if the template repo is.

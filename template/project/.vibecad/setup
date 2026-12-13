@@ -3,24 +3,34 @@
 #   .vibecad/setup                 install what this project needs (detected from what exists)
 #   .vibecad/setup --add firmware  also install an optional layer now (firmware | kicad)
 #   .vibecad/setup --no-kicad      skip KiCad even if the project has a board
+#   .vibecad/setup --system-deps   also apt-install python3-venv, git and a compiler (CI containers)
 #   .vibecad/setup --yes           no prompts (CI, cloud)
 # Core tools need only Python and uv. KiCad is installed only when the project has a board and no
 # usable KiCad exists already (a local install is always used: $KICAD_CLI, PATH, macOS app, Flatpak).
 set -euo pipefail
 cd "$(dirname "$0")/.."  # the project root (this file is .vibecad/setup)
 root=$PWD
-add=(); yes=0; nokicad=0
+add=(); yes=0; nokicad=0; sysdeps=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --add) add+=("$2"); shift ;;
     --yes|-y) yes=1 ;;
+    --system-deps) sysdeps=1 ;;
     --no-kicad) nokicad=1 ;;
-    -h|--help) sed -n 2,8p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,10p "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac; shift
 done
 export PYTHONDONTWRITEBYTECODE=1
 feat() { (cd .vibecad && python3 -m vibecad.env "$@"); }
+
+# 0. system packages a bare Linux image lacks (CI containers): python venv/pip, git, a C compiler for firmware host tests
+if [ $sysdeps = 1 ] && command -v apt-get >/dev/null; then
+  sudo=""; [ "$(id -u)" = 0 ] || sudo="sudo"
+  export DEBIAN_FRONTEND=noninteractive
+  $sudo apt-get update -q && $sudo apt-get install -y -q --no-install-recommends \
+    python3-venv python3-pip git build-essential ca-certificates
+fi
 
 # 1. uv, then a project .venv with Python 3.12
 if ! command -v uv >/dev/null; then
@@ -58,5 +68,10 @@ if [ $need_kicad = 1 ] && [ $nokicad = 0 ]; then
       *) echo "Install KiCad $(feat kicad-series) from https://www.kicad.org/download/ (or set KICAD_CLI)." >&2 ;;
     esac
   fi
+fi
+# A KiCad run as root has no global library tables, so ERC/DRC would report every standard library as missing.
+kcfg="${XDG_CONFIG_HOME:-$HOME/.config}/kicad/$(feat kicad-series)"
+if [ ! -f "$kcfg/fp-lib-table" ] && [ -f /usr/share/kicad/template/fp-lib-table ]; then
+  mkdir -p "$kcfg" && cp /usr/share/kicad/template/fp-lib-table /usr/share/kicad/template/sym-lib-table "$kcfg/"
 fi
 echo; .venv/bin/python .vibecad/doctor

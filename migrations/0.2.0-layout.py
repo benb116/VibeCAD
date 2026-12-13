@@ -15,7 +15,7 @@ What moves (your files only; `git mv`, so history follows):
 Stub overview files (the template's placeholder text) are dropped. The template's own files (tools/, .agents/,
 .claude/, .codex/, .gemini/, .mcp.json, docs/template/, scripts/) are left for `copier update` to replace.
 generated/.manifest.json is deleted: its hashes cover the old paths. Regenerate with `./vibecad docs`
-(needs the dev image) or let CI's bot do it on the PR.
+(needs KiCad) or let CI's bot do it on the PR.
 """
 from __future__ import annotations
 

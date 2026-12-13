@@ -16,7 +16,7 @@ Human version, with the reasoning: `.vibecad/docs/update.md`. This is the proced
 
 **Run it.**
 1. `git switch -c template-update-<version>`.
-2. `copier update --defaults --vcs-ref <tag>` (`--defaults` keeps every existing answer without asking). To change an answer at the same time: `-d dev_image=<new pin>` or answer the prompts by leaving off `--defaults`. Use `--pretend` first if the engineer wants a dry run.
+2. `copier update --defaults --vcs-ref <tag>` (`--defaults` keeps every existing answer without asking). To change an answer at the same time: `-d board_house=<value>` (any question) or answer the prompts by leaving off `--defaults`. Use `--pretend` first if the engineer wants a dry run.
 3. Do not edit `.copier-answers.yml` by hand; Copier owns it.
 
 **Resolve conflicts.** Conflicts are inline markers (`<<<<<<<` / `>>>>>>>`) in files both sides changed; `git status` shows them as `UU`. Find them with `grep -rln '^<<<<<<<' . --exclude-dir=.git`.
@@ -30,7 +30,7 @@ When unsure which side wins, ask the engineer one question with the two versions
 **Check locally.**
 1. `grep -rn '^<<<<<<<\|^>>>>>>>' . --exclude-dir=.git` finds nothing.
 2. `./vibecad agents` (regenerates the skill copies and agent files of the chosen harnesses), then `./vibecad check` (and `./vibecad docs` to regenerate `src/*/generated/` yourself if the dev image is available; otherwise CI's bot does it). If a check now fails because the template got stricter, fix the project or, for ERC/DRC findings only, accept in `src/electrical/checks.toml` with a reason. If it fails because of the template, say so; do not patch `.vibecad/` here (that is fixed upstream).
-3. If `dev_image` changed, a decision-less pin bump is fine; note it in the PR.
+3. If `.vibecad/requirements*.txt` or the KiCad version in `.vibecad/vibecad/env.py` changed, a decision-less pin bump is fine; note it in the PR.
 
 **Commit and PR.**
 1. One commit: `Update template v<old> -> v<new>`; conflict resolutions explained in the body.
