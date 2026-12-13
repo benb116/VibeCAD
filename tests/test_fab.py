@@ -40,7 +40,7 @@ else:
 def proj(tmp_path, monkeypatch):
     dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "firmware_toolchain": "none"})
     overlay_example(dst)
-    (dst / "electrical" / "widget.kicad_sch").write_text("(kicad_sch)")
+    (dst / "src" / "electrical" / "widget.kicad_sch").write_text("(kicad_sch)")
     bindir = tmp_path / "bin"
     bindir.mkdir()
     log = tmp_path / "calls.log"
@@ -52,7 +52,7 @@ def proj(tmp_path, monkeypatch):
 
 
 def fab(p, *args):
-    return subprocess.run([sys.executable, "tools/build", "fab", *args], cwd=p, capture_output=True, text=True)
+    return subprocess.run([sys.executable, "./vibecad", "fab", *args], cwd=p, capture_output=True, text=True)
 
 
 def calls(p):
@@ -171,5 +171,5 @@ def test_interactive_bom_missing_pcbnew_is_a_warning(proj, tmp_path, monkeypatch
 
 
 def test_hand_assembly_is_in_the_defaults_for_hand_assembly(proj):
-    r = subprocess.run([sys.executable, "tools/build", "fab", "--list"], cwd=proj, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "./vibecad", "fab", "--list"], cwd=proj, capture_output=True, text=True)
     assert "* hand-assembly" in r.stdout

@@ -5,7 +5,7 @@ import pytest
 from conftest import ANSWER_SETS, TOOLS, overlay_example, render
 from vibecad import config
 
-BUILD = [sys.executable, "tools/build"]
+BUILD = [sys.executable, "./vibecad"]
 
 
 def sh(cwd, *args, check=True):
@@ -21,11 +21,14 @@ def test_renders_and_loads(tmp_path, name):
     assert cfg.electrical.board_house == d.get("board_house", "jlcpcb")
     assert cfg.firmware.toolchain == d.get("firmware_toolchain", "platformio")
     has_pcb = d.get("has_pcb", True)
-    for f in ("AGENTS.md", "CLAUDE.md", ".claude/skills/release/SKILL.md", ".agents/skills/release/SKILL.md", ".codex/config.toml", ".gemini/settings.json", "docs/template/agents.md", "README.md", ".copier-answers.yml", ".github/workflows/build.yml", "params/system.toml",
-              "tools/build", "docs/orders.toml", "docs/template/update.md", "docs/template/changelog.md"):
+    for f in ("AGENTS.md", "CLAUDE.md", ".claude/skills/release/SKILL.md", ".vibecad/skills/release/SKILL.md", ".vibecad/docs/agents.md", "README.md",
+              ".copier-answers.yml", ".github/workflows/build.yml", "src/params/system.toml", "vibecad", "docs/orders.toml", "docs/architecture.md",
+              ".vibecad/docs/update.md", ".vibecad/docs/changelog.md", "src/mechanical/README.md", "src/firmware/README.md"):
         assert (dst / f).exists(), f
-    for f in ("electrical/widget.kicad_pcb", "electrical/widget.kicad_sch"):
+    for f in ("src/electrical/widget.kicad_pcb", "src/electrical/widget.kicad_sch", "src/electrical/README.md"):
         assert (dst / f).exists() == has_pcb, f
+    for gone in ("tools", "docs/overview", "docs/template", "electrical", "mechanical", "firmware", "params", "scripts", ".agents", ".codex", ".gemini"):
+        assert not (dst / gone).exists(), gone   # default harness is claude only; nothing from the old layout
     assert cfg.electrical.tool == ("kicad" if has_pcb else "none")
     wf = (dst / ".github/workflows/build.yml").read_text()
     assert "${{ github.ref }}" in wf and "[[" not in wf
@@ -33,6 +36,7 @@ def test_renders_and_loads(tmp_path, name):
     assert yaml.safe_load(wf)["jobs"]["build"]["container"]["image"] == "ghcr.io/benb116/vibecad-dev:0.1.1"
     assert "[[" not in (dst / "AGENTS.md").read_text()
     assert (dst / "CLAUDE.md").read_text().startswith("@AGENTS.md")
+    assert cfg.agents.harnesses == d.get("agent_harnesses", ["claude"])
     for w in (dst / ".github/workflows").glob("*.yml"):   # an unparsable workflow only fails on GitHub
         assert isinstance(yaml.safe_load(w.read_text()), dict), w
         wf_ = yaml.safe_load(w.read_text())
@@ -77,7 +81,7 @@ def test_blank_firmware_is_not_a_build_failure(tmp_path):
 
 def test_no_pcb_project_builds_and_checks_without_kicad(tmp_path):
     dst = render(tmp_path / "p", ANSWER_SETS["no-pcb"])
-    assert not (dst / "electrical").exists()
+    assert not (dst / "src" / "electrical").exists()
     from vibecad import outputs
     assert not any(o.needs == "electrical" for o in outputs.load(dst))
     r = sh(dst, "electrical")
@@ -102,7 +106,7 @@ def test_add_board_later(tmp_path):
     dst = render(tmp_path / "p", ANSWER_SETS["no-pcb"])
     r = sh(dst, "add-board")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert (dst / "electrical/widget.kicad_pcb").exists()
+    assert (dst / "src/electrical/widget.kicad_pcb").exists()
     assert config.load(dst).electrical.tool == "kicad"
     from vibecad import outputs
     assert any(o.needs == "electrical" for o in outputs.load(dst))
@@ -112,16 +116,89 @@ def test_add_board_later(tmp_path):
 
 
 def test_agent_files_are_generated_and_in_step(tmp_path):
-    """One canonical copy (AGENTS.md, .agents/skills, sourcing.mcp); everything agent-specific is derived."""
-    from conftest import REPO
+    """One canonical copy (AGENTS.md, .vibecad/skills, sourcing.mcp); everything agent-specific is derived."""
     from vibecad import agents
 
-    for root in (REPO / "template/project", render(tmp_path / "p", ANSWER_SETS["defaults"])):
-        assert agents.check(root, ["pcbparts"]) == [], root
-    dst = tmp_path / "p"
+    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "agent_harnesses": ["claude", "codex"]})
+    assert agents.check(dst, config.load(dst)) == []
     (dst / ".agents/skills/release/SKILL.md").write_text((dst / ".agents/skills/release/SKILL.md").read_text() + "\nedit\n")
-    assert any("differs" in f.message for f in agents.check(dst, ["pcbparts"]))
-    assert "tools/build agents" in sh(dst, "check", "agents").stdout + sh(dst, "check", "agents").stderr
+    assert any("differs" in f.message for f in agents.check(dst, config.load(dst)))
+    out = sh(dst, "check", "agents")
+    assert out.returncode == 1 and "./vibecad agents" in out.stdout + out.stderr
     assert sh(dst, "agents").returncode == 0
     assert sh(dst, "check", "agents").returncode == 0
-    assert (dst / ".claude/skills/release/SKILL.md").read_text().endswith("edit\n")
+    assert "edit" not in (dst / ".agents/skills/release/SKILL.md").read_text()
+
+
+def test_only_chosen_harnesses_get_files(tmp_path):
+    only = {
+        "claude": {".claude/settings.json", ".claude/skills", ".mcp.json", "CLAUDE.md"},
+        "codex": {".codex/config.toml", ".agents/skills"},
+        "gemini": {".gemini/settings.json", ".agents/skills"},
+        "other": {".agents/skills"},
+    }
+    every = set().union(*only.values())
+    for h, want in only.items():
+        dst = render(tmp_path / h, {**ANSWER_SETS["defaults"], "agent_harnesses": [h]})
+        for f in want:
+            assert (dst / f).exists(), (h, f)
+        for f in every - want:
+            assert not (dst / f).exists(), (h, f)
+        assert sh(dst, "check", "agents").returncode == 0
+    # an agent-less project is valid, and dropping a harness later removes its generated files (not other files)
+    dst = tmp_path / "claude"
+    (dst / ".claude/settings.local.json").write_text("{}")
+    (dst / ".claude/skills/my-own").mkdir()
+    (dst / ".claude/skills/my-own/SKILL.md").write_text("---\nname: my-own\n---\n")
+    t = dst / "project.toml"
+    t.write_text(t.read_text().replace('harnesses = ["claude"]', 'harnesses = ["codex"]'))
+    assert sh(dst, "agents").returncode == 0
+    assert (dst / ".agents/skills/release/SKILL.md").exists() and (dst / ".codex/config.toml").exists()
+    assert not (dst / ".mcp.json").exists() and not (dst / "CLAUDE.md").exists() and not (dst / ".claude/settings.json").exists()
+    assert not (dst / ".claude/skills/release").exists()
+    assert (dst / ".claude/settings.local.json").exists() and (dst / ".claude/skills/my-own/SKILL.md").exists()
+
+
+def test_unknown_harness_is_a_clear_error(tmp_path):
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    t = dst / "project.toml"
+    t.write_text(t.read_text().replace('harnesses = ["claude"]', 'harnesses = ["vim"]'))
+    r = sh(dst, "check")
+    assert r.returncode == 2 and "unknown agent harness 'vim'" in r.stderr and "codex" in r.stderr
+
+
+def test_ci_command_runs_the_same_steps_locally(tmp_path):
+    """`./vibecad ci` = what the Build workflow runs. Without KiCad it stops with the usual clear message; with
+    --base and nothing changed, it only runs the checks."""
+    dst = render(tmp_path / "p", {**ANSWER_SETS["no-pcb"]})
+    from conftest import git_init
+    git_init(dst)
+    r = sh(dst, "ci", "--base", "HEAD")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_workflows_only_call_the_vibecad_command(tmp_path):
+    """Everything CI builds must be runnable locally: workflow steps call ./vibecad, never the tools it wraps."""
+    import re
+
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    banned = re.compile(r"\b(kicad-cli|pio|pytest|build123d|xvfb-run)\b|\.vibecad/")
+    for w in (dst / ".github/workflows").glob("*.yml"):
+        if w.name == "template-update.yml":   # runs copier, builds nothing
+            continue
+        for job in yaml.safe_load(w.read_text())["jobs"].values():
+            for st in job.get("steps", []):
+                for line in st.get("run", "").splitlines():
+                    assert not banned.search(line), (w.name, line)
+
+
+def test_layout_resolves_old_and_new(tmp_path):
+    from vibecad import layout
+    old = tmp_path / "old"
+    (old / "mechanical").mkdir(parents=True)
+    (old / "params").mkdir()
+    assert layout.mechanical(old) == old / "mechanical" and layout.params_file(old) == old / "params" / "system.toml"
+    new = tmp_path / "new"
+    (new / "src" / "mechanical").mkdir(parents=True)
+    assert layout.mechanical(new) == new / "src" / "mechanical" and layout.electrical(new) == new / "src" / "electrical"

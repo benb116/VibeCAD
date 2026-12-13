@@ -60,7 +60,7 @@ jobs:
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Check the guarantees, build the package
-        run: tools/build release package "$TAG"
+        run: ./vibecad release package "$TAG"
 
       - uses: actions/upload-artifact@v6
         with:

@@ -1,20 +1,31 @@
 # Dev environment
 
 Everything (CI, the devcontainer, Claude Code cloud sessions) uses the same pinned toolchain:
-KiCad 9.0.9, the Python packages in `tools/requirements.txt` (build123d, pydantic, PlatformIO, ...).
+KiCad 9.0.9, the Python packages in `.vibecad/requirements.txt` (build123d, pydantic, PlatformIO, ...).
 
-- **Locally:** open the folder in VS Code and "Reopen in Container" (`.devcontainer/`), or
+- **Locally, without the container:** every command is plain Python plus standard tools, so install only what the commands you use need:
+
+  | Command | Needs |
+  | --- | --- |
+  | `./vibecad check` (most checks), `decisions`, `status`, `orders`, `agents` | Python 3.11+ and `pip install -r .vibecad/requirements.txt` (the core packages are pydantic and PyYAML; the rest are used by the steps below) |
+  | `./vibecad mechanical` | + build123d |
+  | `./vibecad electrical`, `docs` (board outputs), `rules` | + KiCad 9 (`kicad-cli` on the PATH) |
+  | `./vibecad firmware` | + PlatformIO (`pio`) for the target build, gcc for host tests |
+  | `./vibecad fab`, `diff`, `viewer` | + the packages above, `pip install --no-deps -r .vibecad/requirements-nodeps.txt` for the interactive BOM |
+
+  `./vibecad ci --base origin/main` runs what the Build workflow runs (checks, the builds that changed, outputs, all checks); the workflows contain no build logic of their own. Only the bot commit, the Pages preview and the PR comment need GitHub.
+- **Locally, in the container:** open the folder in VS Code and "Reopen in Container" (`.devcontainer/`), or
   `docker run --rm -it -v "$PWD":/work -w /work [[ dev_image ]] bash`.
 - **CI:** `.github/workflows/build.yml` runs every job in the same image.
-- **Claude Code cloud sessions:** put `scripts/setup-cloud.sh` in the environment's setup script and allow
+- **Claude Code cloud sessions:** put `.vibecad/setup-cloud.sh` in the environment's setup script and allow
   the hosts it needs (KiCad PPA at launchpad, PyPI). Without the PPA, Claude can still run the Python checks.
-- **Review (visual diff and 3D viewer):** on every same-repo PR the `build` job runs `tools/build diff` and
+- **Review (visual diff and 3D viewer):** on every same-repo PR the `build` job runs `./vibecad diff` and
   `publish-preview` posts one comment (at most three before/after/changes images, a table of changed
   parts, parameters and BOM lines, and a link to the viewer) and publishes the viewer to the `gh-pages`
   branch under `pr/<number>/`; `latest/` follows main. One-time setup: Settings > Pages > deploy from branch
   `gh-pages`. Pages sites are public even for private repos unless the organisation has private Pages
   (GitHub Enterprise Cloud); without Pages, download the `site` artifact of the run and serve it with
-  `python -m http.server`. Locally: `tools/build viewer` or `tools/build diff --base origin/main`, then
+  `python -m http.server`. Locally: `./vibecad viewer` or `./vibecad diff --base origin/main`, then
   serve `build/site/`.
 - **Releases, fab packages and BOM health:** `release.yml` publishes a GitHub Release when a version tag is pushed
   (`git tag v1.0.0-proto.1 && git push origin v1.0.0-proto.1`; the `release` skill walks through it) and refuses
@@ -24,7 +35,7 @@ KiCad 9.0.9, the Python packages in `tools/requirements.txt` (build123d, pydanti
   (`DIGIKEY_CLIENT_ID`, `DIGIKEY_CLIENT_SECRET`, `MOUSER_API_KEY`; see `docs/vendors/sourcing.md`): without them the release's
   stock rule fails, since a part that could not be checked is not known to be in stock. Releases need the repository
   to allow Actions to create releases (Settings > Actions > General > Workflow permissions: read and write).
-- **Session start:** a hook (`.claude/settings.json`, `.codex/config.toml`) runs `tools/status --brief`, so the agent sees what is unreleased and what
+- **Session start:** a hook (`.claude/settings.json`, `.codex/config.toml`) runs `./vibecad status --brief`, so the agent sees what is unreleased and what
   would block the next tag before changing anything.
-- **Updating a pin:** edit `tools/requirements.txt` or the KiCad tag in the VibeCAD dev-image Dockerfile,
+- **Updating a pin:** edit `.vibecad/requirements.txt` or the KiCad tag in the VibeCAD dev-image Dockerfile,
   publish a new image, and bump `dev_image` via `copier update`.

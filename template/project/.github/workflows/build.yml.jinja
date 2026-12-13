@@ -78,25 +78,25 @@ jobs:
           base="$BASE"
           if [ "${{ github.event_name }}" = pull_request ]; then base=$(git merge-base "$BASE" HEAD); fi
           flag=""; [ "$ALL" = true ] && flag="--all"
-          tools/build changes --base "$base" $flag | tee -a "$GITHUB_OUTPUT"
+          ./vibecad changes --base "$base" $flag | tee -a "$GITHUB_OUTPUT"
 
       - name: Fast checks (decision lint, KiCad vs params)
-        run: tools/build check decisions kicad-params
+        run: ./vibecad check decisions kicad-params
 
       - name: Electrical (ERC, DRC, schematic, BOM, board STEP, renders)
         if: steps.c.outputs.kicad == 'true'
-        run: tools/build electrical
+        run: ./vibecad electrical
 
       - name: Mechanical (build, fit checks, renders)
         if: steps.c.outputs.mech == 'true'
-        run: tools/build mechanical --render
+        run: ./vibecad mechanical --render
 
       - name: Firmware
         if: steps.c.outputs.firmware == 'true'
-        run: tools/build firmware
+        run: ./vibecad firmware
 
       - name: Regenerate documentation outputs that are stale
-        run: tools/build docs
+        run: ./vibecad docs
 
       # Preview, from the outputs this run just built (before the bot reverts export noise). A failure
       # here does not fail the build: it is a review aid, not part of "checks".
@@ -108,15 +108,15 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ "$EVENT" = pull_request ]; then
-            tools/build diff --base "$(git merge-base "$BASE" HEAD)" --out build/site
+            ./vibecad diff --base "$(git merge-base "$BASE" HEAD)" --out build/site
           else
-            tools/build viewer --out build/site
+            ./vibecad viewer --out build/site
           fi
       - name: Requirements and budgets
         # Appended to the PR comment body. A failing requirement is reported there, not a second red check.
         if: env.PREVIEW == 'true' && github.event_name == 'pull_request'
         continue-on-error: true
-        run: tools/build requirements --append build/site/summary.md || true
+        run: ./vibecad requirements --append build/site/summary.md || true
       - uses: actions/upload-artifact@v6
         if: env.PREVIEW == 'true'
         continue-on-error: true
@@ -135,13 +135,13 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SRC_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: tools/build bot
+        run: ./vibecad bot
       # GitHub starts no run for a push made with the workflow's own token, so the bot commit is
       # checked here, in the same job, on the tree that was just pushed. The "checks" job below posts
       # the result on that commit. (Skipped on dry runs, where nothing was pushed.)
       - name: Check the bot commit (stale outputs, ERC/DRC findings, fit, BOM, requirements)
         if: ${{ env.DRY_RUN == 'false' && steps.bot.outputs.sha != '' }}
-        run: tools/build check
+        run: ./vibecad check
 
   checks:
     # The single required status check. Skipped jobs count as passing. If the bot pushed, its

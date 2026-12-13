@@ -1,19 +1,19 @@
-# Project template: proposed structure
+# Project template: structure
 
-What a new mechatronic project looks like when it's created from the VibeCAD template, and how a project is started, restarted or updated from it. A proposal for review, not built yet.
+What a new mechatronic project looks like when it's created from the VibeCAD template, and how a project is started, restarted or updated from it. 
 
 ## Creating, restarting and updating a project
 
 Use [Copier](https://copier.readthedocs.io/) rather than a plain GitHub template repository:
 
-- `copier copy gh:benb116/VibeCAD my-project` asks a few questions (name, board house, distributors, print service, firmware toolchain; CAD backend and workshop tools default in `project.toml` and are edited there) and writes a project with only the pieces those answers need.
+- `copier copy gh:benb116/VibeCAD my-project` asks a few questions (name, board house, which coding agents you use, distributors, print service, firmware toolchain; CAD backend and workshop tools default in `project.toml` and are edited there) and writes a project with only the pieces those answers need.
 - The answers are saved in `.copier-answers.yml`, so `copier update` later pulls template improvements (new checks, better workflows, new skills) into an existing project as a reviewable diff. A GitHub template repo is a one-time copy with no way back.
 - **Restart** a project (a new major revision, or a fresh start after a learning project) by running `copier copy` into a new repo and carrying over only the source you want, or by `copier recopy` in place.
 - Changing a choice later (switching board house, adding FreeCAD) is `copier update` with a new answer, plus a decision record saying why.
 
 A Claude skill (`/new-project`) wraps this: it runs the kickoff conversation, answers the questions, and writes the first requirements and decisions.
 
-The template is in [`template/project/`](../template/project) (selected by `_subdirectory` in the root [`copier.yml`](../copier.yml)). Template files use `[[ ]]` for Jinja variables, so GitHub Actions `${{ }}` expressions in workflows pass through untouched. Tooling lives in the project's `tools/` (`tools/build`, the `tools/vibecad/` Python package, `tools/params.py` for `import params`) and is pinned by `tools/requirements.txt` and the dev image ([`docker/dev/Dockerfile`](../docker/dev/Dockerfile)).
+The template is in [`template/project/`](../template/project) (selected by `_subdirectory` in the root [`copier.yml`](../copier.yml)). Template files use `[[ ]]` for Jinja variables, so GitHub Actions `${{ }}` expressions in workflows pass through untouched. Tooling lives in the project's `.vibecad/` (the `.vibecad/vibecad/` Python package, `.vibecad/params.py` for `import params`), is run through `./vibecad`, and is pinned by `.vibecad/requirements.txt` and the dev image ([`docker/dev/Dockerfile`](../docker/dev/Dockerfile)).
 
 ## Tool and vendor choices
 
@@ -40,8 +40,8 @@ print_service = "jlc3dp"             # jlc3dp | craftcloud | home-fdm | ...
 cost_target_usd = 25
 
 [fab]
-# Packages built by `tools/build fab` and attached to releases. Override per run:
-#   tools/build fab --for pcbway --for mouser-bom
+# Packages built by `./vibecad fab` and attached to releases. Override per run:
+#   ./vibecad fab --for pcbway --for mouser-bom
 packages = ["jlcpcb-pcba", "digikey-bom", "jlc3dp"]
 
 [workshop]
@@ -60,80 +60,85 @@ Each option has a guide under `docs/vendors/` (what to upload, tolerances and de
 
 ## Layout
 
-Top-level folders are source, grouped by domain. Generated files go in exactly two places, both owned by tools: `generated/` (committed documentation outputs) and `build/` (everything else, git-ignored). A separate `src/` folder would add a level to every path without adding clarity: the rule "never hand-edit `generated/` or `build/`" is enough.
+Three kinds of folder, so it is always clear what to edit: **`src/` is the design** (yours), **`.vibecad/` is the template** (never edited by hand, replaced by `copier update`), and **`generated/` and `build/` are tool output**. Docs about the project are in `docs/`, with a README next to each discipline's source.
 
 ```
 my-widget/
-  README.md                 what it is, status table, links
+  README.md                 what it is, status table, where things are, links
   AGENTS.md                 short: where things live, source vs generated, commands, easy-to-break constraints (any agent)
-  CLAUDE.md                 one line, `@AGENTS.md`, because Claude Code reads CLAUDE.md first
-  project.toml              tool, vendor and workshop choices (above)
-  params/
-    system.toml             shared cross-domain parameters (board outline, holes, connectors, pins, clearances)
+  project.toml              tool, vendor, workshop and agent choices (above)
+  vibecad                   the one command: ./vibecad {check|ci|status|mechanical|electrical|firmware|docs|fab|release|...}
+
+  src/                      the design
+    params/
+      system.toml           shared cross-domain parameters (board outline, holes, connectors, pins, clearances)
+    mechanical/
+      README.md             how the mechanical design works and meets the others
+      parts/                one file per part: *.py (build123d) and/or *.FCStd (FreeCAD), each with a design-intent note
+      assemblies/           top-level and sub-assemblies
+      purchased/            vendor STEP files (screws, connectors, motors), with source URLs
+      checks/               fit, clearance, interference, min wall, mass budget
+    electrical/
+      README.md             how the electronics work and meet the others
+      <name>.kicad_pro/.kicad_sch/.kicad_pcb    source of truth
+      <name>.kicad_dru      design rules of the chosen board house's class (generated from .vibecad/capabilities)
+      lib/                  project symbols, footprints, 3D models
+      checks.toml           accepted DRC findings, each with a reason
+      datasheets/README.md  links (PDFs git-ignored)
+    firmware/               README.md, platformio.ini, src/, test/ (host tests); board config generated from params
+    software/               optional: host app, test fixtures, scripts
 
   docs/
+    architecture.md         block diagram, how the subsystems meet, the frame of reference
     requirements.md         R1..Rn, each with the checks that verify it
-    decisions/
-      README.md             index: current, then superseded (generated from the headers)
-      0001-<slug>.md        one file per decision: header (id, status, supersedes, requirements), body, history
-    overview/
-      system.md             block diagram, how the subsystems meet, the frame of reference
-      mechanical.md
-      electrical.md
-      firmware.md
+    decisions/              one file per decision (id, status, supersedes, requirements), plus a generated README index
     studies/                trade studies in full (options, criteria, scores); decisions link to them
     vendors/                guides for the chosen board house, print service, distributors
     bench/                  physical test results as reference: YYYY-MM-DD-topic.md + photos/data
     next-steps.md           open questions and to-do
+    budget.toml, orders.toml
 
-  electrical/
-    <name>.kicad_pro/.kicad_sch/.kicad_pcb    source of truth
-    <name>.kicad_dru        design rules of the chosen board house's class (generated from tools/capabilities)
-    lib/                    project symbols, footprints, 3D models
-    checks.toml             accepted DRC findings, each with a reason
-    datasheets/README.md    links (PDFs git-ignored)
-
-  mechanical/
-    parts/                  one file per part: *.py (build123d) and/or *.FCStd (FreeCAD), each with a design-intent note
-    assemblies/             top-level and sub-assemblies
-    purchased/              vendor STEP files (screws, connectors, motors), with source URLs
-    checks/                 fit, clearance, interference, min wall, mass budget
-  firmware/                 src/, test/ (host tests), board config generated from params
-  software/                 optional: host app, test fixtures, scripts
+  generated/                committed documentation outputs, rebuilt by CI's bot, split by discipline
+    electrical/             schematic.pdf, bom.csv, board.step, board_top.png, board_bottom.png
+    mechanical/             one render per part and assembly
+  build/                    fab outputs and everything else generated, git-ignored (build/mechanical, build/firmware, build/fab, ...)
   vendor/                   optional: other repos as git submodules, pinned to release tags
 
-  tools/
-    status                  release status: what's unreleased on each line, and whether the next release would pass
-    build                   one entry point: `tools/build {electrical|mechanical|firmware|docs|viewer|diff|fab} [--for <profile>]`
-    profiles/               fab export profiles per vendor, one TOML each (jlcpcb-pcba, pcbway, digikey-bom, jlc3dp, ...); `tools/build fab --list`
-    capabilities/           what each board house and print service can make, one TOML each (classes, minimums, source and date);
-                            feeds `electrical/<name>.kicad_dru`, `docs/vendors/capabilities.md` and the board and printability checks
-
-  .agents/
-    skills/                 canonical Agent Skills: new-project, trade-study, part-selection, schematic, mechanical,
+  .vibecad/                 template-owned: not edited by hand
+    vibecad/                the Python package behind ./vibecad (checks, builds, release rules, visual diff, viewer)
+    params.py               makes `import params` work in build123d parts
+    profiles/               fab export profiles per vendor, one TOML each (jlcpcb-pcba, pcbway, digikey-bom, jlc3dp, ...); `./vibecad fab --list`
+    capabilities/           what each board house and print service can make (classes, minimums, source and date);
+                            feeds `src/electrical/<name>.kicad_dru`, `docs/vendors/capabilities.md` and the board and printability checks
+    scaffold/               the blank KiCad project that `./vibecad add-board` copies into src/electrical/
+    skills/                 the template's skills (Agent Skills): new-project, trade-study, part-selection, schematic-layout, mechanical-design,
                             firmware, design-review, release, bench-results, status, ...
-  .claude/                  generated by `tools/build agents`: skills/ (copy of .agents/skills, Claude Code reads only
-                            this path) and settings.json (session-start hook that prints `tools/status`)
-  .mcp.json                 generated from `sourcing.mcp`: supplier MCP servers (Claude Code, Cursor)
-  .codex/config.toml        generated: the same servers and hook for Codex
-  .gemini/settings.json     generated: makes Gemini CLI read AGENTS.md
-                            (what each agent picks up and the gaps: docs/template/agents.md in the project)
+    docs/                   about the template: update.md, changelog.md, agents.md
+    requirements.txt        pinned Python dependencies; setup-cloud.sh installs the tools in a cloud session
+
   .github/
     release-rules.toml      optional release rules per stage, ships with defaults (waivable by a decision)
     review.toml             the PR's picked views and walkthrough for the visual diff comment (pr-walkthrough skill)
     outputs.toml            every generated file: kind (docs | fab), inputs, command
-    workflows/
-      build.yml             checks + documentation outputs on every PR and push, only for what changed;
-                            also the visual diff comment (2-3 images + link to the viewer) and the Pages preview
-      fab.yml               fab packages on a `fab` label or a manual run
-      bom-refresh.yml       weekly stock, price and lifecycle refresh; keeps a "BOM health" issue current
-      preview-cleanup.yml   removes a closed PR's published preview
-      release.yml           on a version tag: rebuild everything, verify, publish a GitHub Release
+    workflows/              build, fab, bom-refresh, preview-cleanup, release, template-update: each only calls ./vibecad (see CI shape)
     pull_request_template.md   what changed physically, requirements touched, decisions added
 
-  generated/                committed documentation outputs, rebuilt by CI on PRs: images/, schematic.pdf, bom.csv, board.step
-  build/                    fab outputs and everything else generated, git-ignored
+  # only for the coding agents chosen at setup (project.toml [agents]); all generated by `./vibecad agents`
+  CLAUDE.md, .claude/       claude: one-line @AGENTS.md import; skills copy and the session-start hook
+  .mcp.json                 claude: supplier MCP servers
+  .agents/skills/           codex, gemini, other: skills copy
+  .codex/config.toml        codex: MCP servers and hook
+  .gemini/settings.json     gemini: makes Gemini CLI read AGENTS.md
+                            (what each agent picks up and the gaps: .vibecad/docs/agents.md in the project)
 ```
+
+Why `src/` and `.vibecad/`: an engineer opening the repo sees their design (`src/`), their reasoning (`docs/`) and one command (`./vibecad`), not the tooling. Everything that the template replaces on `copier update` lives in `.vibecad/`, so an update diff is one folder (marked `linguist-vendored` so GitHub collapses it) and a project that has not touched it never conflicts. `src/<discipline>/README.md` replaces a separate overview folder: the explanation of a subsystem sits next to its source.
+
+Paths are not hardcoded across the tooling: `vibecad/layout.py` is the one module that knows them, and it still resolves a project in the old layout (disciplines at the top level), which lets `./vibecad diff` compare against a base from before the move.
+
+## Agents
+
+At `copier copy` the engineer picks the coding agents they use (`claude`, `codex`, `gemini`, `other`), saved as `agent_harnesses` and in `project.toml` `[agents] harnesses`. `./vibecad agents` writes only those agents' files from the one canonical copy (`AGENTS.md`, `.vibecad/skills/`, `sourcing.mcp`), removes the generated files of an agent that is dropped, and `./vibecad check agents` fails when anything is out of step. Adding an agent later is a one-line change in `project.toml` and one command.
 
 ## Generated files
 
@@ -141,21 +146,21 @@ Two kinds, declared in `.github/outputs.toml`:
 
 ```toml
 [[output]]
-path = "generated/images/enclosure_exploded.png"
+path = "generated/mechanical/enclosure_exploded.png"
 kind = "docs"                     # committed; rebuilt on PRs when inputs change
-inputs = ["mechanical/**", "params/system.toml", "electrical/*.kicad_pcb"]
-run = "tools/build mechanical --render exploded"
+inputs = ["src/mechanical/**", "src/params/system.toml", "src/electrical/*.kicad_pcb"]
+run = "./vibecad mechanical --render exploded"
 
 [[output]]
 path = "build/fab/jlcpcb-pcba/"
 kind = "fab"                      # never committed; built locally, on a `fab` label, a manual run, or a release
-inputs = ["electrical/*.kicad_pcb", "electrical/*.kicad_sch"]
-run = "tools/build fab --for jlcpcb-pcba"
+inputs = ["src/electrical/*.kicad_pcb", "src/electrical/*.kicad_sch"]
+run = "./vibecad fab --for jlcpcb-pcba"
 ```
 
 **Documentation outputs** by default: renders and screenshots used in the docs, the schematic PDF, the BOM CSV, the board STEP (the mechanical build needs it), and the decisions index. Adding a screenshot to the documented set is one entry here.
 
-**Fabrication outputs** can always be built locally with `tools/build fab`, the same command CI runs, to view the Gerbers, upload for a test quote or slice a part, without waiting for a release.
+**Fabrication outputs** can always be built locally with `./vibecad fab`, the same command CI runs, to view the Gerbers, upload for a test quote or slice a part, without waiting for a release.
 
 ### The bot that commits documentation outputs
 
@@ -171,7 +176,7 @@ This takes DreideLED's final design (its D39, reached after D25 and D38) and pac
 
 ## Shared parameters, in practice
 
-`params/system.toml` holds only values that cross a domain boundary, with units in the key names:
+`src/params/system.toml` holds only values that cross a domain boundary, with units in the key names:
 
 ```toml
 [board]
@@ -201,13 +206,13 @@ A monorepo by default. When a team does split out a subsystem (a motor driver bo
 
 - A check fails if a submodule points at a commit that isn't a release tag, so a project only ever depends on something that was released.
 - Updating is a PR that moves the pin from one tag to another; CI re-runs every check against the new version, and the diff bot shows what changed in it.
-- The dependency's shared parameters (its board outline and connector positions) are read from `vendor/<dep>/params/system.toml` like the project's own.
+- The dependency's shared parameters (its board outline and connector positions) are read from `vendor/<dep>/src/params/system.toml` like the project's own.
 
 Alternative: fetch the dependency's release assets (STEP, BOM, KiCad library) by version instead of the whole repo. Lighter, but loses the ability to read its source. Submodules first; revisit if they get painful.
 
 ## CI shape
 
-- **One build entry point** (`tools/build`), the same commands locally and in CI, so Claude and the engineer run exactly what CI runs.
+- **One entry point** (`./vibecad`), the same commands locally and in CI. Workflow steps only call it (a test enforces that), so there is nothing CI does that you cannot do on your machine with the standard tools underneath (`kicad-cli`, build123d, PlatformIO, gcc). `./vibecad ci [--base origin/main]` runs the Build workflow's steps in order, for what changed. Only the bot commit, the Pages preview and the PR comment need GitHub. The dev container is the easiest way to get the pinned tools, not a requirement (`docs/dev-environment.md` in a project lists what each command needs).
 - **Path filters** so a firmware-only PR doesn't rebuild the board; a board change always re-runs the mechanical checks.
 - **One required status check** that summarises every job, so branch protection doesn't need updating as jobs are added.
 - **Containers pinned by version** (KiCad's official image, a FreeCAD image if used), with caches for Python environments and 3D models.
@@ -218,9 +223,9 @@ DreideLED was the learning project, so the template keeps what worked and change
 
 - **Config over copy-paste:** DreideLED's workflows hard-code its file names, tools and vendor. The template's are driven by `project.toml` and `outputs.toml`.
 - **No one-shot generator scripts for KiCad.** Here the KiCad files are source from day one, and Claude edits them directly.
-- **Documentation outputs and fabrication outputs are separate.** DreideLED rebuilt Gerbers on every PR. Here PRs rebuild and commit only the documentation outputs that changed, all in `generated/`.
+- **Documentation outputs and fabrication outputs are separate.** DreideLED rebuilt Gerbers on every PR. Here PRs rebuild and commit only the documentation outputs that changed, all in `generated/<discipline>/`.
 - **One file per decision** with status and history, instead of one long list plus an archive.
 - **A review path for people:** a 3D viewer link and at most 2–3 images on each PR, design-intent notes per part, named features, and comments submitted as a GitHub review.
-- **Shorter AGENTS.md**, with domain detail in the overview docs.
-- **Parameters in a neutral file** (`params/system.toml`) rather than inside the mechanical code.
+- **Shorter AGENTS.md**, with domain detail in `src/<discipline>/README.md` and `docs/architecture.md`.
+- **Parameters in a neutral file** (`src/params/system.toml`) rather than inside the mechanical code.
 - **Versions rather than revision letters** (proposed, [release-versioning.md](release-versioning.md)).

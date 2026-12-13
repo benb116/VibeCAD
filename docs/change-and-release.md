@@ -9,7 +9,7 @@ Every change to the design goes through a pull request to `main` (or to a `relea
 - **PR template:** what changed physically, which build it's for (if any), and any decisions added or changed. Short, and skippable for trivial PRs.
 - **CI on every PR:** all checks for what changed, documentation outputs regenerated and committed, and the 2–3 image diff with a link to the full viewer. The author (usually Claude, with the `pr-walkthrough` skill) can pick the views and write a short walkthrough in `.github/review.toml`; the comment shows them above the pictures, with the named features the change touches. The `design-review` skill reads that comment to review the PR against requirements and decisions.
 - **Fab packages on demand:** a `fab` label on a PR (or a manual run) builds the packages as a run artifact, so a quote can be prepared before any release. A weekly workflow refreshes stock, price and lifecycle of the BOM and keeps a "BOM health" issue current.
-- **Record checks:** decision headers are valid and links between decisions resolve; every new part has an MPN and a sourcing row; a change to `params/system.toml` re-runs every domain that reads it.
+- **Record checks:** decision headers are valid and links between decisions resolve; every new part has an MPN and a sourcing row; a change to `src/params/system.toml` re-runs every domain that reads it.
 - **Decisions:** when a PR changes *why* the design is the way it is, it adds or updates a decision file (one per decision, with status and history). Claude does this as part of the change; the engineer reviews it with the rest of the PR.
 
 ## Releases
@@ -18,7 +18,7 @@ A cohesive build (the whole system or a whole subsystem, ordered and assembled) 
 
 ### What the release workflow guarantees
 
-Before a tag publishes, the release workflow (`.github/workflows/release.yml`, which runs `tools/build release package <tag>`) rebuilds everything from that commit and refuses if any of these rules fails. Each has an id, used when a rule is waived:
+Before a tag publishes, the release workflow (`.github/workflows/release.yml`, which runs `./vibecad release package <tag>`) rebuilds everything from that commit and refuses if any of these rules fails. Each has an id, used when a rule is waived:
 
 | Rule | Refuses when |
 | --- | --- |
@@ -32,7 +32,7 @@ Before a tag publishes, the release workflow (`.github/workflows/release.yml`, w
 | `mpn` | a BOM line has no MPN |
 | `stock` | a part isn't found or isn't in stock at the chosen distributors for the build quantity. A distributor that couldn't be asked (no API key) counts as not checked, so the rule fails: set the secrets of [sourcing.md](../template/project/docs/vendors/sourcing.md) or waive it |
 
-`tools/build release check <tag>` runs the same rules locally (in the dev image), so a tag isn't the first time anyone finds out. Run by hand, the workflow's "publish" switch off does the same in CI.
+`./vibecad release check <tag>` runs the same rules locally (in the dev image), so a tag isn't the first time anyone finds out. Run by hand, the workflow's "publish" switch off does the same in CI.
 
 **Waivers.** A decision record can waive a rule for one release: `waives: [stock]` and `release: v1.0.0-proto.2` in its header, with the reason in its Why. Only that tag is affected, a decision lint checks the rule names and the tag, and the release notes list every waiver. Nothing else can waive a rule.
 
@@ -41,7 +41,7 @@ Before a tag publishes, the release workflow (`.github/workflows/release.yml`, w
 - start a built-in rule at a later stage (`[builtin.stock] from = "evt"`): before that stage the finding is a warning, from it on the release is refused;
 - add rules of its own, each with an `id`, a first stage (`from`, in the order `proto < evt < dvt < pvt < release`) and a kind: `lifecycle` (no part listed NRND, EOL or obsolete by a distributor; the default rule starts at `dvt`), `stock-margin` (at least N builds' worth of every part in stock; the default starts at `pvt`) or `bom-field` (a BOM column filled on every line).
 
-A custom rule is waived like a built-in one: `waives: [lifecycle]` and `release: <tag>` in a decision. The decision lint accepts the ids the file defines, `tools/build check release-rules` validates the file, and the rules that read the stock snapshot run only when the stock lookup does (not with `--offline`, not in `tools/status`). Delete the file to get the built-in rules only.
+A custom rule is waived like a built-in one: `waives: [lifecycle]` and `release: <tag>` in a decision. The decision lint accepts the ids the file defines, `./vibecad check release-rules` validates the file, and the rules that read the stock snapshot run only when the stock lookup does (not with `--offline`, not in `./vibecad status`). Delete the file to get the built-in rules only.
 
 ### What a release contains
 
@@ -49,7 +49,7 @@ A GitHub Release (a pre-release for `-proto`, `-evt`, `-dvt`, `-pvt` builds) who
 
 ### Release status
 
-`tools/status` (and a `/status` skill; `--brief` for the hook, `--json` for scripts) answers the change and release questions, nothing more:
+`./vibecad status` (and a `/status` skill; `--brief` for the hook, `--json` for scripts) answers the change and release questions, nothing more:
 
 - the last release on each line (`main`, `release/1.x`) and what's merged since it (PRs and decisions);
 - whether the next release would pass, and what's blocking it (only the rules that need no build and no network: it says what it didn't check);

@@ -1,9 +1,0 @@
-#!/usr/bin/env python3
-"""One entry point for builds and checks: tools/build --help"""
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from vibecad.build import main  # noqa: E402
-
-sys.exit(main())

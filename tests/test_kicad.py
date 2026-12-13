@@ -13,10 +13,10 @@ def test_kicad_exports_on_example(tmp_path):
     dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     overlay_example(dst)
     for step in ("schematic-pdf", "board-step", "renders"):
-        r = subprocess.run([sys.executable, "tools/build", "electrical", "--only", step], cwd=dst, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "./vibecad", "electrical", "--only", step], cwd=dst, capture_output=True, text=True)
         assert r.returncode == 0, r.stdout + r.stderr
-    assert (dst / "generated/board.step").stat().st_size > 0
-    r = subprocess.run([sys.executable, "tools/build", "mechanical", "--render"], cwd=dst, capture_output=True, text=True)
+    assert (dst / "generated/electrical/board.step").stat().st_size > 0
+    r = subprocess.run([sys.executable, "./vibecad", "mechanical", "--render"], cwd=dst, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
 
 
@@ -25,7 +25,7 @@ def test_fab_profiles_on_example(tmp_path):
 
     dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     overlay_example(dst)
-    r = subprocess.run([sys.executable, "tools/build", "fab", "--for", "jlcpcb", "--for", "jlcpcb-pcba", "--for", "digikey-bom"],
+    r = subprocess.run([sys.executable, "./vibecad", "fab", "--for", "jlcpcb", "--for", "jlcpcb-pcba", "--for", "digikey-bom"],
                        cwd=dst, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
     with zipfile.ZipFile(dst / "build/fab/jlcpcb/gerbers.zip") as z:

@@ -48,7 +48,7 @@ jobs:
         id: refresh
         run: |
           set +e
-          tools/build bom-refresh | tee build/refresh.log
+          ./vibecad bom-refresh | tee build/refresh.log
           echo "status=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
           exit 0
 

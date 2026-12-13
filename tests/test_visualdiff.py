@@ -1,4 +1,4 @@
-"""Visual diff (tools/build diff) and the static viewer (tools/build viewer), on the rendered example."""
+"""Visual diff (./vibecad diff) and the static viewer (./vibecad viewer), on the rendered example."""
 import functools
 import http.server
 import json
@@ -10,7 +10,7 @@ import threading
 import pytest
 from conftest import ANSWER_SETS, git_init, overlay_example, render
 
-BUILD = [sys.executable, "tools/build"]
+BUILD = [sys.executable, "./vibecad"]
 
 
 def sh(cwd, *args):
@@ -28,14 +28,14 @@ def proj(tmp_path):
     overlay_example(dst)
     from build123d import Box, Pos, export_step
 
-    (dst / "generated").mkdir(exist_ok=True)
-    export_step(Pos(120, -115, 0.8) * Box(40, 30, 1.6), str(dst / "generated" / "board.step"))
+    (dst / "generated" / "electrical").mkdir(parents=True, exist_ok=True)
+    export_step(Pos(120, -115, 0.8) * Box(40, 30, 1.6), str(dst / "generated" / "electrical" / "board.step"))
     git_init(dst)
     return dst
 
 
 def change_geometry(proj):
-    f = proj / "params/system.toml"
+    f = proj / "src/params/system.toml"
     f.write_text(f.read_text().replace("wall_mm = 2.0", "wall_mm = 2.5").replace("cavity_height_mm = 12.0", "cavity_height_mm = 14.0"))
 
 
@@ -73,13 +73,13 @@ def test_images_are_capped_and_cover_each_domain(proj):
     import numpy as np
     from PIL import Image
 
-    img = proj / "generated/images"
+    img = proj / "generated/electrical"
     img.mkdir(parents=True, exist_ok=True)
     Image.fromarray(np.full((200, 200, 3), 90, dtype=np.uint8)).save(img / "board_top.png")
     doc = fitz.open()
     doc.new_page(width=300, height=200).insert_text((20, 40), "R1 10k", fontsize=18)
-    doc.save(proj / "generated/schematic.pdf")
-    (proj / "generated/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,0603,1,RC0603\n")
+    doc.save(proj / "generated/electrical/schematic.pdf")
+    (proj / "generated/electrical/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,0603,1,RC0603\n")
     commit(proj, "generated files")
     change_geometry(proj)
     Image.fromarray(np.full((200, 200, 3), 90, dtype=np.uint8)).save(img / "board_top.png")
@@ -90,8 +90,8 @@ def test_images_are_capped_and_cover_each_domain(proj):
     p = doc.new_page(width=300, height=200)
     p.insert_text((20, 40), "R1 22k", fontsize=18)
     p.insert_text((20, 100), "R2 1k", fontsize=18)
-    doc.save(proj / "generated/schematic.pdf")
-    (proj / "generated/bom.csv").write_text(
+    doc.save(proj / "generated/electrical/schematic.pdf")
+    (proj / "generated/electrical/bom.csv").write_text(
         "Refs,Value,Footprint,Qty,MPN\nR1,22k,0603,1,RC0603-22\nR2,1k,0603,1,RC0603-1\n")
     r = sh(proj, "diff", "--base", "HEAD")
     assert r.returncode == 0, r.stdout + r.stderr
@@ -247,7 +247,7 @@ def test_bad_review_file_falls_back_and_says_so(proj):
 
 def test_features_lint(proj):
     assert sh(proj, "check", "features").stdout.strip() == ""
-    lid = proj / "mechanical/parts/lid.py"
+    lid = proj / "src/mechanical/parts/lid.py"
     t = lid.read_text()
     lid.write_text(t.replace("Features: lid.plate.", "Features: lid.plate, lid.snap_rib."))
     out = sh(proj, "check", "features").stdout

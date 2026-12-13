@@ -9,7 +9,7 @@ from conftest import ANSWER_SETS, TOOLS, git_init, overlay_example, render
 
 from vibecad import versions  # noqa: E402  (conftest puts tools/ on sys.path)
 
-BUILD = [sys.executable, "tools/build"]
+BUILD = [sys.executable, "./vibecad"]
 
 
 def sh(cwd, *args):
@@ -56,11 +56,11 @@ def test_bad_tags(bad):
 
 @pytest.fixture()
 def proj(tmp_path):
-    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "firmware_toolchain": "none"})
+    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "firmware_toolchain": "none", "agent_harnesses": ["claude", "codex"]})
     overlay_example(dst)
     git_init(dst)
     git(dst, "tag", "v1.0.0-proto.1")
-    f = dst / "params/system.toml"
+    f = dst / "src/params/system.toml"
     f.write_text(f.read_text().replace("wall_mm = 2.0", "wall_mm = 2.4"))
     commit(dst, "Thicker walls (#4)")
     d = next((dst / "docs/decisions").glob("0002-*.md"))
@@ -88,7 +88,7 @@ def test_release_check_rules_and_waivers(proj):
     assert "[error] stale-outputs" in r.stdout  # nothing was ever built in this repo
     assert "refused" in r.stdout
     # the mark on the board satisfies the marking rule
-    pcb = next((proj / "electrical").glob("*.kicad_pcb"))
+    pcb = next((proj / "src" / "electrical").glob("*.kicad_pcb"))
     pcb.write_text(pcb.read_text().rstrip().rstrip(")") + '\t(gr_text "1.0 PROTO2" (at 110 110) (layer "F.SilkS") (effects (font (size 1 1))))\n)\n')
     commit(proj, "Mark the board")
     r = sh(proj, "release", "check", "v1.0.0-proto.2", "--no-rebuild", "--offline")
@@ -132,8 +132,8 @@ def test_package_collects_flat_named_assets(proj):
     from vibecad import config, release
 
     cfg = config.load(proj)
-    (proj / "generated").mkdir(exist_ok=True)
-    (proj / "generated/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,R_0603,1,RC0603\n")
+    (proj / "generated" / "electrical").mkdir(parents=True, exist_ok=True)
+    (proj / "generated/electrical/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,R_0603,1,RC0603\n")
     (proj / "build/fab/jlcpcb").mkdir(parents=True)
     (proj / "build/fab/jlcpcb/gerbers.zip").write_bytes(b"PK")
     (proj / "build/fab/jlcpcb/MANIFEST.json").write_text("{}")
@@ -154,7 +154,7 @@ def test_status_reports_lines_blockers_and_waivers(proj):
     (proj / "docs/decisions/0009-waive.md").write_text(
         "---\nid: D9\ntitle: Waive stock\nstatus: accepted\ndate: 2026-12-11\nwaives: [stock]\nrelease: v1.0.0-proto.3\n---\n\n## Decision\n\nx\n")
     commit(proj, "Waiver (#8)")
-    r = subprocess.run([sys.executable, "tools/status"], cwd=proj, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "./vibecad", "status"], cwd=proj, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     out = r.stdout
     assert "main: last v1.0.0-proto.2 (1.0 PROTO2)" in out
@@ -162,19 +162,19 @@ def test_status_reports_lines_blockers_and_waivers(proj):
     assert "Production fix (#7)" in out and "fixes here that main does not have" in out
     assert "the next build (v1.0.0-proto.3)" in out and "No," in out
     assert "D9 waives stock for v1.0.0-proto.3" in out
-    brief = subprocess.run([sys.executable, "tools/status", "--brief"], cwd=proj, capture_output=True, text=True).stdout
+    brief = subprocess.run([sys.executable, "./vibecad", "status", "--brief"], cwd=proj, capture_output=True, text=True).stdout
     assert 0 < len(brief) < len(out) and "Not checked here" not in brief
-    js = json.loads(subprocess.run([sys.executable, "tools/status", "--json"], cwd=proj, capture_output=True, text=True).stdout)
+    js = json.loads(subprocess.run([sys.executable, "./vibecad", "status", "--json"], cwd=proj, capture_output=True, text=True).stdout)
     assert js["next_tag"] == "v1.0.0-proto.3" and js["waivers"][0]["open"]
 
 
 def test_session_hook_and_workflows_are_in_the_template(proj):
     settings = json.loads((proj / ".claude/settings.json").read_text())
     cmd = settings["hooks"]["SessionStart"][0]["hooks"][0]["command"]
-    assert "tools/status" in cmd and "--brief" in cmd and cmd.endswith("|| true")
+    assert 'vibecad" status --brief' in cmd and cmd.endswith("|| true")
     import tomllib
     codex = tomllib.loads((proj / ".codex/config.toml").read_text())
-    assert "tools/status" in codex["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+    assert 'vibecad" status --brief' in codex["hooks"]["SessionStart"][0]["hooks"][0]["command"]
     assert codex["mcp_servers"]["pcbparts"]["url"].startswith("https://")
     for wf in ("release", "fab", "bom-refresh", "template-update"):
         text = (proj / f".github/workflows/{wf}.yml").read_text()
@@ -182,7 +182,7 @@ def test_session_hook_and_workflows_are_in_the_template(proj):
     rel = (proj / ".github/workflows/release.yml").read_text()
     assert "release package" in rel and "--prerelease" in rel and "--verify-tag" in rel
     for s in ("release", "status", "design-review", "pr-walkthrough"):
-        assert (proj / f".agents/skills/{s}/SKILL.md").read_text().startswith("---\nname: " + s)
+        assert (proj / f".claude/skills/{s}/SKILL.md").read_text().startswith("---\nname: " + s)
 
 
 def test_review_file_does_not_trigger_a_full_rebuild():
@@ -190,7 +190,7 @@ def test_review_file_does_not_trigger_a_full_rebuild():
 
     assert not any(changes.classify([".github/review.toml"]).values())
     assert all(changes.classify([".github/workflows/build.yml"]).values())
-    assert all(changes.classify(["tools/capabilities/jlcpcb.toml"]).values())
+    assert all(changes.classify([".vibecad/capabilities/jlcpcb.toml"]).values())
 
 
 # ---------------------------------------------------------------- release-rules.toml
@@ -242,8 +242,8 @@ def test_builtin_rule_scoped_to_a_later_stage_warns_before(proj):
 
 def test_bom_field_rule_runs_offline(proj):
     _rules(proj, '[[rule]]\nid = "manufacturer"\nkind = "bom-field"\nfrom = "proto"\nfield = "Manufacturer"\n')
-    (proj / "generated").mkdir(exist_ok=True)
-    (proj / "generated/bom.csv").write_text("Refs,Qty,MPN,Manufacturer\nU1,1,ABC123,\nR1,1,RC0402,Yageo\n")
+    (proj / "generated" / "electrical").mkdir(parents=True, exist_ok=True)
+    (proj / "generated/electrical/bom.csv").write_text("Refs,Qty,MPN,Manufacturer\nU1,1,ABC123,\nR1,1,RC0402,Yageo\n")
     commit(proj, "Rule and BOM")
     r = sh(proj, "release", "check", "v1.0.0-proto.2", "--no-rebuild", "--offline")
     assert "[error] manufacturer: U1 has no 'Manufacturer'" in r.stdout and "R1 has no" not in r.stdout

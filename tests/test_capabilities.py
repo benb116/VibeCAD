@@ -8,7 +8,7 @@ from conftest import ANSWER_SETS, overlay_example, render
 
 from vibecad import bomupload, capabilities, config, profiles
 
-BUILD = [sys.executable, "tools/build"]
+BUILD = [sys.executable, "./vibecad"]
 
 
 def sh(cwd, *args):
@@ -59,7 +59,7 @@ def test_rules_command_and_staleness(proj):
     assert "kicad_dru is missing" in r.stdout and "capabilities.md is missing" in r.stdout
     r = sh(proj, "rules")
     assert r.returncode == 0, r.stdout + r.stderr
-    dru = (proj / "electrical/widget.kicad_dru").read_text()
+    dru = (proj / "src/electrical/widget.kicad_dru").read_text()
     assert "JLCPCB standard-2layer" in dru
     guide = (proj / "docs/vendors/capabilities.md").read_text()
     assert "Board house: JLCPCB bare boards" in guide and "unverified" in guide and "Other board houses" in guide
@@ -68,12 +68,12 @@ def test_rules_command_and_staleness(proj):
     f = proj / "project.toml"
     f.write_text(f.read_text().replace('board_house = "jlcpcb"', 'board_house = "oshpark"'))
     sh(proj, "rules")
-    assert "OSH Park 2layer" in (proj / "electrical/widget.kicad_dru").read_text()
+    assert "OSH Park 2layer" in (proj / "src/electrical/widget.kicad_dru").read_text()
 
 
 def test_board_rules(proj):
     assert sh(proj, "check", "board-rules").returncode == 0
-    pcb = proj / "electrical/widget.kicad_pcb"
+    pcb = proj / "src/electrical/widget.kicad_pcb"
     text = pcb.read_text()
     pcb.write_text(text.replace("(end 140 130)", "(end 103 102)"))
     r = sh(proj, "check", "board-rules")
@@ -89,7 +89,7 @@ def test_board_rules(proj):
 
 def test_printability(proj):
     assert sh(proj, "check", "printability").returncode == 0
-    f = proj / "params/system.toml"
+    f = proj / "src/params/system.toml"
     f.write_text(f.read_text().replace("wall_mm = 2.0", "wall_mm = 0.8"))
     r = sh(proj, "check", "printability")
     assert r.returncode == 1 and "enclosure.wall_mm = 0.8 mm is thinner" in r.stdout
@@ -102,7 +102,7 @@ def test_printability(proj):
     r = sh(proj, "check", "printability")
     assert "part lid is 300.0 x 100.0 x 100.0 mm and does not fit" in r.stdout
     # a bigger printer in the data file is the fix
-    g = proj / "tools/capabilities/home-fdm.toml"
+    g = proj / ".vibecad/capabilities/home-fdm.toml"
     g.write_text(g.read_text().replace("[220, 220, 250]", "[400, 400, 400]"))
     assert sh(proj, "check", "printability").returncode == 0
 
@@ -133,8 +133,8 @@ def test_bom_upload_checks(tmp_path):
     _write(f, ["Qty"] + header[1:], [["1", "DK-1", "MPN1", "10k", "R1"]])
     assert "the profile says" in bomupload.check(tmp_path, step, f)[0].message
     # quantities must add up to the schematic BOM
-    (tmp_path / "generated").mkdir()
-    (tmp_path / "generated/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,R_0603,3,A\n")
+    (tmp_path / "generated" / "electrical").mkdir(parents=True)
+    (tmp_path / "generated/electrical/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,R_0603,3,A\n")
     _write(f, header, [["2", "DK-1", "MPN1", "10k", "R1,R2"]])
     out = bomupload.check(tmp_path, step, f)
     assert out and "add up to 2" in out[0].message and out[0].severity == "warning"

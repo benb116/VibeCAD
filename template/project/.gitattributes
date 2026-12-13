@@ -3,3 +3,4 @@ generated/** linguist-generated=true
 *.step binary
 *.stl binary
 *.png binary
+.vibecad/** linguist-vendored=true

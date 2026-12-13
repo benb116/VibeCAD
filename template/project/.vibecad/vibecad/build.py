@@ -1,0 +1,299 @@
+"""`./vibecad` entry point: the same commands locally and in CI (CI only calls these)."""
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+from . import agents, bot, budget, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, orders, outputs, release, release_rules, requirements, review
+from . import params as params_mod
+from .checks import kicad_params, pinmap
+from .sourcing import bom as bom_mod
+from .sourcing import library
+from .report import Finding, has_errors, print_findings
+
+CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review", "release-rules", "requirements", "budget", "orders", "agents")
+
+
+def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
+    findings: list[Finding] = []
+    for n in names:
+        if n == "kicad-params":
+            findings += kicad_params.check(root, params_mod.load(root))
+        elif n == "pins":
+            findings += pinmap.check(root, params_mod.load(root))
+        elif n == "decisions":
+            findings += decisions.lint(root)
+        elif n == "stale-outputs":
+            findings += outputs.check(root)
+        elif n == "bom":
+            findings += bom_mod.check_mpns(root, config.load(root).sourcing.require_mpn)
+        elif n == "features":
+            findings += mechanical.check_features(root)
+        elif n == "requirements":
+            findings += requirements.lint(root)
+        elif n == "orders":
+            findings += orders.check(root)
+        elif n == "agents":
+            findings += agents.check(root, config.load(root))
+        elif n == "budget":
+            findings += budget.check(root, config.load(root))
+        elif n == "review":
+            findings += review.check(root)
+        elif n == "release-rules":
+            findings += release_rules.check(root)
+        elif n == "board-rules":
+            findings += capabilities.check_board(root, config.load(root))
+        elif n == "printability":
+            findings += capabilities.check_printability(root, config.load(root), capabilities.part_sizes(root))
+        elif n == "fit":
+            if assemblies is None:
+                _, assemblies, f = mechanical.build_all(root)
+                findings += f
+            findings += fit.check(root, assemblies)
+        else:
+            raise SystemExit(f"unknown check {n!r}; known: {', '.join((*CHECKS, 'fit'))}")
+    return findings
+
+
+def run_evidence(root: Path, cfg, name: str) -> list[Finding]:
+    """One piece of evidence named in docs/requirements.md; RuntimeError if it cannot run here."""
+    if name in ("erc", "drc"):
+        try:
+            return [f for f in electrical.run(root, [name])]
+        except electrical.KiCadMissing as ex:
+            raise RuntimeError(f"kicad-cli not available: {ex}") from ex
+    if name == "firmware":
+        return firmware.run(root, cfg)
+    return run_checks(root, [name])
+
+
+def cmd_requirements(root: Path, cfg, a) -> int:
+    results, budgets = requirements.evaluate(root, cfg, lambda n: run_evidence(root, cfg, n))
+    md = requirements.markdown(results, budgets)
+    print(md or "no requirements in docs/requirements.md")
+    if a.append:
+        with open(a.append, "a") as f:
+            f.write("\n" + md + "\n")
+    if a.out:
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        a.out.write_text(md + "\n")
+    bad = [r.req.id for r in results if r.status == "fail"] + [f"budget:{k}" for k, b in budgets.items() if b.status == "fail"]
+    return 1 if bad else 0
+
+
+def cmd_docs(root: Path, force: bool, check_only: bool) -> list[Finding]:
+    if check_only:
+        return outputs.check(root)
+    outs = [o for o in outputs.load(root) if o.kind == "docs"]
+    manifest = outputs.read_manifest(root)
+    seen: set[str] = set()
+    findings: list[Finding] = []
+    for o in outs:
+        if not force and outputs.status(root, o, manifest) == "fresh":
+            continue
+        if o.run not in seen:
+            seen.add(o.run)
+            print(f"docs: {o.path}: {o.run}")
+            r = subprocess.run(o.run, shell=True, cwd=root)
+            if r.returncode:
+                findings.append(Finding("docs", f"`{o.run}` failed ({r.returncode})"))
+                continue
+        outputs.refresh(root, [o])
+    return findings
+
+
+def cmd_ci(root: Path, cfg, base: str | None, diff: bool) -> list[Finding]:
+    """What the Build workflow does, on this machine: the same commands, in the same order.
+
+    With --base REF only the disciplines that changed since REF are rebuilt (like CI's path filters);
+    without it everything is. The workflow's bot commit and the Pages preview are the only parts that need GitHub.
+    """
+    from . import visualdiff
+
+    findings = run_checks(root, ["decisions", "kicad-params"])
+    domains = changes.run(root, base, everything=base is None)
+    if domains["kicad"]:
+        findings += electrical.run(root)
+    if domains["mech"]:
+        parts, asms, f = mechanical.build_all(root)
+        mechanical.render_all(root, parts, asms)
+        findings += f + fit.check(root, asms)
+    if domains["firmware"]:
+        findings += firmware.run(root, cfg)
+    findings += cmd_docs(root, False, False)
+    findings += run_checks(root, list(CHECKS))
+    if diff and base:
+        visualdiff.run(root, base, root / "build" / "site", "")
+        print("ci: visual diff in build/site/ (python3 -m http.server -d build/site)")
+    return findings
+
+
+def cmd_release(root: Path, cfg, a) -> int:
+    if a.action == "changelog":
+        print(release.changelog(root, a.ref))
+        return 0
+    if not a.tag:
+        print(f"release {a.action} needs a tag, e.g. v1.0.0-proto.1", file=sys.stderr)
+        return 2
+    if a.action == "notes":
+        print(release.notes(root, a.tag, a.ref))
+        return 0
+    res = None
+    if a.action == "check" or a.action == "package":
+        res = release.verify(root, cfg, a.tag, a.ref, run_checks=run_checks, online=not a.offline, rebuild=not a.no_rebuild)
+        print_findings(res.findings)
+        if not res.ok:
+            print(f"release {a.tag}: refused ({sum(f.severity == 'error' for f in res.findings)} problem(s))")
+            return 1
+        print(f"release {a.tag}: all guarantees hold" + (f" ({len(res.waived)} waived)" if res.waived else ""))
+    if a.action == "package":
+        out = release.package(root, cfg, a.tag, res, a.ref)
+        print(f"release {a.tag}: package in {out.relative_to(root)}/")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="vibecad")
+    ap.add_argument("--root", type=Path, default=None)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    e = sub.add_parser("electrical")
+    e.add_argument("--only", nargs="+", choices=electrical.STEPS)
+    m = sub.add_parser("mechanical")
+    m.add_argument("--render", action="store_true")
+    m.add_argument("--force", action="store_true")
+    m.add_argument("--no-check", action="store_true")
+    sub.add_parser("firmware")
+    sub.add_parser("decisions")
+    st = sub.add_parser("status", help="change and release status: what is unreleased on each line, and whether the next release would pass")
+    st.add_argument("--brief", action="store_true", help="short form, for the session-start hook")
+    st.add_argument("--json", action="store_true")
+    st.add_argument("--for", dest="tag", metavar="TAG", help="check against this tag instead of the next build of the current stage")
+    d = sub.add_parser("docs")
+    d.add_argument("--force", action="store_true")
+    d.add_argument("--check", action="store_true", help="only report stale outputs")
+    f = sub.add_parser("fab")
+    f.add_argument("--for", dest="profiles", action="append", metavar="PROFILE",
+                   help="profile to build (repeatable); default: [fab] packages in project.toml, else implied by your choices")
+    f.add_argument("--list", action="store_true", help="list available profiles")
+    c = sub.add_parser("check")
+    c.add_argument("names", nargs="*")
+    sub.add_parser("all")
+    ci = sub.add_parser("ci", help="everything the Build workflow runs, locally: checks, the builds that changed, outputs, all checks")
+    ci.add_argument("--base", help="git ref to compare against (e.g. origin/main): rebuild only what changed since; default: everything")
+    ci.add_argument("--diff", action="store_true", help="with --base: also build the visual diff and viewer into build/site/")
+    sub.add_parser("add-board", help="add the blank KiCad project (src/electrical/) to a project that started without a custom board")
+    sub.add_parser("orders", help="orders and shipments from docs/orders.toml: status table and spend")
+    sub.add_parser("rules", help="write src/electrical/<project>.kicad_dru and docs/vendors/capabilities.md from .vibecad/capabilities/*.toml")
+    sub.add_parser("bom-refresh", help="look up stock, price and lifecycle at the configured distributors (needs network; keys per docs/vendors/sourcing.md)")
+    pi = sub.add_parser("part-import", help="import symbol, footprint and 3D model into src/electrical/lib by LCSC number")
+    pi.add_argument("lcsc_id")
+    sub.add_parser("mcp", help="same as `agents` (kept for older notes)")
+    sub.add_parser("agents", help="write the files of the agent harnesses chosen in project.toml [agents] (skills, MCP servers, hooks) from .vibecad/skills and sourcing.mcp")
+    ch = sub.add_parser("changes", help="print which domains changed (for CI)")
+    ch.add_argument("--base")
+    ch.add_argument("--all", action="store_true")
+    v = sub.add_parser("viewer", help="static 3D viewer of every part and assembly (STEP to glTF)")
+    v.add_argument("--out", type=Path, default=Path("build/site"))
+    df = sub.add_parser("diff", help="visual diff against a base revision: 2-3 images, tables, and the viewer with before/after")
+    df.add_argument("--base", required=True, help="git ref to compare against")
+    df.add_argument("--out", type=Path, default=Path("build/site"))
+    df.add_argument("--url-base", default="", help="URL prefix of the published output, for links in summary.md")
+    r = sub.add_parser("release", help="release guarantees, notes and package for a version tag (docs/change-and-release.md)")
+    r.add_argument("action", choices=["check", "notes", "package", "changelog"])
+    r.add_argument("tag", nargs="?", help="version tag, e.g. v1.0.0-proto.2")
+    r.add_argument("--ref", default="HEAD", help="commit the release is built from")
+    r.add_argument("--offline", action="store_true", help="check: skip the stock lookup (never for a real release)")
+    r.add_argument("--no-rebuild", action="store_true", help="check: only the git and output-staleness rules, no rebuild")
+    q = sub.add_parser("requirements", help="traceability: pass/fail/manual/open per requirement, plus mass and cost budgets (runs the checks they name)")
+    q.add_argument("--out", type=Path, help="write the markdown here")
+    q.add_argument("--append", type=Path, help="append the markdown to this file (the PR comment body)")
+    sub.add_parser("bot", help="commit regenerated documentation outputs (CI)")
+    a = ap.parse_args(argv)
+
+    try:
+        root = config.find_root(a.root)
+        cfg = config.load(root)
+        params_mod.load(root)  # validate early
+    except (config.ConfigError, params_mod.ParamsError) as ex:
+        print(ex, file=sys.stderr)
+        return 2
+
+    findings: list[Finding] = []
+    try:
+        if a.cmd == "status":
+            from . import status
+
+            s = status.gather(root, run_checks, a.tag)
+            print(status.to_json(s) if a.json else status.render(s, a.brief), end="")
+        elif a.cmd == "electrical":
+            findings = electrical.run(root, a.only)
+        elif a.cmd == "mechanical":
+            parts, asms, findings = mechanical.build_all(root, force=a.force)
+            if a.render:
+                mechanical.render_all(root, parts, asms)
+            if not a.no_check:
+                findings += fit.check(root, asms)
+        elif a.cmd == "firmware":
+            findings = firmware.run(root, cfg)
+        elif a.cmd == "decisions":
+            print(f"wrote {decisions.write_index(root).relative_to(root)}")
+            findings = decisions.lint(root)
+        elif a.cmd == "docs":
+            findings = cmd_docs(root, a.force, a.check)
+        elif a.cmd == "fab":
+            if a.list:
+                fab.list_profiles(cfg)
+            else:
+                findings = fab.run(root, cfg, a.profiles)
+        elif a.cmd == "rules":
+            try:
+                for p in capabilities.write(root, cfg):
+                    print(f"wrote {p.relative_to(root)}")
+            except capabilities.CapabilityError as ex:
+                findings = [Finding("rules", str(ex))]
+        elif a.cmd == "bom-refresh":
+            findings = bom_mod.refresh(root, cfg)
+        elif a.cmd == "part-import":
+            for line in library.import_lcsc(root, a.lcsc_id):
+                print(line)
+        elif a.cmd == "add-board":
+            for line in electrical.add_board(root):
+                print(line)
+        elif a.cmd == "orders":
+            print(orders.table(root, cfg))
+            findings = orders.check(root)
+        elif a.cmd in ("mcp", "agents"):
+            print("wrote: " + (", ".join(agents.sync(root, cfg)) or "nothing to change"))
+        elif a.cmd == "check":
+            findings = run_checks(root, a.names or list(CHECKS))
+        elif a.cmd == "changes":
+            for k, v in changes.run(root, a.base, a.all).items():
+                print(f"{k}={'true' if v else 'false'}")
+        elif a.cmd == "viewer":
+            from . import viewer  # imported here: needs numpy, which `./vibecad docs` etc. do not
+
+            viewer.run(root, root / a.out)
+        elif a.cmd == "diff":
+            from . import visualdiff
+
+            visualdiff.run(root, a.base, root / a.out, a.url_base)
+        elif a.cmd == "release":
+            return cmd_release(root, cfg, a)
+        elif a.cmd == "requirements":
+            return cmd_requirements(root, cfg, a)
+        elif a.cmd == "bot":
+            return bot.main(root)
+        elif a.cmd == "ci":
+            findings = cmd_ci(root, cfg, a.base, a.diff)
+        elif a.cmd == "all":
+            findings = electrical.run(root)
+            findings += cmd_docs(root, True, False)
+            findings += firmware.run(root, cfg)
+            findings += run_checks(root, list(CHECKS))
+    except electrical.KiCadMissing as ex:
+        print(ex, file=sys.stderr)
+        return 2
+    print_findings(findings)
+    return 1 if has_errors(findings) else 0

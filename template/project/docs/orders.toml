@@ -1,6 +1,6 @@
 # Orders and shipments: one [[order]] per purchase. Ask Claude to add or update lines ("I ordered the boards
-# from JLCPCB, tracking is ..."). `tools/build orders` prints the table and what has been spent;
-# `tools/build check orders` lints the file. Statuses: planned ordered shipped delivered cancelled returned.
+# from JLCPCB, tracking is ..."). `./vibecad orders` prints the table and what has been spent;
+# `./vibecad check orders` lints the file. Statuses: planned ordered shipped delivered cancelled returned.
 # total_usd includes shipping and tax. Use `release` to say which release tag the order builds.
 
 # [[order]]

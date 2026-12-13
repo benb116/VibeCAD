@@ -6,11 +6,14 @@ description = ""                # what you want to design and build; /new-projec
 autonomy = "guided"             # guided (explain, ask before each decision) | balanced | autonomous (decide, report after)
 commits = "ask"                 # ask (never commit unless told) | checkpoints (commit at agreed milestones) | auto (commit as it works)
 
+[agents]
+harnesses = [[ agent_harnesses | tojson ]]    # claude | codex | gemini | other: only these agents' files are generated (`./vibecad agents`)
+
 [mechanical]
 backend = "build123d"           # build123d (default) | freecad | hybrid
 
 [electrical]
-tool = "[[ 'kicad' if has_pcb else 'none' ]]"             # kicad | none (no custom board: electrical/ is absent)
+tool = "[[ 'kicad' if has_pcb else 'none' ]]"             # kicad | none (no custom board: src/electrical/ is absent)
 board_house = "[[ board_house ]]"
 assembly = "hand"               # hand | jlcpcb-pcba | pcbway-assembly
 
@@ -22,12 +25,12 @@ distributors = [[ distributors | tojson ]]
 print_service = "[[ print_service ]]"
 # cost_target_usd = 25
 # build_quantity = 1             # boards per order, for stock and price checks
-# require_mpn = true             # BOM lines without an MPN fail `tools/build check` (turn on before the first order)
-mcp = ["pcbparts"]               # supplier MCP servers in .mcp.json and .codex/config.toml: pcbparts | partuno | nexar (`tools/build agents` rewrites them)
+# require_mpn = true             # BOM lines without an MPN fail `./vibecad check` (turn on before the first order)
+mcp = ["pcbparts"]               # supplier MCP servers in .mcp.json and .codex/config.toml: pcbparts | partuno | nexar (`./vibecad agents` rewrites them)
 
 [fab]
-# Packages `tools/build fab` builds into build/fab/<name>/ and releases attach. Empty means what the
-# choices above imply (board house, a BOM per distributor, print service). See `tools/build fab --list`.
+# Packages `./vibecad fab` builds into build/fab/<name>/ and releases attach. Empty means what the
+# choices above imply (board house, a BOM per distributor, print service). See `./vibecad fab --list`.
 # Examples: ["jlcpcb-pcba", "digikey-bom", "jlc3dp"] or ["oshpark", "mouser-bom"].
 packages = []
 

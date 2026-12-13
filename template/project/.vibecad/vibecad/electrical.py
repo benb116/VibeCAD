@@ -1,0 +1,95 @@
+"""Electrical build with kicad-cli (KiCad 9): ERC, DRC, schematic PDF, BOM, board STEP, renders."""
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+
+from . import layout
+from . import kicad_reports
+from .report import Finding
+
+NAME = "electrical"
+STEPS = ("erc", "drc", "schematic-pdf", "bom", "board-step", "renders")
+BOM_FIELDS = "Reference,Value,Footprint,${QUANTITY},MPN"
+BOM_LABELS = "Refs,Value,Footprint,Qty,MPN"
+BOM_GROUP = "Value,Footprint,MPN"
+
+
+class KiCadMissing(Exception):
+    pass
+
+
+def kicad_cli() -> str:
+    exe = shutil.which("kicad-cli")
+    if not exe:
+        raise KiCadMissing("kicad-cli not found. Run inside the dev container (see docs/dev-environment.md).")
+    return exe
+
+
+def _run(cmd: list[str], allow_fail=False) -> int:
+    print("+", " ".join(cmd))
+    r = subprocess.run(cmd)
+    if r.returncode and not allow_fail:
+        raise SystemExit(f"command failed ({r.returncode}): {cmd[0]} {cmd[1]} {cmd[2]}")
+    return r.returncode
+
+
+def project_files(root: Path) -> tuple[Path, Path]:
+    pcb = next(iter(sorted((layout.electrical(root)).glob("*.kicad_pcb"))), None)
+    sch = next(iter(sorted((layout.electrical(root)).glob("*.kicad_sch"))), None)
+    if pcb is None or sch is None:
+        raise SystemExit("src/electrical/ needs a .kicad_sch and a .kicad_pcb")
+    return sch, pcb
+
+
+def add_board(root: Path) -> list[str]:
+    """Add the blank KiCad project (from .vibecad/scaffold/electrical) and switch `[electrical] tool` to kicad."""
+    import re
+    import shutil
+
+    src, dst = layout.HOME / "scaffold" / "electrical", layout.electrical(root)
+    if dst.exists():
+        raise SystemExit("src/electrical/ already exists; nothing to add")
+    if not src.is_dir():
+        raise SystemExit(".vibecad/scaffold/electrical is missing; run `copier update` or copy it from the template")
+    shutil.copytree(src, dst)
+    pt = root / "project.toml"
+    text = pt.read_text()
+    new = re.sub(r'(?m)^(tool\s*=\s*)"none"', r'\1"kicad"', text, count=1)
+    pt.write_text(new)
+    return [f"added {dst.relative_to(root)}/ and set [electrical] tool = \"kicad\" in project.toml",
+            "next: set board size in src/params/system.toml [board], then `./vibecad docs` and `./vibecad check`"]
+
+
+def run(root: Path, only: list[str] | None = None) -> list[Finding]:
+    only = only or list(STEPS)
+    if not (layout.electrical(root)).is_dir():
+        print("electrical: no src/electrical/ directory (project has no custom board), skipped")
+        return []
+    exe = kicad_cli()
+    sch, pcb = project_files(root)
+    gen = root / "generated" / "electrical"
+    rep = root / "build" / "electrical"
+    gen.mkdir(parents=True, exist_ok=True)
+    rep.mkdir(parents=True, exist_ok=True)
+    findings: list[Finding] = []
+    if "erc" in only:
+        _run([exe, "sch", "erc", "--format", "json", "--severity-all", "-o", str(rep / "erc.json"), str(sch)], True)
+        findings += kicad_reports.check_file("erc", rep / "erc.json", root)
+    if "drc" in only:
+        _run([exe, "pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",
+              "-o", str(rep / "drc.json"), str(pcb)], True)
+        findings += kicad_reports.check_file("drc", rep / "drc.json", root)
+    if "schematic-pdf" in only:
+        _run([exe, "sch", "export", "pdf", "-o", str(gen / "schematic.pdf"), str(sch)])
+    if "bom" in only:
+        _run([exe, "sch", "export", "bom", "--fields", BOM_FIELDS, "--labels", BOM_LABELS,
+              "--group-by", BOM_GROUP, "--sort-field", "Reference", "-o", str(gen / "bom.csv"), str(sch)])
+    if "board-step" in only:
+        _run([exe, "pcb", "export", "step", "--force", "--subst-models", "-o", str(gen / "board.step"), str(pcb)])
+    if "renders" in only:
+        for side in ("top", "bottom"):
+            _run([exe, "pcb", "render", "--side", side, "--quality", "basic", "--width", "1000", "--height", "1000",
+                  "-o", str(gen / f"board_{side}.png"), str(pcb)])
+    return findings

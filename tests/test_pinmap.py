@@ -51,7 +51,7 @@ def test_firmware_sources(tmp_path):
     p = project(tmp_path)
     prm = params_mod.load(p)
     assert pinmap.check(p, prm, nodes=[]) == []
-    (p / "firmware" / "src" / "x.c").write_text("int a = PIN_BUZZER;\n")
+    (p / "src" / "firmware" / "src" / "x.c").write_text("int a = PIN_BUZZER;\n")
     m = msgs(pinmap.check(p, prm, nodes=[]))
     assert any("PIN_BUZZER" in x for x in m)
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
-TOOLS = REPO / "template" / "project" / "tools"
+TOOLS = REPO / "template" / "project" / ".vibecad"
 sys.path.insert(0, str(TOOLS))
 
 ANSWER_SETS = {

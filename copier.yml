@@ -1,5 +1,6 @@
 # VibeCAD project template. Needs Copier >= 9.4 installed (pipx install copier, or pip install copier).
 # Use:  copier copy gh:benb116/VibeCAD my-project   (see docs/template-structure.md)
+# Layout: src/ is the engineer's (mechanical, electrical, firmware, params); .vibecad/ is the template's; ./vibecad is the entry point.
 _subdirectory: template/project
 _templates_suffix: .jinja
 _envops:
@@ -10,7 +11,7 @@ _message_after_copy: |
   Project "[[ project_name ]]" created in [[ _copier_conf.dst_path ]].
   Next: git init, commit, push, then open Claude Code and run /new-project.
   Then do the one-time GitHub setup in README.md ("After generating"): Pages, Actions permissions, secrets.
-  Every choice is a starting point: change it later in project.toml (see docs/template/update.md).
+  Every choice is a starting point: change it later in project.toml (see .vibecad/docs/update.md).
 
 project_name:
   type: str
@@ -33,6 +34,13 @@ board_house:
   default: jlcpcb
   when: "[[ has_pcb ]]"
 
+agent_harnesses:
+  type: str
+  multiselect: true
+  help: Coding agents you use (only their folders and files are created; change later in project.toml [agents], then run ./vibecad agents). "other" is any agent that reads AGENTS.md and .agents/skills (Cursor, Copilot, OpenCode, ...)
+  choices: [claude, codex, gemini, other]
+  default: [claude]
+
 distributors:
   type: str
   multiselect: true
@@ -53,8 +61,11 @@ firmware_toolchain:
   default: platformio
 
 _tasks:
-  - command: "rm -rf electrical generated/images/board* generated/board*"
+  - command: "rm -rf src/electrical generated/electrical"
     when: "[[ not has_pcb and _copier_operation == 'copy' ]]"
+  # Writes the files of the chosen agent harnesses (skills, hooks, MCP servers) from .vibecad/skills and project.toml.
+  # Needs Python 3.11+; if it cannot run here, run `./vibecad agents` in the project.
+  - command: "'[[ _copier_python ]]' vibecad agents || echo 'Could not run ./vibecad agents: run it in the project.'"
 
 dev_image:
   type: str

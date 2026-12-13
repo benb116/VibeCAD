@@ -1,5 +1,7 @@
 # Tooling plan
 
+> Paths in this plan (`tools/build`, `electrical/`, `docs/overview/`) are from before the `src/` layout: today the tooling is `./vibecad` and `.vibecad/`, and the design is in `src/`. See [template-structure.md](template-structure.md).
+
 What has to be built to make the vision real, and in what order. The goal of the first stretch is narrow: **start a new dogfood project from the template and carry it to its first tagged prototype.** Everything else waits until that project shows it's needed.
 
 The plan has two parts: the full map of tooling we could build (thinking big), then one ordered list split into **Now**, **Next** and **Later**.

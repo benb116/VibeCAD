@@ -21,8 +21,8 @@ def test_link_only_distributors_have_no_provider():
 
 
 def project(tmp_path, text=BOM):
-    (tmp_path / "generated").mkdir()
-    (tmp_path / "generated" / "bom.csv").write_text(text)
+    (tmp_path / "generated" / "electrical").mkdir(parents=True)
+    (tmp_path / "generated" / "electrical" / "bom.csv").write_text(text)
     return tmp_path
 
 
@@ -102,9 +102,9 @@ def test_mcp_render_and_template_file(tmp_path):
     assert mcp.render(["pcbparts"])["mcpServers"]["pcbparts"]["url"].startswith("https://")
     cfgd = mcp.render(["partuno"])["mcpServers"]["partuno"]
     assert cfgd["env"]["MOUSER_API_KEY"] == "${MOUSER_API_KEY}"  # reference, never a value
-    from conftest import REPO
-    shipped = json.loads((REPO / "template/project/.mcp.json").read_text())
-    assert shipped == mcp.render(["pcbparts"])
+    from conftest import ANSWER_SETS, render
+    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "agent_harnesses": ["claude"]})
+    assert json.loads((dst / ".mcp.json").read_text()) == mcp.render(["pcbparts"])
     import tomllib
     from vibecad import agents
     toml = tomllib.loads(agents.codex_config(["pcbparts", "partuno"]))["mcp_servers"]
@@ -113,7 +113,7 @@ def test_mcp_render_and_template_file(tmp_path):
 
 
 def test_library_import(tmp_path):
-    (tmp_path / "electrical").mkdir()
+    (tmp_path / "src" / "electrical").mkdir(parents=True)
     calls = []
 
     def runner(cmd):
@@ -123,9 +123,9 @@ def test_library_import(tmp_path):
     library.import_lcsc(tmp_path, "c2040", runner)
     library.import_lcsc(tmp_path, "C2040", runner)  # idempotent
     assert "--lcsc_id=C2040" in calls[0]
-    fp = (tmp_path / "electrical/fp-lib-table").read_text()
+    fp = (tmp_path / "src/electrical/fp-lib-table").read_text()
     assert fp.count('(name "easyeda")') == 1 and "${KIPRJMOD}/lib/easyeda.pretty" in fp
-    assert (tmp_path / "electrical/lib/parts.md").read_text().count("| C2040 |") == 1
+    assert (tmp_path / "src/electrical/lib/parts.md").read_text().count("| C2040 |") == 1
     with pytest.raises(SystemExit):
         library.import_lcsc(tmp_path, "foo", runner)
 

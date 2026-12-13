@@ -1,0 +1,18 @@
+title = "OSH Park boards"
+vendor = "OSH Park"
+kind = "board"
+upload = "Upload the .kicad_pcb at oshpark.com (it makes the Gerbers from the saved plot settings), or gerbers.zip."
+
+# OSH Park recommends uploading the KiCad board itself; the Gerbers are there as a fallback and to inspect.
+[[steps]]
+type = "copy"
+src = "src/electrical/*.kicad_pcb"
+dir = "board"
+[[steps]]
+type = "gerbers"
+[[steps]]
+type = "drill"
+separate_th = false
+
+[zips]
+"gerbers.zip" = ["gerbers"]

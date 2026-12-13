@@ -19,8 +19,8 @@ def test_pins_are_strings():
 
 def test_attribute_access(tmp_path):
     (tmp_path / "project.toml").write_text('[project]\nname="x"\n')
-    (tmp_path / "params").mkdir()
-    (tmp_path / "params" / "system.toml").write_text("[board]\nwidth_mm = 40.0\nholes_mm = [[1, 2]]\n")
+    (tmp_path / "src" / "params").mkdir(parents=True)
+    (tmp_path / "src" / "params" / "system.toml").write_text("[board]\nwidth_mm = 40.0\nholes_mm = [[1, 2]]\n")
     p = params.load(tmp_path)
     assert p.board.width_mm == 40.0 and p.board["holes_mm"] == [[1, 2]]
     with pytest.raises(AttributeError):
@@ -30,7 +30,7 @@ def test_attribute_access(tmp_path):
 
 
 def test_vendor_params(tmp_path):
-    (tmp_path / "params").mkdir()
+    (tmp_path / "src" / "params").mkdir(parents=True)
     (tmp_path / "vendor" / "motor" / "params").mkdir(parents=True)
     (tmp_path / "vendor" / "motor" / "params" / "system.toml").write_text("[shaft]\nd_mm = 5.0\n")
     assert params.load(tmp_path).vendor.motor.shaft.d_mm == 5.0

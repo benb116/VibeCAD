@@ -9,16 +9,28 @@ _One-line description._
 | Electrical | not started |
 | Firmware | not started |
 
-Built with the [VibeCAD](https://github.com/benb116/VibeCAD) template. Start with `docs/requirements.md` and `docs/decisions/`.
+Built with the [VibeCAD](https://github.com/benb116/VibeCAD) template. Start with `docs/requirements.md`, `docs/architecture.md` and `docs/decisions/`.
+
+## Where things are
+
+| Folder | What | Who edits it |
+| --- | --- | --- |
+| `src/` | `mechanical/`, `electrical/`, `firmware/`, `params/` (shared parameters): the design. Each has a `README.md`. | you and the agent |
+| `docs/` | requirements, decisions, studies, bench notes, vendor guides, architecture, next steps | you and the agent |
+| `generated/` | committed outputs, by discipline (`electrical/`, `mechanical/`), rebuilt by CI's bot | tools only |
+| `build/` | everything else generated (git-ignored) | tools only |
+| `.vibecad/` | the template's tooling, skills, vendor profiles and docs | `copier update` only |
+| `vibecad` | the one command: `./vibecad --help` | |
 
 ## Build
 
 ```sh
-tools/build all            # everything, same as CI
-tools/build check          # decision lint, KiCad vs params, stale outputs
-tools/build mechanical --render
-tools/build electrical
-tools/build firmware
+./vibecad ci --base origin/main   # what CI runs, locally, for what changed (omit --base: everything)
+./vibecad all            # everything
+./vibecad check          # decision lint, KiCad vs params, stale outputs
+./vibecad mechanical --render
+./vibecad electrical
+./vibecad firmware
 ```
 
 ## After generating (one-time GitHub setup)
@@ -27,9 +39,9 @@ tools/build firmware
 2. **Pages** (for the PR viewer and visual diff): Settings > Pages > deploy from branch `gh-pages` (the branch appears after the first Build run on `main`). Pages sites are public even for private repos unless your organisation has private Pages.
 3. **Actions permissions:** Settings > Actions > General > Workflow permissions: read and write, and allow Actions to create pull requests if you want. Releases, the bot's "Regenerate outputs" commit and the weekly Template update PR need it (the "create pull requests" box is required for that PR).
 4. **Secrets** (only if you use distributors): `DIGIKEY_CLIENT_ID`, `DIGIKEY_CLIENT_SECRET`, `MOUSER_API_KEY`, as repository secrets. Without them the release stock rule fails because parts cannot be checked. See `docs/vendors/sourcing.md`.
-5. **Optional, `BOT_TOKEN`:** a fine-grained PAT (Contents: read/write on this repo) saved as the secret `BOT_TOKEN`, or a GitHub App (`BOT_APP_ID` variable, `BOT_APP_PRIVATE_KEY` secret), so the bot's commit starts follow-up runs without "approve and run". Also lets the weekly **Template update** PR start CI, and is required if an update changes `.github/workflows/`. Without it everything else still works. See `docs/template/update.md`.
+5. **Optional, `BOT_TOKEN`:** a fine-grained PAT (Contents: read/write on this repo) saved as the secret `BOT_TOKEN`, or a GitHub App (`BOT_APP_ID` variable, `BOT_APP_PRIVATE_KEY` secret), so the bot's commit starts follow-up runs without "approve and run". Also lets the weekly **Template update** PR start CI, and is required if an update changes `.github/workflows/`. Without it everything else still works. See `.vibecad/docs/update.md`.
 6. **Branch protection** (optional): require the `checks` status on `main`.
 
-Template maintenance (updating from the template, its changelog) is under `docs/template/`; everything else in `docs/` is about your project.
+Template maintenance (updating from the template, its changelog) is under `.vibecad/docs/`; everything else in `docs/` is about your project.
 
-Run these inside the dev container (`.devcontainer/`), which has KiCad, build123d and PlatformIO pinned.
+Everything CI does is one of these commands, so it runs locally with the standard tools underneath (KiCad's `kicad-cli`, build123d, PlatformIO, gcc). The dev container (`.devcontainer/`) is the easiest way to get them pinned, not a requirement: see `docs/dev-environment.md`.

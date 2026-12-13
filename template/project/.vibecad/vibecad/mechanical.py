@@ -1,0 +1,219 @@
+"""Mechanical build: every part in src/mechanical/parts/*.py and assembly in src/mechanical/assemblies/*.py.
+
+A part module defines ``build()`` returning a build123d shape. An assembly module defines
+``build(ctx)`` returning ``{name: shape}`` in one shared frame; ``ctx.part(name)`` gives a
+built part and ``ctx.board`` the board STEP from the electrical build (or None).
+"""
+from __future__ import annotations
+
+import ast
+import hashlib
+import importlib.util
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+from . import layout
+from .report import Finding
+
+NAME = "mechanical"
+BOARD_STEP = "generated/electrical/board.step"
+
+
+def _sys_path(root: Path):
+    for p in (layout.HOME, layout.mechanical(root)):  # layout.HOME holds params.py (`import params`)
+        if str(p) not in sys.path:
+            sys.path.insert(0, str(p))
+
+
+def _load_module(path: Path, prefix: str):
+    spec = importlib.util.spec_from_file_location(f"{prefix}_{path.stem}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _key(root: Path, src: Path, extra: list[Path]) -> str:
+    h = hashlib.sha256()
+    for f in [src, layout.params_file(root), *extra]:
+        if f.exists():
+            h.update(f.read_bytes())
+    return h.hexdigest()
+
+
+class Context:
+    def __init__(self, root: Path, parts: dict):
+        self.root, self._parts = root, parts
+        b = root / BOARD_STEP
+        self.board = None
+        if b.exists():
+            from build123d import import_step
+
+            board = import_step(str(b))
+            bb = board.bounding_box()
+            # Normalised frame: board's min corner at the origin, bottom face at z = 0.
+            from build123d import Pos
+
+            self.board = Pos(-bb.min.X, -bb.min.Y, -bb.min.Z) * board
+
+    def part(self, name: str):
+        return self._parts[name]
+
+
+def part_files(root: Path) -> list[Path]:
+    return sorted(p for p in (layout.mechanical(root) / "parts").glob("*.py") if not p.name.startswith("_"))
+
+
+def assembly_files(root: Path) -> list[Path]:
+    return sorted(p for p in (layout.mechanical(root) / "assemblies").glob("*.py") if not p.name.startswith("_"))
+
+
+def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, list[Finding]]:
+    """Returns (parts, assemblies, findings). Parts are exported to build/mechanical/ and cached."""
+    from build123d import export_step, export_stl
+
+    _sys_path(root)
+    out = root / "build" / "mechanical"
+    cache = root / "build" / ".cache" / "mechanical"
+    out.mkdir(parents=True, exist_ok=True)
+    cache.mkdir(parents=True, exist_ok=True)
+    parts: dict = {}
+    findings: list[Finding] = []
+    for f in part_files(root):
+        name = f.stem
+        key = _key(root, f, [])
+        stamp = cache / f"{name}.json"
+        step, stl = out / f"{name}.step", out / f"{name}.stl"
+        mod = _load_module(f, "part")
+        if not hasattr(mod, "build"):
+            findings.append(Finding(NAME, f"{f.relative_to(root)} has no build()"))
+            continue
+        cached = (not force and step.exists() and stl.exists() and stamp.exists()
+                  and json.loads(stamp.read_text()).get("key") == key)
+        if cached:
+            from build123d import import_step
+
+            parts[name] = import_step(str(step))
+            log(f"mechanical: {name} (cached)")
+            continue
+        shape = mod.build()
+        export_step(shape, str(step))
+        export_stl(shape, str(stl))
+        stamp.write_text(json.dumps({"key": key}))
+        parts[name] = shape
+        log(f"mechanical: {name} built")
+    ctx = Context(root, parts)
+    assemblies: dict = {}
+    for f in assembly_files(root):
+        mod = _load_module(f, "assembly")
+        shapes = mod.build(ctx)
+        assemblies[f.stem] = shapes
+        from build123d import Compound
+
+        export_step(Compound(children=[s for s in shapes.values()]), str(out / f"{f.stem}.step"))
+        # One STEP per node, named by its key, so diffs and the viewer can match nodes across revisions.
+        nodes = out / "assemblies" / f.stem
+        shutil.rmtree(nodes, ignore_errors=True)
+        nodes.mkdir(parents=True)
+        for key, shape in shapes.items():
+            export_step(shape, str(nodes / f"{key}.step"))
+        log(f"mechanical: assembly {f.stem} built")
+    return parts, assemblies, findings
+
+
+def render_all(root: Path, parts: dict, assemblies: dict, log=print) -> None:
+    from .render import render
+
+    out = root / "generated" / "mechanical"
+    for name, shape in parts.items():
+        render({name: shape}, out / f"{name}.png")
+        log(f"render: {name}")
+    for name, shapes in assemblies.items():
+        render(shapes, out / f"assembly-{name}.png")
+        log(f"render: assembly {name}")
+
+
+# ---------------------------------------------------------------- named features
+
+def declared_features(doc: str | None, part: str) -> list[str]:
+    """Feature names in the design-intent note's `Features:` paragraph: tokens like `lid.snap_rib` that start with the part name."""
+    if not doc:
+        return []
+    names: list[str] = []
+    grab = False
+    for line in doc.splitlines():
+        s = line.strip()
+        if s.startswith("Features:"):
+            grab, s = True, s[len("Features:"):]
+        elif not s or re.match(r"^[A-Z][\w ]*:", s):
+            grab = False
+        if grab:
+            names += re.findall(rf"\b{re.escape(part)}\.[a-z][a-z0-9_]*\b", s)
+    return list(dict.fromkeys(names))
+
+
+def _features_keys(tree: ast.Module) -> list[str] | None:
+    """String keys of the dict that `features()` returns, when it is a literal; None when it cannot be read statically."""
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "features":
+            for r in ast.walk(node):
+                if isinstance(r, ast.Return) and isinstance(r.value, ast.Dict):
+                    keys = [k.value for k in r.value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+                    if len(keys) == len(r.value.keys):
+                        return keys
+            return None
+    return []  # no features(): empty, but present
+
+
+def has_features_function(tree: ast.Module) -> bool:
+    return any(isinstance(n, ast.FunctionDef) and n.name == "features" for n in tree.body)
+
+
+def check_features(root: Path) -> list[Finding]:
+    """The design-intent convention, offline (no CAD kernel): every part has an intent note; the features it names
+    (`Features: lid.snap_rib, ...`) exist in `features()` so the viewer can highlight them, and the other way round."""
+    out: list[Finding] = []
+    for f in part_files(root):
+        rel = f.relative_to(root)
+        tree = ast.parse(f.read_text())
+        doc = ast.get_docstring(tree)
+        if not doc:
+            out.append(Finding("features", f"{rel} has no design-intent note (module docstring: what the part does, its features, what drives them)", "warning"))
+            continue
+        declared = declared_features(doc, f.stem)
+        keys = _features_keys(tree) if has_features_function(tree) else None
+        if declared and not has_features_function(tree):
+            out.append(Finding("features", f"{rel} names features ({', '.join(declared)}) but has no features(): "
+                               "add `def features(): return {name: shape}` so the viewer can highlight them", "warning"))
+        elif keys is not None:
+            for k in keys:
+                if not k.startswith(f"{f.stem}."):
+                    out.append(Finding("features", f"{rel}: feature {k!r} should be named {f.stem}.<feature>", "warning"))
+            for n in declared:
+                if n not in keys:
+                    out.append(Finding("features", f"{rel}: the note names {n} but features() does not return it", "warning"))
+            for k in keys:
+                if k not in declared:
+                    out.append(Finding("features", f"{rel}: features() returns {k} but the note's `Features:` line does not name it", "warning"))
+    return out
+
+
+def load_features(root: Path, log=print) -> dict[str, dict]:
+    """{part: {feature name: shape}} from each part's optional `features()`, in the part's own frame.
+    A feature is the geometry the name stands for (the standoff solids, the rib's volume): the viewer highlights it."""
+    _sys_path(root)
+    out: dict[str, dict] = {}
+    for f in part_files(root):
+        mod = _load_module(f, "part")
+        if not hasattr(mod, "features"):
+            continue
+        try:
+            feats = {k: v for k, v in mod.features().items() if v is not None}
+        except Exception as e:  # a broken features() must not break the viewer
+            log(f"features: {f.stem}: features() failed: {e}")
+            continue
+        if feats:
+            out[f.stem] = feats
+    return out

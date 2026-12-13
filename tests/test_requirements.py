@@ -104,8 +104,8 @@ def proj(tmp_path):
     overlay_example(dst)
     from build123d import Box, Pos, export_step
 
-    (dst / "generated").mkdir(exist_ok=True)
-    export_step(Pos(120, -115, 0.8) * Box(40, 30, 1.6), str(dst / "generated" / "board.step"))
+    (dst / "generated" / "electrical").mkdir(parents=True, exist_ok=True)
+    export_step(Pos(120, -115, 0.8) * Box(40, 30, 1.6), str(dst / "generated" / "electrical" / "board.step"))
     return dst
 
 

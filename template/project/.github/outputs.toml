@@ -1,63 +1,63 @@
 # `needs = "electrical"`: skipped while the project has no board (project.toml [electrical] tool = "none").
 # Every generated file: kind (docs: committed, rebuilt by the bot; fab: never committed), inputs, command.
-# `tools/build docs` rebuilds the docs outputs whose inputs changed; `tools/build check stale-outputs` fails if one is stale.
+# `./vibecad docs` rebuilds the docs outputs whose inputs changed; `./vibecad check stale-outputs` fails if one is stale.
 
 [[output]]
-path = "generated/schematic.pdf"
+path = "generated/electrical/schematic.pdf"
 kind = "docs"
 needs = "electrical"
-inputs = ["electrical/*.kicad_sch", "electrical/*.kicad_pro", "electrical/lib/**"]
-run = "tools/build electrical --only schematic-pdf"
+inputs = ["src/electrical/*.kicad_sch", "src/electrical/*.kicad_pro", "src/electrical/lib/**"]
+run = "./vibecad electrical --only schematic-pdf"
 
 [[output]]
-path = "generated/bom.csv"
+path = "generated/electrical/bom.csv"
 kind = "docs"
 needs = "electrical"
-inputs = ["electrical/*.kicad_sch", "electrical/*.kicad_pro", "electrical/lib/**"]
-run = "tools/build electrical --only bom"
+inputs = ["src/electrical/*.kicad_sch", "src/electrical/*.kicad_pro", "src/electrical/lib/**"]
+run = "./vibecad electrical --only bom"
 
 [[output]]
-path = "generated/board.step"
+path = "generated/electrical/board.step"
 kind = "docs"
 needs = "electrical"
-inputs = ["electrical/*.kicad_pcb", "electrical/*.kicad_pro", "electrical/lib/**"]
-run = "tools/build electrical --only board-step"
+inputs = ["src/electrical/*.kicad_pcb", "src/electrical/*.kicad_pro", "src/electrical/lib/**"]
+run = "./vibecad electrical --only board-step"
 
 [[output]]
-path = "generated/images/board_*.png"
+path = "generated/electrical/board_*.png"
 kind = "docs"
 needs = "electrical"
-inputs = ["electrical/*.kicad_pcb", "electrical/*.kicad_pro", "electrical/lib/**"]
-run = "tools/build electrical --only renders"
+inputs = ["src/electrical/*.kicad_pcb", "src/electrical/*.kicad_pro", "src/electrical/lib/**"]
+run = "./vibecad electrical --only renders"
 
 [[output]]
-path = "generated/images/parts/*.png"
+path = "generated/mechanical/*.png"
 kind = "docs"
-inputs = ["mechanical/**", "params/system.toml", "generated/board.step"]
-run = "tools/build mechanical --render"
+inputs = ["src/mechanical/**", "src/params/system.toml", "generated/electrical/board.step"]
+run = "./vibecad mechanical --render"
 
 [[output]]
 path = "docs/decisions/README.md"
 kind = "docs"
 inputs = ["docs/decisions/0*.md"]
-run = "tools/build decisions"
+run = "./vibecad decisions"
 
 [[output]]
-path = "electrical/*.kicad_dru"
+path = "src/electrical/*.kicad_dru"
 kind = "docs"
 needs = "electrical"
-inputs = ["project.toml", "tools/capabilities/*.toml", "electrical/*.kicad_pcb"]
-run = "tools/build rules"
+inputs = ["project.toml", ".vibecad/capabilities/*.toml", "src/electrical/*.kicad_pcb"]
+run = "./vibecad rules"
 
 [[output]]
 path = "docs/vendors/capabilities.md"
 kind = "docs"
 needs = "electrical"
-inputs = ["project.toml", "tools/capabilities/*.toml", "electrical/*.kicad_pcb"]
-run = "tools/build rules"
+inputs = ["project.toml", ".vibecad/capabilities/*.toml", "src/electrical/*.kicad_pcb"]
+run = "./vibecad rules"
 
 [[output]]
 path = "build/fab/"
 kind = "fab"
-inputs = ["electrical/*.kicad_pcb", "electrical/*.kicad_sch", "electrical/*.kicad_pro", "electrical/*.kicad_dru", "electrical/lib/**", "mechanical/**", "params/system.toml", "project.toml", "tools/profiles/**"]
-run = "tools/build fab"
+inputs = ["src/electrical/*.kicad_pcb", "src/electrical/*.kicad_sch", "src/electrical/*.kicad_pro", "src/electrical/*.kicad_dru", "src/electrical/lib/**", "src/mechanical/**", "src/params/system.toml", "project.toml", ".vibecad/profiles/**"]
+run = "./vibecad fab"

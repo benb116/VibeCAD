@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""Entry point for builds, checks and status: ./vibecad --help  (on Windows: python vibecad --help)
+
+The tooling itself lives in .vibecad/ (owned by the template, updated by `copier update`).
+CI runs these same commands; nothing in .github/workflows/ does anything you cannot run here.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / ".vibecad"))
+from vibecad.build import main  # noqa: E402
+
+sys.exit(main())

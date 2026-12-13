@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       profiles:
-        description: "Profiles to build, space separated (empty means the project's [fab] packages). See `tools/build fab --list`."
+        description: "Profiles to build, space separated (empty means the project's [fab] packages). See `./vibecad fab --list`."
         required: false
         default: ""
 
@@ -60,7 +60,7 @@ jobs:
           args=""
           for p in $PROFILES; do args="$args --for $p"; done
           # shellcheck disable=SC2086
-          tools/build fab $args
+          ./vibecad fab $args
 
       - uses: actions/upload-artifact@v6
         id: art

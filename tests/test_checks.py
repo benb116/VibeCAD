@@ -23,7 +23,7 @@ def test_kicad_params_pass(tmp_path):
 
 
 def edit_params(p, old, new):
-    f = p / "params" / "system.toml"
+    f = p / "src" / "params" / "system.toml"
     f.write_text(f.read_text().replace(old, new))
 
 
@@ -93,7 +93,7 @@ def test_staleness(tmp_path):
     p = project(tmp_path)
     (p / ".github").mkdir()
     (p / ".github" / "outputs.toml").write_text(
-        '[[output]]\npath = "generated/x.txt"\nkind = "docs"\ninputs = ["params/system.toml"]\nrun = "true"\n')
+        '[[output]]\npath = "generated/x.txt"\nkind = "docs"\ninputs = ["src/params/system.toml"]\nrun = "true"\n')
     out = outputs.load(p)[0]
     assert outputs.status(p, out, {}) == "missing"
     (p / "generated").mkdir()
@@ -106,11 +106,11 @@ def test_staleness(tmp_path):
 
 
 def test_pattern_with_no_matches_is_fresh_once_built(tmp_path):
-    """No parts yet: `docs` builds nothing for generated/images/parts/*.png, and that must not block a release."""
+    """No parts yet: `docs` builds nothing for generated/mechanical/*.png, and that must not block a release."""
     p = project(tmp_path)
     (p / ".github").mkdir()
     (p / ".github" / "outputs.toml").write_text(
-        '[[output]]\npath = "generated/parts/*.png"\nkind = "docs"\ninputs = ["params/system.toml"]\nrun = "true"\n')
+        '[[output]]\npath = "generated/parts/*.png"\nkind = "docs"\ninputs = ["src/params/system.toml"]\nrun = "true"\n')
     out = outputs.load(p)[0]
     assert outputs.status(p, out, {}) == "missing"
     outputs.refresh(p, [out])

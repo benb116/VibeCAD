@@ -40,10 +40,10 @@ def test_text_timestamp_noise():
 
 
 def test_classify():
-    assert changes.classify(["firmware/src/a.c"]) == {"kicad": False, "mech": False, "firmware": True, "docs": False}
-    c = changes.classify(["electrical/x.kicad_pcb"])
+    assert changes.classify(["src/firmware/src/a.c"]) == {"kicad": False, "mech": False, "firmware": True, "docs": False}
+    c = changes.classify(["src/electrical/x.kicad_pcb"])
     assert c["kicad"] and c["mech"] and not c["firmware"]
-    assert all(changes.classify(["tools/build"]).values())
+    assert all(changes.classify(["vibecad"]).values())
     assert all(changes.classify([".github/workflows/build.yml"]).values())
 
 
