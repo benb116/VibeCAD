@@ -18,7 +18,12 @@ board_house = "[[ board_house ]]"
 assembly = "hand"               # hand | jlcpcb-pcba | pcbway-assembly
 
 [firmware]
-toolchain = "[[ firmware_toolchain ]]"
+toolchain = "[[ firmware_toolchain ]]"      # platformio | avr-gcc | make | custom | none. A preset for the commands below
+# Any of these overrides the preset; they run in src/firmware/. `custom` has no preset: set test and/or build.
+# install = "..."               # fetch what the build needs (a device pack, a compiler); .vibecad/setup and CI run it
+# test = "make test"            # host tests
+# build = "make"                # target build
+# artifacts = ["build/firmware/*.hex"]   # globs of files a release attaches
 
 [sourcing]
 distributors = [[ distributors | tojson ]]

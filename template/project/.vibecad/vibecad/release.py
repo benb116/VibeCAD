@@ -258,7 +258,7 @@ def package(root: Path, cfg: Config, tag: str, res: Result | None = None, ref: s
         assets.append(out / f"{pre}-mechanical.zip")
     fw = root / "build" / "firmware"
     pio = sorted((layout.firmware(root) / ".pio" / "build").glob("*/firmware.*")) if (layout.firmware(root) / ".pio" / "build").is_dir() else []
-    avr = sorted([*(fw / "avr").glob("*.hex"), *(fw / "avr").glob("*.elf")]) if (fw / "avr").is_dir() else []
+    avr = sorted({p for g in firmware.commands(cfg)["artifacts"] for p in root.glob(g) if p.is_file()})
     if fw.is_dir() or pio:
         tmp = out / "_fw"
         tmp.mkdir()

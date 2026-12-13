@@ -51,6 +51,9 @@ for a in "${add[@]:-}"; do
   case "$a" in firmware) need_fw=1 ;; avr) need_avr=1 ;; kicad) need_kicad=1; nokicad=0 ;; "") ;; *) echo "unknown layer $a" >&2; exit 2 ;; esac
 done
 [ $need_fw = 1 ] && uv pip install -q --python .venv/bin/python -r .vibecad/requirements-firmware.txt
+# firmware `install` from project.toml (a device pack, a compiler...): the project's own command, run from src/firmware/
+fw_install="$(feat firmware-install)"
+if [ -n "$fw_install" ]; then echo "firmware install: $fw_install"; (cd src/firmware && bash -c "$fw_install"); fi
 # avr-gcc firmware needs no Python layer (so no PlatformIO): the system compiler, avr-libc and make.
 if [ $need_avr = 1 ] && ! { command -v avr-gcc && command -v avr-objcopy && command -v make; } >/dev/null; then
   case "$(uname -s)" in

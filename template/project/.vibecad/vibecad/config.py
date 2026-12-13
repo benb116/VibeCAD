@@ -6,12 +6,14 @@ from pathlib import Path
 from typing import Annotated
 
 from . import profiles
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BeforeValidator, BaseModel, ConfigDict, Field, ValidationError
 
 BACKENDS = {"build123d", "freecad", "hybrid"}
 BOARD_HOUSES = {"jlcpcb", "pcbway", "oshpark"}
 ASSEMBLY = {"hand", "jlcpcb-pcba", "pcbway-assembly"}
-TOOLCHAINS = {"platformio", "zephyr", "avr-gcc", "esp-idf", "none"}
+# Presets that fill in the firmware contract (install/test/build/artifacts). "custom": the project says what to run.
+TOOLCHAINS = {"platformio", "avr-gcc", "make", "custom", "none"}
+LEGACY_TOOLCHAINS = {"zephyr": "custom", "esp-idf": "custom"}  # names from v0.2.2: no preset, so the project's own commands
 DISTRIBUTORS = {"digikey", "mouser", "lcsc", "adafruit", "amazon"}
 LINK_ONLY = {"adafruit", "amazon"}  # no stock/price lookup (see docs/vendors/sourcing.md): a BOM list to order from by hand
 MCP_SERVERS = {"pcbparts", "partuno", "nexar"}
@@ -68,7 +70,13 @@ class Electrical(_Model):
 
 
 class Firmware(_Model):
-    toolchain: Annotated[str, _one_of("firmware toolchain", TOOLCHAINS)] = "platformio"
+    """The firmware contract. The toolchain is a preset for the commands; any of them can be set to override it.
+    Commands run in src/firmware/ in a shell; `install` also runs from `.vibecad/setup`, so it is project code."""
+    toolchain: Annotated[str, BeforeValidator(lambda v: LEGACY_TOOLCHAINS.get(v, v)), _one_of("firmware toolchain", TOOLCHAINS)] = "platformio"
+    install: str | None = None  # fetch what the build needs (a device pack, a compiler); setup and CI run it
+    test: str | None = None  # host tests
+    build: str | None = None  # target build
+    artifacts: list[str] = []  # globs, relative to the project root, of files a release attaches
 
 
 class Sourcing(_Model):

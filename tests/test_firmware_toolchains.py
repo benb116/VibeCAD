@@ -56,3 +56,32 @@ def test_avr_firmware_runs_host_tests(tmp_path):
     if not shutil.which("avr-gcc"):
         assert any("avr-gcc not found" in m for m in msgs)
     assert (dst / "build/firmware/params.h").exists()
+
+
+def test_custom_toolchain_runs_project_commands_and_legacy_names_load(tmp_path):
+    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "firmware_toolchain": "custom"})
+    config, env, firmware = _import(dst)
+    assert not (dst / "src/firmware/platformio.ini").exists() and not (dst / "src/firmware/Makefile").exists()
+    f = env.project_features(dst)
+    assert not f["firmware"] and not f["avr"]
+    toml = dst / "project.toml"
+    cfg = config.load(dst)
+    assert [x.severity for x in firmware.run(dst, cfg)] == ["warning"]  # no commands set
+    (dst / "src/firmware/src").mkdir(parents=True, exist_ok=True)
+    (dst / "src/firmware/src/a.c").write_text("x\n")
+    toml.write_text(toml.read_text().replace('toolchain = "custom"', 'toolchain = "custom"\ntest = "echo $VIBECAD_FIRMWARE_GEN > ran.txt"\nbuild = "false"'))
+    findings = firmware.run(dst, config.load(dst))
+    assert (dst / "src/firmware/ran.txt").read_text().strip().endswith("build/firmware")
+    assert [f.message for f in findings] == ["firmware build failed: false"]
+    toml.write_text(toml.read_text().replace('toolchain = "custom"', 'toolchain = "zephyr"'))
+    assert config.load(dst).firmware.toolchain == "custom"
+    assert firmware.commands(config.load(dst))["test"].startswith("echo")
+
+
+def test_make_preset_and_overrides(tmp_path):
+    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "firmware_toolchain": "make"})
+    config, env, firmware = _import(dst)
+    c = firmware.commands(config.load(dst))
+    assert c["test"] == "make test" and c["build"] == "make" and c["artifacts"]
+    f = env.project_features(dst)
+    assert not f["firmware"] and not f["avr"]
