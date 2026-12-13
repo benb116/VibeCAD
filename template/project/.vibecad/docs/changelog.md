@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Fix: `copier copy` and `copier update` no longer print a numpy traceback and "Could not run ./vibecad agents" in a project that has not run `.vibecad/setup` yet. `./vibecad agents` now loads only what it needs (pydantic, which copier brings). Any other command in that state says to run `.vibecad/setup` instead of showing a traceback. If an update already left the agent files unwritten, run `.vibecad/setup` and then `./vibecad agents`.
+
 ## v0.2.0
 
 - **Action needed** (breaking, no custom image any more): the dev image `vibecad-dev` and `.devcontainer/` are gone, and so is the `dev_image` question. Every workflow now starts with a small `env` job (`./vibecad ci-env`) that picks where the real job runs: KiCad's own image `kicad/kicad:10.0.9-full` (pulled from Docker Hub, run as root) for a project with a board, the plain runner otherwise. The job's first steps are `./vibecad setup --yes` (with `--system-deps` in the container: python3-venv, git, a compiler), then the same `./vibecad` commands. The KiCad version CI uses is `KICAD_IMAGE` in `.vibecad/vibecad/env.py`. Nothing needs publishing to GHCR, and the packages-read permission and pull credentials are gone from the workflows. `copier update` brings the workflow changes (they touch `.github/workflows/`, so the update PR needs `BOT_TOKEN`) and removes `.devcontainer/`; delete a stale `dev_image` line from `.copier-answers.yml` if copier leaves it. Windows: use WSL2.

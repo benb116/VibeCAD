@@ -222,3 +222,40 @@ def test_ci_env_picks_the_container_from_the_project(tmp_path, has_pcb):
         for name, job in yaml.safe_load(w.read_text())["jobs"].items():
             if "container" in job:
                 assert job["needs"] == "env" and "env" in yaml.safe_load(w.read_text())["jobs"], (w.name, name)
+
+
+def _without_heavy_deps(tmp_path):
+    """An env where numpy, build123d and the other heavy packages cannot be imported, as on a machine before `.vibecad/setup`
+    (pydantic stays: copier itself brings it)."""
+    d = tmp_path / "nodeps"
+    d.mkdir()
+    (d / "sitecustomize.py").write_text(
+        "import sys\n"
+        "from importlib.abc import MetaPathFinder\n"
+        "class _Block(MetaPathFinder):\n"
+        "    def find_spec(self, name, path=None, target=None):\n"
+        "        if name.split('.')[0] in {'numpy', 'build123d', 'matplotlib', 'PIL', 'fitz', 'pymupdf', 'easyeda2kicad', 'scipy'}:\n"
+        "            raise ModuleNotFoundError(f\"No module named '{name}'\", name=name)\n"
+        "sys.meta_path.insert(0, _Block())\n")
+    import os
+    return {**os.environ, "PYTHONPATH": str(d), "VIBECAD_NO_VENV": "1"}
+
+
+def test_copier_tasks_and_agents_work_before_setup(tmp_path, monkeypatch):
+    """`copier copy/update` runs `./vibecad agents` before anything is installed: it must not need numpy and friends."""
+    env = _without_heavy_deps(tmp_path)
+    probe = subprocess.run([sys.executable, "-c", "import numpy"], env=env, capture_output=True)
+    assert probe.returncode != 0, "the import blocker does not work"
+    for k in ("PYTHONPATH", "VIBECAD_NO_VENV"):
+        monkeypatch.setenv(k, env[k])
+    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "agent_harnesses": ["claude"]})  # runs the copier tasks
+    assert (dst / ".claude/skills/release/SKILL.md").exists(), "the copier task did not write the agent files"
+    out = subprocess.run([sys.executable, "./vibecad", "agents"], cwd=dst, env=env, capture_output=True, text=True)
+    assert out.returncode == 0 and out.stdout.startswith("wrote:"), out.stdout + out.stderr
+
+
+def test_missing_packages_say_to_run_setup(tmp_path):
+    env = _without_heavy_deps(tmp_path)
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    out = subprocess.run([sys.executable, "./vibecad", "check"], cwd=dst, env=env, capture_output=True, text=True)
+    assert out.returncode != 0 and ".vibecad/setup" in out.stderr and "Traceback" not in out.stderr

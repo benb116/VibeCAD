@@ -21,6 +21,14 @@ if len(sys.argv) > 1 and sys.argv[1] in ("setup", "ci-env"):
 from vibecad import env  # noqa: E402
 
 env.reexec_in_venv(Path(__file__).resolve().parent)  # use the .venv made by .vibecad/setup, if there is one
-from vibecad.build import main  # noqa: E402
+if len(sys.argv) == 2 and sys.argv[1] in ("agents", "mcp"):
+    # Needs only pydantic (what copier itself brings), not numpy and build123d, so `copier copy/update` can run it before setup.
+    from vibecad import agents  # noqa: E402
+
+    sys.exit(agents.light_main(Path(__file__).resolve().parent))
+try:
+    from vibecad.build import main  # noqa: E402
+except ModuleNotFoundError as ex:
+    sys.exit(f"{ex}\nThe tooling's Python packages are not installed here: run .vibecad/setup first (it makes .venv, which ./vibecad then uses).")
 
 sys.exit(main())

@@ -153,3 +153,19 @@ def check(root: Path, cfg) -> list[Finding]:
                 if a.get(k) != b.get(k):
                     out.append(Finding("agents", f"{t}/{n}/{k} differs from {CANON}/{n}/{k}; the template owns the skills ({fix})"))
     return out
+
+
+def light_main(root: Path) -> int:
+    """`./vibecad agents` without importing the rest of the tooling (numpy, build123d, ...)."""
+    try:
+        from . import config
+    except ModuleNotFoundError as ex:
+        print(f"{ex}\nThe tooling's Python packages are not installed here: run .vibecad/setup first, then ./vibecad agents.")
+        return 1
+    try:
+        cfg = config.load(root)
+    except config.ConfigError as ex:  # same message the full CLI prints
+        print(ex)
+        return 1
+    print("wrote: " + (", ".join(sync(root, cfg)) or "nothing to change"))
+    return 0
