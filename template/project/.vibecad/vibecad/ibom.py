@@ -31,7 +31,10 @@ def _can_import(py: str, module: str) -> bool:
 
 def find_python() -> str | None:
     """An interpreter that can import pcbnew: $IBOM_PYTHON, then the usual suspects."""
-    cands = [os.environ.get("IBOM_PYTHON"), sys.executable, shutil.which("python3"), "/usr/bin/python3", *KICAD_PYTHONS]
+    explicit = os.environ.get("IBOM_PYTHON")
+    if explicit:   # an explicit choice is authoritative: no fallback to other interpreters
+        return explicit if (Path(explicit).exists() or shutil.which(explicit)) and _can_import(explicit, "pcbnew") else None
+    cands = [sys.executable, shutil.which("python3"), "/usr/bin/python3", *KICAD_PYTHONS]
     seen: set[str] = set()
     for c in cands:
         if c and c not in seen:
