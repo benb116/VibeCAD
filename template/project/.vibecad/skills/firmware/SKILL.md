@@ -1,11 +1,19 @@
 ---
 name: firmware
-description: Write or change firmware (PlatformIO MCUs or a Linux single-board computer such as a Raspberry Pi), keep its pin map in step with the schematic, and run host tests. Use for any change under src/firmware/ or to [pins] in src/system.toml.
+description: Write or change firmware (PlatformIO or avr-gcc MCUs or a Linux single-board computer such as a Raspberry Pi), keep its pin map in step with the schematic, and run host tests. Use for any change under src/firmware/ or to [pins] in src/system.toml.
 ---
 
 # Firmware
 
 Hardware-independent logic goes in modules that build for the `native` env and are host-tested (`pio test -e native`); only a thin layer touches the hardware. Pins, timing and geometry come from `src/system.toml`, never from numbers typed into source.
+
+## Toolchains
+
+`project.toml` `[firmware] toolchain` decides what `./vibecad firmware` runs and what setup installs.
+
+- `platformio`: `pio test -e native` and `pio run` in `src/firmware/` (`platformio.ini`).
+- `avr-gcc`: `make test` (host compiler) and `make` (avr-gcc) in `src/firmware/`, whose `Makefile` you own. Contract: targets `all` and `test`, include `../../build/firmware` for `params.h` and `version.h`, write outputs to `build/firmware/avr/` (`firmware.hex`/`.elf` go into a release). avr-libc older than 2.1 lacks the newest ATtiny parts: set `DFP` to a Microchip device pack, as the starter Makefile explains.
+- `none`, `zephyr`, `esp-idf`: headers only, no build yet.
 
 ## The pin map has three places, and one check
 

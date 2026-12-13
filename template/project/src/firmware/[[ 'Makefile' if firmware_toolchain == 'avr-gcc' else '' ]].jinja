@@ -1,0 +1,41 @@
+# Firmware build for avr-gcc ([[ firmware_toolchain ]]). `./vibecad firmware` runs `make test` (host tests, any C compiler)
+# and `make` (the target build) here, after it has written build/firmware/params.h and version.h.
+# Contract with ./vibecad: targets `all` and `test`; outputs go to ../../build/firmware/avr/.
+# Pins and geometry come from #include "params.h"; the version from #include "version.h".
+
+MCU     ?= attiny1616
+F_CPU   ?= 3333333UL
+# avr-libc older than 2.1 does not know the newer ATtiny/AVR-Dx parts: point DFP at a Microchip device
+# family pack (the unpacked folder) to use its headers and specs instead.
+DFP     ?=
+
+GEN     := ../../build/firmware
+OUT     := $(GEN)/avr
+SRC     := $(filter-out src/main.c,$(wildcard src/*.c))
+CC_AVR  := avr-gcc
+CFLAGS  := -Os -Wall -Wextra -std=gnu11 -mmcu=$(MCU) -DF_CPU=$(F_CPU) -I$(GEN) -Isrc \
+           -ffunction-sections -fdata-sections
+LDFLAGS := -Wl,--gc-sections
+ifneq ($(DFP),)
+CFLAGS  += -B $(DFP)/gcc/dev/$(MCU) -isystem $(DFP)/include
+endif
+
+.PHONY: all test clean
+all: $(OUT)/firmware.hex
+
+$(OUT)/firmware.elf: $(wildcard src/*.c src/*.h)
+	@mkdir -p $(OUT)
+	$(CC_AVR) $(CFLAGS) $(LDFLAGS) -o $@ src/main.c $(SRC)
+	avr-size $@
+
+$(OUT)/firmware.hex: $(OUT)/firmware.elf
+	avr-objcopy -O ihex -R .eeprom $< $@
+
+# Host tests: keep AVR headers out of the modules under test.
+test: $(wildcard test/*.c src/*.c src/*.h)
+	@mkdir -p $(GEN)
+	$(CC) -Wall -Wextra -I$(GEN) -Isrc -o $(GEN)/test_main test/test_main.c $(SRC)
+	$(GEN)/test_main
+
+clean:
+	rm -rf $(OUT) $(GEN)/test_main

@@ -258,10 +258,11 @@ def package(root: Path, cfg: Config, tag: str, res: Result | None = None, ref: s
         assets.append(out / f"{pre}-mechanical.zip")
     fw = root / "build" / "firmware"
     pio = sorted((layout.firmware(root) / ".pio" / "build").glob("*/firmware.*")) if (layout.firmware(root) / ".pio" / "build").is_dir() else []
+    avr = sorted([*(fw / "avr").glob("*.hex"), *(fw / "avr").glob("*.elf")]) if (fw / "avr").is_dir() else []
     if fw.is_dir() or pio:
         tmp = out / "_fw"
         tmp.mkdir()
-        for p in [*sorted(fw.glob("*.h")), *pio]:
+        for p in [*sorted(fw.glob("*.h")), *pio, *avr]:
             shutil.copy2(p, tmp / (p.parent.name + "-" + p.name if p in pio else p.name))
         if any(tmp.iterdir()):
             _zip_dir(tmp, out / f"{pre}-firmware.zip")
