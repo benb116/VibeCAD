@@ -29,21 +29,30 @@ concurrency:
 
 permissions:
   contents: write   # create the release
-  packages: read    # pull the dev image even while its package is private
 
-# the dev image's default shell is sh, which has no `set -o pipefail`
+# the KiCad image's default shell is sh, which has no `set -o pipefail`
 defaults:
   run:
     shell: bash
 
 jobs:
+  # Picks where the job runs: KiCad's own image for a project with a board, the plain runner otherwise
+  # (decided from what is in src/electrical/, so adding a board later needs no workflow change).
+  env:
+    runs-on: ubuntu-24.04
+    outputs:
+      container: ${{ steps.e.outputs.container }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - id: e
+        run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
+
   release:
     runs-on: ubuntu-24.04
-    container:
-      image: [[ dev_image ]]
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.GITHUB_TOKEN }}
+    needs: env
+    container: ${{ fromJSON(needs.env.outputs.container) }}
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
       # Distributor lookups for the stock guarantee (see docs/vendors/sourcing.md). Without them the
@@ -52,12 +61,17 @@ jobs:
       DIGIKEY_CLIENT_SECRET: ${{ secrets.DIGIKEY_CLIENT_SECRET }}
       MOUSER_API_KEY: ${{ secrets.MOUSER_API_KEY }}
     steps:
+      - name: Git for the checkout, in a bare container
+        if: needs.env.outputs.container != 'null'
+        run: command -v git >/dev/null || (apt-get update -q && apt-get install -y -q git ca-certificates)
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag || github.ref }}
           fetch-depth: 0
           fetch-tags: true
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install the tools
+        run: ./vibecad setup --yes${{ needs.env.outputs.container != 'null' && ' --system-deps' || '' }}
 
       - name: Check the guarantees, build the package
         run: ./vibecad release package "$TAG"
@@ -67,7 +81,7 @@ jobs:
           name: release-${{ env.TAG }}
           path: build/release/${{ env.TAG }}
 
-  # the dev image has no gh: the release is created from a plain runner
+  # the KiCad image has no gh: the release is created from a plain runner
   publish:
     needs: release
     if: github.event_name == 'push' || inputs.publish

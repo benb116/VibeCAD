@@ -32,7 +32,7 @@ Before a tag publishes, the release workflow (`.github/workflows/release.yml`, w
 | `mpn` | a BOM line has no MPN |
 | `stock` | a part isn't found or isn't in stock at the chosen distributors for the build quantity. A distributor that couldn't be asked (no API key) counts as not checked, so the rule fails: set the secrets of [sourcing.md](../template/project/docs/vendors/sourcing.md) or waive it |
 
-`./vibecad release check <tag>` runs the same rules locally (in the dev image), so a tag isn't the first time anyone finds out. Run by hand, the workflow's "publish" switch off does the same in CI.
+`./vibecad release check <tag>` runs the same rules locally (it needs KiCad; see the project's `docs/dev-environment.md`), so a tag isn't the first time anyone finds out. Run by hand, the workflow's "publish" switch off does the same in CI.
 
 **Waivers.** A decision record can waive a rule for one release: `waives: [stock]` and `release: v1.0.0-proto.2` in its header, with the reason in its Why. Only that tag is affected, a decision lint checks the rule names and the tag, and the release notes list every waiver. Nothing else can waive a rule.
 

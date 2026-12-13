@@ -1,7 +1,7 @@
 """Interactive HTML BOM for hand assembly, using InteractiveHtmlBom (MIT, pip: InteractiveHtmlBom).
 
 iBOM reads the board through KiCad's `pcbnew` Python module, which is not on PyPI: it ships with
-KiCad's own Python (system Python in the dev image). So this runs iBOM's command line in an
+KiCad's own Python (the system Python in CI's KiCad image). So this runs iBOM's command line in an
 interpreter that can `import pcbnew`, and points it at the iBOM package from the project's
 venv (installed with --no-deps from .vibecad/requirements-nodeps.txt: its wxPython dependency is only for the KiCad GUI).
 """

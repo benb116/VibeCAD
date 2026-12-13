@@ -33,18 +33,19 @@ def test_renders_and_loads(tmp_path, name):
     wf = (dst / ".github/workflows/build.yml").read_text()
     assert "${{ github.ref }}" in wf and "[[" not in wf
     import yaml
-    assert yaml.safe_load(wf)["jobs"]["build"]["container"]["image"] == "ghcr.io/benb116/vibecad-dev:0.2.0"
+    jobs = yaml.safe_load(wf)["jobs"]
+    assert jobs["build"]["container"] == "${{ fromJSON(needs.env.outputs.container) }}" and "env" in jobs
     assert "[[" not in (dst / "AGENTS.md").read_text()
     assert (dst / "CLAUDE.md").read_text().startswith("@AGENTS.md")
     assert cfg.agents.harnesses == d.get("agent_harnesses", ["claude"])
     for w in (dst / ".github/workflows").glob("*.yml"):   # an unparsable workflow only fails on GitHub
         assert isinstance(yaml.safe_load(w.read_text()), dict), w
         wf_ = yaml.safe_load(w.read_text())
-        for jn, job in wf_["jobs"].items():   # the dev image's /bin/sh is dash: no `set -o pipefail`
+        for jn, job in wf_["jobs"].items():   # the KiCad image's /bin/sh is dash: no `set -o pipefail`
             if "container" in job:
                 for st in job["steps"]:
                     assert not any(l.lstrip().startswith("gh ") or "$(gh " in l for l in st.get("run", "").splitlines()), \
-                        (w, jn, "the dev image has no gh: call it from a job on a plain runner")
+                        (w, jn, "the KiCad image has no gh: call it from a job on a plain runner")
                     if "pipefail" in st.get("run", ""):
                         assert st.get("shell") == "bash" or wf_.get("defaults", {}).get("run", {}).get("shell") == "bash", (w, jn)
     # blank project: params match the blank board and decisions lint clean
@@ -203,3 +204,21 @@ def test_layout_resolves_old_and_new(tmp_path):
     new = tmp_path / "new"
     (new / "src" / "mechanical").mkdir(parents=True)
     assert layout.mechanical(new) == new / "src" / "mechanical" and layout.electrical(new) == new / "src" / "electrical"
+
+
+@pytest.mark.parametrize("has_pcb", [True, False])
+def test_ci_env_picks_the_container_from_the_project(tmp_path, has_pcb):
+    """CI runs a board project in KiCad's image and anything else on the plain runner; it needs only the standard library."""
+    import json
+    dst = render(tmp_path / "p", {"project_name": "Widget", "has_pcb": has_pcb})
+    r = subprocess.run(["python3", "-S", "./vibecad", "ci-env"], cwd=dst, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    out = dict(l.split("=", 1) for l in r.stdout.splitlines())
+    box = json.loads(out["container"])
+    assert bool(box and box["image"].startswith("kicad/kicad:") and box["options"] == "--user root") == has_pcb
+    assert out["kicad"] == str(has_pcb).lower()
+    import yaml
+    for w in (dst / ".github/workflows").glob("*.yml"):
+        for name, job in yaml.safe_load(w.read_text())["jobs"].items():
+            if "container" in job:
+                assert job["needs"] == "env" and "env" in yaml.safe_load(w.read_text())["jobs"], (w.name, name)

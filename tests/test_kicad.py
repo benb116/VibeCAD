@@ -1,4 +1,4 @@
-"""Runs only where kicad-cli exists (the dev image in CI): the real KiCad steps on the example board."""
+"""Runs only where kicad-cli exists (a KiCad image in CI): the real KiCad steps on the example board."""
 import shutil
 import subprocess
 import sys

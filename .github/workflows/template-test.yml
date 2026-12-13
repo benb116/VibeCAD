@@ -33,14 +33,16 @@ jobs:
         run: playwright install-deps chromium
       - run: python -m pytest tests -q
   kicad:
-    # Builds the pinned dev image (this also tests the Dockerfile) and runs the KiCad steps in it
-    # against the example board.
+    # Runs the KiCad steps against the example board in KiCad's own image, set up the way a project's CI is.
     runs-on: ubuntu-24.04
+    container:
+      image: kicad/kicad:10.0.9-full
+      options: --user root
     steps:
+      - run: apt-get update -q && apt-get install -y -q --no-install-recommends git ca-certificates python3-venv python3-pip
       - uses: actions/checkout@v5
-      # No buildx layer cache here: with the docker-container driver the multi-GB KiCad base is
-      # stored twice (builder + daemon) and the runner runs out of disk. Plain build instead.
-      - run: docker build -f docker/dev/Dockerfile -t vibecad-dev .
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: |
-          docker run --rm -v "$PWD":/work -w /work vibecad-dev bash -c \
-            "pip install -q copier==9.19.1 pytest && git config --global --add safe.directory '*' && python -m pytest tests/test_kicad.py -q -rs"
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q -r requirements-dev.txt
+          cfg="$HOME/.config/kicad/10.0" && mkdir -p "$cfg" && cp /usr/share/kicad/template/fp-lib-table /usr/share/kicad/template/sym-lib-table "$cfg/"
+          /tmp/v/bin/python -m pytest tests/test_kicad.py -q -rs
