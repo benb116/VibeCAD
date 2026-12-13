@@ -8,6 +8,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / ".vibecad"))
+from vibecad import env  # noqa: E402
+
+env.reexec_in_venv(Path(__file__).resolve().parent)  # use the .venv made by .vibecad/setup, if there is one
 from vibecad.build import main  # noqa: E402
 
 sys.exit(main())

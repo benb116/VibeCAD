@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from . import layout
@@ -41,7 +42,7 @@ def run(root: Path, cfg: Config) -> list[Finding]:
         return []
     if tc != "platformio":
         return [Finding(NAME, f"toolchain {tc!r} has no build wiring yet (platformio does); headers were generated", "warning")]
-    pio = shutil.which("pio") or shutil.which("platformio")
+    pio = shutil.which("pio") or shutil.which("platformio") or next((str(p) for p in (Path(sys.prefix) / "bin" / "pio", Path(sys.prefix) / "Scripts" / "pio.exe") if p.exists()), None)
     if not pio:
         return [Finding(NAME, "platformio not found. Run inside the dev container.")]
     fw = layout.firmware(root)

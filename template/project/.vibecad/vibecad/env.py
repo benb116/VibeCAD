@@ -1,0 +1,114 @@
+"""Environment detection shared by .vibecad/setup, .vibecad/doctor and the builds: where KiCad is, what the project needs.
+
+Stdlib only, so .vibecad/setup can run it before the Python dependencies exist.
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+# KiCad major versions the tooling is written for. A different major is an error, a different minor
+# or patch is only a warning (outputs record the version they were made with).
+KICAD_SUPPORTED_MAJOR = 9
+KICAD_FLATPAK = ["flatpak", "run", "--command=kicad-cli", "org.kicad.KiCad"]
+_MAC_APPS = ("/Applications/KiCad/KiCad.app", "/Applications/KiCad.app", str(Path.home() / "Applications/KiCad/KiCad.app"))
+
+
+def find_kicad_cli() -> list[str] | None:
+    """Command (as an argv prefix) for kicad-cli, or None. Order: $KICAD_CLI, PATH, macOS app, Flatpak.
+
+    An install the user already has is always used; nothing here installs or replaces KiCad.
+    """
+    env = os.environ.get("KICAD_CLI")
+    if env and Path(env).exists():
+        return [env]
+    on_path = shutil.which("kicad-cli")
+    if on_path:
+        return [on_path]
+    for app in _MAC_APPS:
+        p = Path(app) / "Contents/MacOS/kicad-cli"
+        if p.exists():
+            return [str(p)]
+    if shutil.which("flatpak"):
+        r = subprocess.run(["flatpak", "info", "org.kicad.KiCad"], capture_output=True)
+        if r.returncode == 0:
+            return list(KICAD_FLATPAK)
+    return None
+
+
+def kicad_version(cmd: list[str] | None = None) -> str | None:
+    cmd = cmd or find_kicad_cli()
+    if not cmd:
+        return None
+    try:
+        r = subprocess.run([*cmd, "--version"], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    m = re.search(r"\d+\.\d+(\.\d+)?", r.stdout or "")
+    return m.group(0) if m else None
+
+
+def kicad_status(cmd: list[str] | None = None) -> tuple[str, str]:
+    """('ok'|'warn'|'error'|'missing', message) for the KiCad found on this machine."""
+    cmd = cmd or find_kicad_cli()
+    if not cmd:
+        return "missing", "kicad-cli not found"
+    v = kicad_version(cmd)
+    if not v:
+        return "warn", f"{cmd[0]} found but its version could not be read"
+    major, minor = (int(x) for x in v.split(".")[:2])
+    if major != KICAD_SUPPORTED_MAJOR:
+        return "error", f"KiCad {v} found, but this template version supports KiCad {KICAD_SUPPORTED_MAJOR}.x"
+    return "ok", f"KiCad {v}"
+
+
+def project_features(root: Path) -> dict[str, bool]:
+    """What the project needs, from what exists (not from answers given at setup, which go stale)."""
+    from . import layout
+
+    toml = root / "project.toml"
+    text = toml.read_text() if toml.exists() else ""
+    toolchain = re.search(r'(?m)^toolchain\s*=\s*"([^"]*)"', text)
+    el, fw = layout.electrical(root), layout.firmware(root)
+    return {
+        "kicad": any(el.glob("*.kicad_pcb")) or any(el.glob("*.kicad_sch")),
+        "firmware": (fw / "platformio.ini").exists() or (fw.is_dir() and bool(toolchain) and toolchain.group(1) == "platformio"),
+    }
+
+
+def venv_python(root: Path) -> Path:
+    return root / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def reexec_in_venv(root: Path) -> None:
+    """If the project has a .venv (made by .vibecad/setup) and we are not in it, run this script there."""
+    py = venv_python(root)
+    if py.exists() and Path(sys.prefix).resolve() != (root / ".venv").resolve() and not os.environ.get("VIBECAD_NO_VENV"):
+        os.execv(str(py), [str(py), *sys.argv])
+
+
+def _cli(argv: list[str]) -> int:
+    root = Path(__file__).resolve().parent.parent.parent
+    sys.path.insert(0, str(root / ".vibecad"))
+    a = argv[0] if argv else ""
+    if a == "need":
+        print("yes" if project_features(root)[argv[1]] else "no")
+    elif a == "kicad-ok":
+        print("yes" if kicad_status()[0] in ("ok", "warn") else "no")
+    elif a == "kicad-info":
+        print(kicad_status()[1])
+    elif a == "kicad-series":
+        print(f"{KICAD_SUPPORTED_MAJOR}.0")
+    else:
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    from vibecad.env import _cli as main  # run as a package module, so the relative imports work
+
+    sys.exit(main(sys.argv[1:]))

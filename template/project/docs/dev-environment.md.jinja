@@ -1,24 +1,36 @@
 # Dev environment
 
-Everything (CI, the devcontainer, Claude Code cloud sessions) uses the same pinned toolchain:
-KiCad 9.0.9, the Python packages in `.vibecad/requirements.txt` (build123d, pydantic, PlatformIO, ...).
+One install path everywhere: `.vibecad/setup` (idempotent). It makes a `.venv` with the pinned Python tools (needs only
+Python and `uv`; it installs uv if missing) and installs what the project needs, **detected from what exists** in `src/`:
 
-- **Locally, without the container:** every command is plain Python plus standard tools, so install only what the commands you use need:
+- **Core** (mechanical, checks, docs): always.
+- **KiCad**: only when `src/electrical/` has a board or schematic. An existing install is always used (`$KICAD_CLI`,
+  `kicad-cli` on the PATH, the macOS app, Flatpak); otherwise setup installs one (PPA or Flatpak on Linux,
+  `brew install --cask kicad` on macOS). Only the KiCad major version is enforced (9.x); other versions warn.
+- **Firmware** (PlatformIO): only when the project has PlatformIO firmware.
+
+Needs change as the design grows: add a board or firmware later and run `.vibecad/setup` again, or force a layer with
+`.vibecad/setup --add kicad` / `--add firmware`. `.vibecad/doctor` shows what is installed and what is missing.
+`./vibecad` uses the `.venv` by itself.
+
+- **Locally, without the container:** every command is plain Python plus standard tools; the table says what each needs
+  if you would rather install by hand.
 
   | Command | Needs |
   | --- | --- |
   | `./vibecad check` (most checks), `decisions`, `status`, `orders`, `agents` | Python 3.11+ and `pip install -r .vibecad/requirements.txt` (the core packages are pydantic and PyYAML; the rest are used by the steps below) |
   | `./vibecad mechanical` | + build123d |
-  | `./vibecad electrical`, `docs` (board outputs), `rules` | + KiCad 9 (`kicad-cli` on the PATH) |
-  | `./vibecad firmware` | + PlatformIO (`pio`) for the target build, gcc for host tests |
+  | `./vibecad electrical`, `docs` (board outputs), `rules` | + KiCad 9 (`kicad-cli`) |
+  | `./vibecad firmware` | + PlatformIO (`pip install -r .vibecad/requirements-firmware.txt`), gcc for host tests |
   | `./vibecad fab`, `diff`, `viewer` | + the packages above, `pip install --no-deps -r .vibecad/requirements-nodeps.txt` for the interactive BOM |
 
   `./vibecad ci --base origin/main` runs what the Build workflow runs (checks, the builds that changed, outputs, all checks); the workflows contain no build logic of their own. Only the bot commit, the Pages preview and the PR comment need GitHub.
-- **Locally, in the container:** open the folder in VS Code and "Reopen in Container" (`.devcontainer/`), or
-  `docker run --rm -it -v "$PWD":/work -w /work [[ dev_image ]] bash`.
-- **CI:** `.github/workflows/build.yml` runs every job in the same image.
-- **Claude Code cloud sessions:** put `.vibecad/setup-cloud.sh` in the environment's setup script and allow
-  the hosts it needs (KiCad PPA at launchpad, PyPI). Without the PPA, Claude can still run the Python checks.
+- **Dev container (optional):** open the folder in VS Code and "Reopen in Container" (`.devcontainer/`), or
+  `docker run --rm -it -v "$PWD":/work -w /work [[ dev_image ]] bash`. Everything is preinstalled; it is the fallback for
+  Windows.
+- **CI:** `.github/workflows/build.yml` runs every job in the dev image (the same tools, preinstalled).
+- **Claude Code / Codex cloud:** put `.vibecad/setup-cloud.sh` (it runs `.vibecad/setup --yes`) in the environment's setup
+  script and allow the hosts it needs (KiCad PPA at launchpad, PyPI). Without the PPA, the Python checks still run.
 - **Review (visual diff and 3D viewer):** on every same-repo PR the `build` job runs `./vibecad diff` and
   `publish-preview` posts one comment (at most three before/after/changes images, a table of changed
   parts, parameters and BOM lines, and a link to the viewer) and publishes the viewer to the `gh-pages`

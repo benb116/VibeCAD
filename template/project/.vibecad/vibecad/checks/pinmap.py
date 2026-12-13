@@ -11,14 +11,13 @@ source), else the pad nets and pad functions in src/electrical/*.kicad_pcb (a wa
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import layout
+from .. import env, layout
 from .. import fw_header
 from ..params import Table
 from ..pcb import _kid, _kids, parse_sexpr
@@ -74,12 +73,12 @@ def parse_pcb_pads(text: str) -> list[Node]:
 def load_nodes(root: Path) -> tuple[list[Node], list[Finding]]:
     el = layout.electrical(root)
     for sch in sorted(el.glob("*.kicad_sch")):
-        cli = shutil.which("kicad-cli")
+        cli = env.find_kicad_cli()
         if not cli:
             break
         with tempfile.TemporaryDirectory() as d:
             dst = Path(d) / "n.xml"
-            r = subprocess.run([cli, "sch", "export", "netlist", "--format", "kicadxml", "-o", str(dst), str(sch)],
+            r = subprocess.run([*cli, "sch", "export", "netlist", "--format", "kicadxml", "-o", str(dst), str(sch)],
                                capture_output=True, text=True)
             if r.returncode == 0 and dst.exists():
                 return parse_netlist_xml(dst.read_text()), []
@@ -87,7 +86,7 @@ def load_nodes(root: Path) -> tuple[list[Node], list[Finding]]:
     for pcb in sorted(el.glob("*.kicad_pcb")):
         nodes = parse_pcb_pads(pcb.read_text())
         if nodes:
-            return nodes, [Finding(NAME, f"compared against the nets on {pcb.name} (no schematic or no kicad-cli); run in the dev container for the schematic", "warning")]
+            return nodes, [Finding(NAME, f"compared against the nets on {pcb.name} (no schematic or no kicad-cli); install KiCad (.vibecad/setup --add kicad) for the schematic", "warning")]
     return [], [Finding(NAME, "no schematic netlist or board nets to compare [pins] with; only the firmware side was checked", "warning")]
 
 
