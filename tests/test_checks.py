@@ -106,7 +106,7 @@ def test_staleness(tmp_path):
 
 
 def test_pattern_with_no_matches_is_fresh_once_built(tmp_path):
-    """No parts yet: `docs` builds nothing for generated/mechanical/*.png, and that must not block a release."""
+    """No parts yet: `docs` builds nothing for src/mechanical/generated/*.png, and that must not block a release."""
     p = project(tmp_path)
     (p / ".github").mkdir()
     (p / ".github" / "outputs.toml").write_text(

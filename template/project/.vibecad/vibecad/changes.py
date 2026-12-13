@@ -8,8 +8,8 @@ from pathlib import Path
 # the PR review file only feeds the visual diff comment: it must not make CI rebuild everything
 ALL = r"^(\.vibecad/|vibecad$|\.github/(?!review\.toml$)|project\.toml$)"
 DOMAINS = {
-    "kicad": r"^(src/electrical/|src/params/)",
-    "mech": r"^(src/mechanical/|src/params/|src/electrical/)",
+    "kicad": r"^(src/electrical/(?!generated/)|src/params/)",
+    "mech": r"^(src/mechanical/(?!generated/)|src/params/|src/electrical/(?!generated/))",
     "firmware": r"^(src/firmware/|src/params/)",
     "docs": r"^(docs/decisions/|docs/requirements\.md$)",
 }

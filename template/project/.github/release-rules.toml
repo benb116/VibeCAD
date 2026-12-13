@@ -22,7 +22,7 @@ kind = "stock-margin"
 from = "pvt"
 factor = 3
 
-# Uncomment to require a column of generated/electrical/bom.csv on every line.
+# Uncomment to require a column of src/electrical/generated/bom.csv on every line.
 # [[rule]]
 # id = "manufacturer"
 # kind = "bom-field"

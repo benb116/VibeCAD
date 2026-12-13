@@ -15,9 +15,8 @@ Built with the [VibeCAD](https://github.com/benb116/VibeCAD) template. Start wit
 
 | Folder | What | Who edits it |
 | --- | --- | --- |
-| `src/` | `mechanical/`, `electrical/`, `firmware/`, `params/` (shared parameters): the design. Each has a `README.md`. | you and the agent |
+| `src/` | `mechanical/`, `electrical/`, `firmware/`, `params/` (shared parameters): the design. Each has a `README.md`; `electrical/` and `mechanical/` also have a `generated/` folder (committed outputs, rebuilt by CI's bot, never hand-edited). | you and the agent |
 | `docs/` | requirements, decisions, studies, bench notes, vendor guides, architecture, next steps | you and the agent |
-| `generated/` | committed outputs, by discipline (`electrical/`, `mechanical/`), rebuilt by CI's bot | tools only |
 | `build/` | everything else generated (git-ignored) | tools only |
 | `.vibecad/` | the template's tooling, skills, vendor profiles and docs | `copier update` only |
 | `vibecad` | the one command: `./vibecad --help` | |

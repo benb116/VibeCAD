@@ -19,7 +19,6 @@ from . import layout
 from .report import Finding
 
 NAME = "mechanical"
-BOARD_STEP = "generated/electrical/board.step"
 
 
 def _sys_path(root: Path):
@@ -46,7 +45,7 @@ def _key(root: Path, src: Path, extra: list[Path]) -> str:
 class Context:
     def __init__(self, root: Path, parts: dict):
         self.root, self._parts = root, parts
-        b = root / BOARD_STEP
+        b = layout.generated(root, "electrical") / "board.step"
         self.board = None
         if b.exists():
             from build123d import import_step
@@ -126,7 +125,7 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
 def render_all(root: Path, parts: dict, assemblies: dict, log=print) -> None:
     from .render import render
 
-    out = root / "generated" / "mechanical"
+    out = layout.generated(root, "mechanical")
     for name, shape in parts.items():
         render({name: shape}, out / f"{name}.png")
         log(f"render: {name}")

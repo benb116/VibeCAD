@@ -61,7 +61,7 @@ firmware_toolchain:
   default: platformio
 
 _tasks:
-  - command: "rm -rf src/electrical generated/electrical"
+  - command: "rm -rf src/electrical"
     when: "[[ not has_pcb and _copier_operation == 'copy' ]]"
   # Writes the files of the chosen agent harnesses (skills, hooks, MCP servers) from .vibecad/skills and project.toml.
   # Needs Python 3.11+; if it cannot run here, run `./vibecad agents` in the project.

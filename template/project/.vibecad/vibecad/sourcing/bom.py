@@ -7,6 +7,7 @@ from dataclasses import asdict
 from datetime import date
 from pathlib import Path
 
+from .. import layout
 from ..config import Config
 from ..report import Finding
 from .providers import PROVIDERS, MissingCredentials, Offer, Provider, SourcingError
@@ -15,7 +16,7 @@ LOW_STOCK_FACTOR = 10  # warn when stock is under this many builds' worth
 
 
 def read_bom(root: Path) -> list[dict]:
-    f = root / "generated" / "electrical" / "bom.csv"
+    f = layout.generated(root, "electrical") / "bom.csv"
     if not f.is_file():
         return []
     with f.open(newline="") as fh:

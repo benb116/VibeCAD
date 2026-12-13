@@ -1,5 +1,5 @@
 * text=auto
-generated/** linguist-generated=true
+src/*/generated/** linguist-generated=true
 *.step binary
 *.stl binary
 *.png binary

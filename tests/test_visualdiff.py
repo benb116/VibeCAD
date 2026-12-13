@@ -28,8 +28,8 @@ def proj(tmp_path):
     overlay_example(dst)
     from build123d import Box, Pos, export_step
 
-    (dst / "generated" / "electrical").mkdir(parents=True, exist_ok=True)
-    export_step(Pos(120, -115, 0.8) * Box(40, 30, 1.6), str(dst / "generated" / "electrical" / "board.step"))
+    (dst / "src" / "electrical" / "generated").mkdir(parents=True, exist_ok=True)
+    export_step(Pos(120, -115, 0.8) * Box(40, 30, 1.6), str(dst / "src" / "electrical" / "generated" / "board.step"))
     git_init(dst)
     return dst
 
@@ -73,13 +73,13 @@ def test_images_are_capped_and_cover_each_domain(proj):
     import numpy as np
     from PIL import Image
 
-    img = proj / "generated/electrical"
+    img = proj / "src/electrical/generated"
     img.mkdir(parents=True, exist_ok=True)
     Image.fromarray(np.full((200, 200, 3), 90, dtype=np.uint8)).save(img / "board_top.png")
     doc = fitz.open()
     doc.new_page(width=300, height=200).insert_text((20, 40), "R1 10k", fontsize=18)
-    doc.save(proj / "generated/electrical/schematic.pdf")
-    (proj / "generated/electrical/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,0603,1,RC0603\n")
+    doc.save(proj / "src/electrical/generated/schematic.pdf")
+    (proj / "src/electrical/generated/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,0603,1,RC0603\n")
     commit(proj, "generated files")
     change_geometry(proj)
     Image.fromarray(np.full((200, 200, 3), 90, dtype=np.uint8)).save(img / "board_top.png")
@@ -90,8 +90,8 @@ def test_images_are_capped_and_cover_each_domain(proj):
     p = doc.new_page(width=300, height=200)
     p.insert_text((20, 40), "R1 22k", fontsize=18)
     p.insert_text((20, 100), "R2 1k", fontsize=18)
-    doc.save(proj / "generated/electrical/schematic.pdf")
-    (proj / "generated/electrical/bom.csv").write_text(
+    doc.save(proj / "src/electrical/generated/schematic.pdf")
+    (proj / "src/electrical/generated/bom.csv").write_text(
         "Refs,Value,Footprint,Qty,MPN\nR1,22k,0603,1,RC0603-22\nR2,1k,0603,1,RC0603-1\n")
     r = sh(proj, "diff", "--base", "HEAD")
     assert r.returncode == 0, r.stdout + r.stderr

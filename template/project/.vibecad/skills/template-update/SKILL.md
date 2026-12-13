@@ -23,19 +23,19 @@ Human version, with the reasoning: `.vibecad/docs/update.md`. This is the proced
 - Files the engineer owns (`project.toml`, `src/params/system.toml`, `docs/requirements.md`, `docs/architecture.md`, `docs/decisions/*`, the KiCad files, `src/mechanical/`, `src/firmware/`): keep their content, take only new keys, sections or headings from the template. Never drop their values.
 - Files the template owns (`.vibecad/`, `vibecad`, `.github/`, `docs/vendors/`; `.claude/`, `.agents/skills/`, `CLAUDE.md`, `.mcp.json`, `.codex/`, `.gemini/` are generated, so take either side and run `./vibecad agents`): take the template's version, then re-apply a project change only if it was deliberate (look at `git log -p` for that file; if a decision record explains it, keep it, otherwise ask).
 - `AGENTS.md` and `.vibecad/docs/update.md`: take the template's wording, keep project-specific lines. `CLAUDE.md` must end up as just the `@AGENTS.md` import; if the project's old `CLAUDE.md` had its own lines (a conflict here), move them into `AGENTS.md`.
-- Generated files (`generated/`): do not merge by hand. Take either side; the bot or `./vibecad docs` rewrites them.
+- Generated files (`src/*/generated/`): do not merge by hand. Take either side; the bot or `./vibecad docs` rewrites them.
 - Deleted-by-template files that the project edited: keep the file and say so in the PR, or delete it if the changelog says it moved.
 When unsure which side wins, ask the engineer one question with the two versions side by side. Do not guess on anything in a decision record or a requirement.
 
 **Check locally.**
 1. `grep -rn '^<<<<<<<\|^>>>>>>>' . --exclude-dir=.git` finds nothing.
-2. `./vibecad agents` (regenerates the skill copies and agent files of the chosen harnesses), then `./vibecad check` (and `./vibecad docs` to regenerate `generated/` yourself if the dev image is available; otherwise CI's bot does it). If a check now fails because the template got stricter, fix the project or, for ERC/DRC findings only, accept in `src/electrical/checks.toml` with a reason. If it fails because of the template, say so; do not patch `.vibecad/` here (that is fixed upstream).
+2. `./vibecad agents` (regenerates the skill copies and agent files of the chosen harnesses), then `./vibecad check` (and `./vibecad docs` to regenerate `src/*/generated/` yourself if the dev image is available; otherwise CI's bot does it). If a check now fails because the template got stricter, fix the project or, for ERC/DRC findings only, accept in `src/electrical/checks.toml` with a reason. If it fails because of the template, say so; do not patch `.vibecad/` here (that is fixed upstream).
 3. If `dev_image` changed, a decision-less pin bump is fine; note it in the PR.
 
 **Commit and PR.**
 1. One commit: `Update template v<old> -> v<new>`; conflict resolutions explained in the body.
 2. PR title the same. Body: the changelog entries, conflicts and how you resolved each, answers changed, anything the engineer must do by hand (new secrets, new branch-protection check names).
-3. Do not hand-edit `generated/` in the PR.
+3. Do not hand-edit `src/*/generated/` in the PR.
 
 **Verify CI.** The Build workflow's bot pushes a `Regenerate outputs for <sha>` commit to the PR branch. Pushes made with the workflow token do not start a normal run: GitHub holds the run for approval, and the `checks` status on the bot commit is posted by the original run instead. So:
 - Expect a bot commit after the first run, and a pending "approve and run" prompt on the Actions tab. That is normal; do not approve it just to make the status appear unless `checks` is missing from the bot commit.

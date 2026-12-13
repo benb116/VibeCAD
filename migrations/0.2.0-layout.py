@@ -6,8 +6,8 @@
 What moves (your files only; `git mv`, so history follows):
 
     electrical/ mechanical/ firmware/ params/   ->  src/<same>/
-    generated/{schematic.pdf,bom.csv,board.step,images/board_*.png}  ->  generated/electrical/
-    generated/images/parts/*.png                                      ->  generated/mechanical/
+    generated/{schematic.pdf,bom.csv,board.step,images/board_*.png}  ->  src/electrical/generated/
+    generated/images/parts/*.png                                      ->  src/mechanical/generated/
     docs/overview/system.md                     ->  docs/architecture.md
     docs/overview/<discipline>.md               ->  src/<discipline>/README.md (written above any README already there)
 
@@ -83,15 +83,16 @@ def main() -> int:
         move(root / d, root / "src" / d)
 
     g = root / "generated"
+    ge, gm = root / "src" / "electrical" / "generated", root / "src" / "mechanical" / "generated"
     for name in ("schematic.pdf", "bom.csv", "board.step"):
-        move(g / name, g / "electrical" / name)
+        move(g / name, ge / name)
     for p in sorted((g / "images").glob("board*")) if (g / "images").is_dir() else []:
-        move(p, g / "electrical" / p.name)
+        move(p, ge / p.name)
     for p in sorted((g / "images" / "parts").glob("*")) if (g / "images" / "parts").is_dir() else []:
-        move(p, g / "mechanical" / p.name)
+        move(p, gm / p.name)
     remove(g / ".manifest.json")
     if not DRY:
-        for d in (g / "images" / "parts", g / "images"):
+        for d in (g / "images" / "parts", g / "images", g):
             if d.is_dir() and not any(d.iterdir()):
                 d.rmdir()
 

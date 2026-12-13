@@ -69,7 +69,7 @@ def run(root: Path, only: list[str] | None = None) -> list[Finding]:
         return []
     exe = kicad_cli()
     sch, pcb = project_files(root)
-    gen = root / "generated" / "electrical"
+    gen = layout.generated(root, "electrical")
     rep = root / "build" / "electrical"
     gen.mkdir(parents=True, exist_ok=True)
     rep.mkdir(parents=True, exist_ok=True)

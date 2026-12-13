@@ -21,8 +21,8 @@ def test_link_only_distributors_have_no_provider():
 
 
 def project(tmp_path, text=BOM):
-    (tmp_path / "generated" / "electrical").mkdir(parents=True)
-    (tmp_path / "generated" / "electrical" / "bom.csv").write_text(text)
+    (tmp_path / "src" / "electrical" / "generated").mkdir(parents=True)
+    (tmp_path / "src" / "electrical" / "generated" / "bom.csv").write_text(text)
     return tmp_path
 
 

@@ -132,8 +132,8 @@ def test_package_collects_flat_named_assets(proj):
     from vibecad import config, release
 
     cfg = config.load(proj)
-    (proj / "generated" / "electrical").mkdir(parents=True, exist_ok=True)
-    (proj / "generated/electrical/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,R_0603,1,RC0603\n")
+    (proj / "src" / "electrical" / "generated").mkdir(parents=True, exist_ok=True)
+    (proj / "src/electrical/generated/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,R_0603,1,RC0603\n")
     (proj / "build/fab/jlcpcb").mkdir(parents=True)
     (proj / "build/fab/jlcpcb/gerbers.zip").write_bytes(b"PK")
     (proj / "build/fab/jlcpcb/MANIFEST.json").write_text("{}")
@@ -242,8 +242,8 @@ def test_builtin_rule_scoped_to_a_later_stage_warns_before(proj):
 
 def test_bom_field_rule_runs_offline(proj):
     _rules(proj, '[[rule]]\nid = "manufacturer"\nkind = "bom-field"\nfrom = "proto"\nfield = "Manufacturer"\n')
-    (proj / "generated" / "electrical").mkdir(parents=True, exist_ok=True)
-    (proj / "generated/electrical/bom.csv").write_text("Refs,Qty,MPN,Manufacturer\nU1,1,ABC123,\nR1,1,RC0402,Yageo\n")
+    (proj / "src" / "electrical" / "generated").mkdir(parents=True, exist_ok=True)
+    (proj / "src/electrical/generated/bom.csv").write_text("Refs,Qty,MPN,Manufacturer\nU1,1,ABC123,\nR1,1,RC0402,Yageo\n")
     commit(proj, "Rule and BOM")
     r = sh(proj, "release", "check", "v1.0.0-proto.2", "--no-rebuild", "--offline")
     assert "[error] manufacturer: U1 has no 'Manufacturer'" in r.stdout and "R1 has no" not in r.stdout

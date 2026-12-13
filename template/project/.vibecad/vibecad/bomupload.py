@@ -6,8 +6,8 @@ A distributor's BOM tool takes a CSV in its own columns. `./vibecad fab` builds 
   * every quantity is a positive whole number;
   * no two lines are the same part (the tool would count it twice or reject the file);
   * columns marked `required` in the profile (the distributor's part number, the MPN) are filled;
-  * the quantities add up to the schematic's BOM (generated/electrical/bom.csv), so nothing was dropped (a warning:
-    do-not-populate parts are left out of the upload but are in generated/electrical/bom.csv).
+  * the quantities add up to the schematic's BOM (src/electrical/generated/bom.csv), so nothing was dropped (a warning:
+    do-not-populate parts are left out of the upload but are in src/electrical/generated/bom.csv).
 Findings are warnings unless the problem makes the file unusable (header, quantity, duplicates), which are errors. The release workflow refuses a release on any error here.
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
+from . import layout
 from .profiles import Bom
 from .report import Finding
 
@@ -56,9 +57,9 @@ def check(root: Path, step: Bom, csv_path: Path, profile: str = "") -> list[Find
                 total += int(v)
             except ValueError:
                 out.append(Finding(NAME, f"{name} line {n}: quantity {r[q]!r} is not a positive whole number"))
-        expected = _total_qty(root / "generated" / "electrical" / "bom.csv")
+        expected = _total_qty(layout.generated(root, "electrical") / "bom.csv")
         if expected is not None and total != expected and not any(f.severity == "error" for f in out):
-            out.append(Finding(NAME, f"{name}: quantities add up to {total}, the schematic BOM (generated/electrical/bom.csv) has {expected} "
+            out.append(Finding(NAME, f"{name}: quantities add up to {total}, the schematic BOM (src/electrical/generated/bom.csv) has {expected} "
                                "(expected when parts are marked do-not-populate; otherwise a line was lost)", "warning"))
     # a line's identity: the columns that name the part, not the quantity or designators
     ident = [i for h, i in idx.items() if h not in qty_cols and h not in {c.header for c in step.columns if c.field in ("Reference", "${REFERENCE}")}]

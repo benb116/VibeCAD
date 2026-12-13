@@ -133,8 +133,8 @@ def test_bom_upload_checks(tmp_path):
     _write(f, ["Qty"] + header[1:], [["1", "DK-1", "MPN1", "10k", "R1"]])
     assert "the profile says" in bomupload.check(tmp_path, step, f)[0].message
     # quantities must add up to the schematic BOM
-    (tmp_path / "generated" / "electrical").mkdir(parents=True)
-    (tmp_path / "generated/electrical/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,R_0603,3,A\n")
+    (tmp_path / "src" / "electrical" / "generated").mkdir(parents=True)
+    (tmp_path / "src/electrical/generated/bom.csv").write_text("Refs,Value,Footprint,Qty,MPN\nR1,10k,R_0603,3,A\n")
     _write(f, header, [["2", "DK-1", "MPN1", "10k", "R1,R2"]])
     out = bomupload.check(tmp_path, step, f)
     assert out and "add up to 2" in out[0].message and out[0].severity == "warning"

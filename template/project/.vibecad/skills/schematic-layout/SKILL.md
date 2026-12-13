@@ -17,7 +17,7 @@ The `.kicad_sch` and `.kicad_pcb` files are the **source of truth** for the boar
 1. `./vibecad check kicad-params`
 2. `./vibecad electrical` (needs KiCad; in the dev container). It runs ERC and DRC, and writes the schematic PDF, BOM, board STEP and renders to `generated/`.
 3. New ERC/DRC findings fail CI. Fix them. Accept one only in `src/electrical/checks.toml` with a `reason` that says why it is fine.
-4. Look at `generated/electrical/board_top.png` and `board_bottom.png`.
+4. Look at `src/electrical/generated/board_top.png` and `board_bottom.png`.
 5. Re-run `./vibecad mechanical` when the board changed: the fit checks use the new board STEP.
 
 Explain findings in plain words: what the rule is, where on the board, and the fix.

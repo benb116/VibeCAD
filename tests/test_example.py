@@ -20,8 +20,8 @@ def proj(tmp_path):
     # Stand-in for KiCad's board STEP (CI gets the real one from kicad-cli): 40 x 30 x 1.6, offset like KiCad's.
     from build123d import Box, Pos, export_step
 
-    (dst / "generated" / "electrical").mkdir(parents=True, exist_ok=True)
-    export_step(Pos(120, -115, 0.8) * Box(40, 30, 1.6), str(dst / "generated" / "electrical" / "board.step"))
+    (dst / "src" / "electrical" / "generated").mkdir(parents=True, exist_ok=True)
+    export_step(Pos(120, -115, 0.8) * Box(40, 30, 1.6), str(dst / "src" / "electrical" / "generated" / "board.step"))
     return dst
 
 
@@ -43,7 +43,7 @@ def test_mechanical_build_fit_render_and_cache(proj):
     for f in ("base.step", "base.stl", "lid.step", "widget.step"):
         assert (proj / "build/mechanical" / f).stat().st_size > 0
     for f in ("base.png", "lid.png", "assembly-widget.png"):
-        assert (proj / "generated/mechanical" / f).stat().st_size > 1000
+        assert (proj / "src/mechanical/generated" / f).stat().st_size > 1000
     r2 = sh(proj, "mechanical")
     assert "base (cached)" in r2.stdout and "lid (cached)" in r2.stdout
     # a params change invalidates the cache
@@ -89,17 +89,17 @@ def test_stale_outputs_flow(proj):
     # keep only outputs that need no KiCad
     toml = proj / ".github/outputs.toml"
     keep = toml.read_text().split("[[output]]")
-    toml.write_text("".join("[[output]]" + b for b in keep if "mechanical/*.png" in b or "decisions/README" in b))
+    toml.write_text("".join("[[output]]" + b for b in keep if "src/mechanical/generated" in b or "decisions/README" in b))
     r = sh(proj, "check", "stale-outputs")
     assert r.returncode == 1 and "missing" in r.stdout
     r = sh(proj, "docs")
     assert r.returncode == 0, r.stdout + r.stderr
     assert sh(proj, "check", "stale-outputs").returncode == 0
-    assert (proj / "generated/.manifest.json").exists()
+    assert (proj / ".github/outputs-manifest.json").exists()
     f = proj / "src/params/system.toml"
     f.write_text(f.read_text().replace("wall_mm = 2.0", "wall_mm = 2.5"))
     r = sh(proj, "check", "stale-outputs")
-    assert r.returncode == 1 and "mechanical/*.png is stale" in r.stdout
+    assert r.returncode == 1 and "mechanical/generated/*.png is stale" in r.stdout
     assert sh(proj, "docs").returncode == 0
     assert sh(proj, "check", "stale-outputs").returncode == 0
 

@@ -243,7 +243,7 @@ def package(root: Path, cfg: Config, tag: str, res: Result | None = None, ref: s
         for c in sorted(prof_dir.glob("*.csv")):
             add(c, f"{prof_dir.name}-{c.name}")
     for name in ("bom.csv", "schematic.pdf", "board.step"):
-        add(root / "generated" / "electrical" / name, name)
+        add(layout.generated(root, "electrical") / name, name)
     for name in ("bom-status.json", "bom-status.md"):
         add(root / "build" / "sourcing" / name, name)
     mech = root / "build" / "mechanical"

@@ -60,7 +60,7 @@ Each option has a guide under `docs/vendors/` (what to upload, tolerances and de
 
 ## Layout
 
-Three kinds of folder, so it is always clear what to edit: **`src/` is the design** (yours), **`.vibecad/` is the template** (never edited by hand, replaced by `copier update`), and **`generated/` and `build/` are tool output**. Docs about the project are in `docs/`, with a README next to each discipline's source.
+Three kinds of folder, so it is always clear what to edit: **`src/` is the design** (yours), **`.vibecad/` is the template** (never edited by hand, replaced by `copier update`), and **`src/<discipline>/generated/` and `build/` are tool output**. Docs about the project are in `docs/`, with a README next to each discipline's source.
 
 ```
 my-widget/
@@ -78,6 +78,7 @@ my-widget/
       assemblies/           top-level and sub-assemblies
       purchased/            vendor STEP files (screws, connectors, motors), with source URLs
       checks/               fit, clearance, interference, min wall, mass budget
+      generated/            committed renders of each part and assembly (tool output, rebuilt by CI's bot)
     electrical/
       README.md             how the electronics work and meet the others
       <name>.kicad_pro/.kicad_sch/.kicad_pcb    source of truth
@@ -85,6 +86,7 @@ my-widget/
       lib/                  project symbols, footprints, 3D models
       checks.toml           accepted DRC findings, each with a reason
       datasheets/README.md  links (PDFs git-ignored)
+      generated/            committed schematic.pdf, bom.csv, board.step, board_top.png, board_bottom.png (tool output, rebuilt by CI's bot)
     firmware/               README.md, platformio.ini, src/, test/ (host tests); board config generated from params
     software/               optional: host app, test fixtures, scripts
 
@@ -98,9 +100,6 @@ my-widget/
     next-steps.md           open questions and to-do
     budget.toml, orders.toml
 
-  generated/                committed documentation outputs, rebuilt by CI's bot, split by discipline
-    electrical/             schematic.pdf, bom.csv, board.step, board_top.png, board_bottom.png
-    mechanical/             one render per part and assembly
   build/                    fab outputs and everything else generated, git-ignored (build/mechanical, build/firmware, build/fab, ...)
   vendor/                   optional: other repos as git submodules, pinned to release tags
 
@@ -146,7 +145,7 @@ Two kinds, declared in `.github/outputs.toml`:
 
 ```toml
 [[output]]
-path = "generated/mechanical/enclosure_exploded.png"
+path = "src/mechanical/generated/enclosure_exploded.png"
 kind = "docs"                     # committed; rebuilt on PRs when inputs change
 inputs = ["src/mechanical/**", "src/params/system.toml", "src/electrical/*.kicad_pcb"]
 run = "./vibecad mechanical --render exploded"
@@ -223,7 +222,7 @@ DreideLED was the learning project, so the template keeps what worked and change
 
 - **Config over copy-paste:** DreideLED's workflows hard-code its file names, tools and vendor. The template's are driven by `project.toml` and `outputs.toml`.
 - **No one-shot generator scripts for KiCad.** Here the KiCad files are source from day one, and Claude edits them directly.
-- **Documentation outputs and fabrication outputs are separate.** DreideLED rebuilt Gerbers on every PR. Here PRs rebuild and commit only the documentation outputs that changed, all in `generated/<discipline>/`.
+- **Documentation outputs and fabrication outputs are separate.** DreideLED rebuilt Gerbers on every PR. Here PRs rebuild and commit only the documentation outputs that changed, each in its discipline's `generated/` folder.
 - **One file per decision** with status and history, instead of one long list plus an archive.
 - **A review path for people:** a 3D viewer link and at most 2–3 images on each PR, design-intent notes per part, named features, and comments submitted as a GitHub review.
 - **Shorter AGENTS.md**, with domain detail in `src/<discipline>/README.md` and `docs/architecture.md`.

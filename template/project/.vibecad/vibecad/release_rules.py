@@ -23,7 +23,7 @@ strict each stage is. Everything in it is optional; delete the file for the buil
     factor = 3
 
     [[rule]]
-    id = "manufacturer"       # every BOM line has a value in this column of generated/electrical/bom.csv
+    id = "manufacturer"       # every BOM line has a value in this column of src/electrical/generated/bom.csv
     kind = "bom-field"
     from = "evt"
     field = "Manufacturer"
@@ -187,7 +187,7 @@ def evaluate(root: Path, v: versions.Version, loaded: Loaded, online: bool) -> l
         if r.kind == "bom-field":
             for row in bom_mod.read_bom(root):
                 if not (row.get(r.field) or "").strip():
-                    out.append(Finding(r.id, f"{row.get('Refs') or row.get('Reference')} has no {r.field!r} in generated/electrical/bom.csv "
+                    out.append(Finding(r.id, f"{row.get('Refs') or row.get('Reference')} has no {r.field!r} in src/electrical/generated/bom.csv "
                                        f"(rule {r.id}, from {r.from_})"))
             continue
         if not online:

@@ -15,7 +15,7 @@ def test_kicad_exports_on_example(tmp_path):
     for step in ("schematic-pdf", "board-step", "renders"):
         r = subprocess.run([sys.executable, "./vibecad", "electrical", "--only", step], cwd=dst, capture_output=True, text=True)
         assert r.returncode == 0, r.stdout + r.stderr
-    assert (dst / "generated/electrical/board.step").stat().st_size > 0
+    assert (dst / "src/electrical/generated/board.step").stat().st_size > 0
     r = subprocess.run([sys.executable, "./vibecad", "mechanical", "--render"], cwd=dst, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
 

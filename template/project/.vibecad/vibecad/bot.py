@@ -59,7 +59,7 @@ def generator_inputs(root: Path) -> list[str]:
     pats = {".github/outputs.toml", ".vibecad/**", ".github/workflows/build.yml"}
     for o in outputs.load(root):
         if o.kind == "docs":
-            pats.update(i for i in o.inputs if not fnmatch.fnmatch(i, "generated/*"))
+            pats.update(i for i in o.inputs if not fnmatch.fnmatch(i, "src/*/generated/*"))
     return sorted(pats)
 
 

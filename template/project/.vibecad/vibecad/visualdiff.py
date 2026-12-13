@@ -9,9 +9,9 @@ What is compared:
 - Mechanical: every part and assembly node, as STEP built from the base and from the working tree.
   The geometric diff is a boolean of the two shapes (added volume green, removed red), so it works
   for any CAD backend that exports STEP.
-- Board: ``generated/electrical/board_top.png`` at the base and now (the bot commits these).
-- Schematic: ``generated/electrical/schematic.pdf`` at the base and now, one page rendered per sheet.
-- Parameters (``src/params/system.toml``) and the BOM (``generated/electrical/bom.csv``) as tables.
+- Board: ``src/electrical/generated/board_top.png`` at the base and now (the bot commits these).
+- Schematic: ``src/electrical/generated/schematic.pdf`` at the base and now, one page rendered per sheet.
+- Parameters (``src/params/system.toml``) and the BOM (``src/electrical/generated/bom.csv``) as tables.
 
 Images are chosen, not dumped: the best one per domain first (mechanical, board, schematic), then
 the next largest mechanical changes, up to MAX_IMAGES. A change nobody can see gets no image.
@@ -43,10 +43,10 @@ TOL_MM3 = 1e-3          # volume below which a boolean result is numerical noise
 TOL_MM = 1e-4           # position change below which a node has not moved
 GREEN, RED, GREY = "#2da44e", "#d1242f", "#c8ccd1"
 BEFORE_AFTER = ("#8aa4c8", "#8aa4c8")
-# (new path, path before the `src/` and per-discipline generated/ layout): the base may be an older revision
-PCB_IMAGE = ("generated/electrical/board_top.png", "generated/images/board_top.png")
-SCHEMATIC_PDF = ("generated/electrical/schematic.pdf", "generated/schematic.pdf")
-BOM = ("generated/electrical/bom.csv", "generated/bom.csv")
+# (new path, path before the `src/` and src/<discipline>/generated/ layout): the base may be an older revision
+PCB_IMAGE = ("src/electrical/generated/board_top.png", "generated/images/board_top.png")
+SCHEMATIC_PDF = ("src/electrical/generated/schematic.pdf", "generated/schematic.pdf")
+BOM = ("src/electrical/generated/bom.csv", "generated/bom.csv")
 PARAMS = ("src/params/system.toml", "params/system.toml")
 
 

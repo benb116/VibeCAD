@@ -3,37 +3,37 @@
 # `./vibecad docs` rebuilds the docs outputs whose inputs changed; `./vibecad check stale-outputs` fails if one is stale.
 
 [[output]]
-path = "generated/electrical/schematic.pdf"
+path = "src/electrical/generated/schematic.pdf"
 kind = "docs"
 needs = "electrical"
 inputs = ["src/electrical/*.kicad_sch", "src/electrical/*.kicad_pro", "src/electrical/lib/**"]
 run = "./vibecad electrical --only schematic-pdf"
 
 [[output]]
-path = "generated/electrical/bom.csv"
+path = "src/electrical/generated/bom.csv"
 kind = "docs"
 needs = "electrical"
 inputs = ["src/electrical/*.kicad_sch", "src/electrical/*.kicad_pro", "src/electrical/lib/**"]
 run = "./vibecad electrical --only bom"
 
 [[output]]
-path = "generated/electrical/board.step"
+path = "src/electrical/generated/board.step"
 kind = "docs"
 needs = "electrical"
 inputs = ["src/electrical/*.kicad_pcb", "src/electrical/*.kicad_pro", "src/electrical/lib/**"]
 run = "./vibecad electrical --only board-step"
 
 [[output]]
-path = "generated/electrical/board_*.png"
+path = "src/electrical/generated/board_*.png"
 kind = "docs"
 needs = "electrical"
 inputs = ["src/electrical/*.kicad_pcb", "src/electrical/*.kicad_pro", "src/electrical/lib/**"]
 run = "./vibecad electrical --only renders"
 
 [[output]]
-path = "generated/mechanical/*.png"
+path = "src/mechanical/generated/*.png"
 kind = "docs"
-inputs = ["src/mechanical/**", "src/params/system.toml", "generated/electrical/board.step"]
+inputs = ["src/mechanical/**", "src/params/system.toml", "src/electrical/generated/board.step"]
 run = "./vibecad mechanical --render"
 
 [[output]]

@@ -2,7 +2,7 @@
 
     src/{mechanical,electrical,firmware,params}/   source, edited by the engineer (and the agent)
     docs/                                          requirements, decisions, studies, bench notes, vendor guides
-    generated/{electrical,mechanical}/             committed outputs, rebuilt by CI's bot
+    src/<discipline>/generated/                    committed outputs of that discipline, rebuilt by CI's bot
     build/<discipline>/                            everything else generated (git-ignored)
     .vibecad/                                      the template's own files (tools, skills, profiles); not edited by hand
 
@@ -39,8 +39,8 @@ def params_file(root: Path) -> Path:
 
 
 def generated(root: Path, discipline: str) -> Path:
-    """Committed documentation outputs of one discipline: generated/electrical, generated/mechanical."""
-    return root / "generated" / discipline
+    """Committed documentation outputs of one discipline: src/electrical/generated, src/mechanical/generated."""
+    return _source(root, discipline) / "generated"
 
 
 def build(root: Path, name: str = "") -> Path:
