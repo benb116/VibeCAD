@@ -20,7 +20,7 @@ while [ $# -gt 0 ]; do
   esac; shift
 done
 export PYTHONDONTWRITEBYTECODE=1
-feat() { (cd .vibecad && python3 -I -m vibecad.env "$@"); }
+feat() { (cd .vibecad && python3 -m vibecad.env "$@"); }
 
 # 1. uv, then a project .venv with Python 3.12
 if ! command -v uv >/dev/null; then
