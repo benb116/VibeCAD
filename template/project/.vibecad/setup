@@ -34,7 +34,8 @@ fi
 
 # 1. uv, then a project .venv with Python 3.12
 if ! command -v uv >/dev/null; then
-  python3 -m pip install --user -q uv || pip install -q uv
+  # --break-system-packages: Debian 12+/Ubuntu 24.04 mark their Python externally managed (PEP 668); --user keeps it to ~/.local
+  python3 -m pip install --user -q uv 2>/dev/null || python3 -m pip install --user -q --break-system-packages uv
   export PATH="$HOME/.local/bin:$PATH"
 fi
 [ -x .venv/bin/python ] || uv venv --python 3.12 .venv
