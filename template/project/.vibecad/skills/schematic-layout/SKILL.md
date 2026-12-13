@@ -3,7 +3,7 @@ name: schematic-layout
 description: Edit the KiCad schematic or board, run ERC/DRC and explain findings. Use for any change under src/electrical/.
 ---
 
-# Schematic and layout (KiCad 9)
+# Schematic and layout (KiCad 10)
 
 The `.kicad_sch` and `.kicad_pcb` files are the **source of truth** for the board. Edit them directly (or with a KiCad MCP server, `kiutils`, or KiCad's IPC API if the project has chosen one; see `docs/next-steps.md`). A wrong edit to these verbose S-expression files is easy to miss, so every edit is verified.
 

@@ -1,8 +1,8 @@
 # Pinned dev image for VibeCAD projects: KiCad CLI plus the Python tooling. Used by CI, the
 # devcontainer and anyone who wants the same builds locally.
-# Build:  docker build -f docker/dev/Dockerfile -t ghcr.io/benb116/vibecad-dev:0.1.1 .
+# Build:  docker build -f docker/dev/Dockerfile -t ghcr.io/benb116/vibecad-dev:0.2.0 .
 # The -full KiCad tag includes the 3D model library that board STEP exports and renders need.
-FROM kicad/kicad:9.0.9-full
+FROM kicad/kicad:10.0.9-full
 
 USER root
 RUN apt-get update -q \
@@ -22,7 +22,7 @@ ENV PATH="/opt/venv/bin:${PATH}" \
 
 # As root the image has no global KiCad library tables, so ERC and DRC would report every
 # standard library as missing. Use KiCad's defaults.
-RUN cfg="$HOME/.config/kicad/9.0" && mkdir -p "$cfg" \
+RUN cfg="$HOME/.config/kicad/10.0" && mkdir -p "$cfg" \
  && cp /usr/share/kicad/template/fp-lib-table /usr/share/kicad/template/sym-lib-table "$cfg/"
 
 WORKDIR /work

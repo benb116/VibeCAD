@@ -70,4 +70,4 @@ _tasks:
 dev_image:
   type: str
   help: Pinned dev container image used by CI and the devcontainer
-  default: ghcr.io/benb116/vibecad-dev:0.1.1
+  default: ghcr.io/benb116/vibecad-dev:0.2.0

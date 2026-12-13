@@ -21,6 +21,7 @@ FIELDS = "Value,Footprint,MPN,LCSC"  # shown as columns, when the footprint has 
 GROUP = "Value,Footprint"
 KICAD_PYTHONS = (  # where KiCad bundles its Python when the system one has no pcbnew
     "/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3",
+    "C:/Program Files/KiCad/10.0/bin/python.exe",
     "C:/Program Files/KiCad/9.0/bin/python.exe",
 )
 

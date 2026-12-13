@@ -1,4 +1,4 @@
-"""Electrical build with kicad-cli (KiCad 9): ERC, DRC, schematic PDF, BOM, board STEP, renders."""
+"""Electrical build with kicad-cli (KiCad 10): ERC, DRC, schematic PDF, BOM, board STEP, renders."""
 from __future__ import annotations
 
 import shutil

@@ -13,7 +13,7 @@ from pathlib import Path
 
 # KiCad major versions the tooling is written for. A different major is an error, a different minor
 # or patch is only a warning (outputs record the version they were made with).
-KICAD_SUPPORTED_MAJOR = 9
+KICAD_SUPPORTED_MAJOR = 10
 KICAD_FLATPAK = ["flatpak", "run", "--command=kicad-cli", "org.kicad.KiCad"]
 _MAC_APPS = ("/Applications/KiCad/KiCad.app", "/Applications/KiCad.app", str(Path.home() / "Applications/KiCad/KiCad.app"))
 
