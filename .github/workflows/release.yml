@@ -1,4 +1,5 @@
-# Cut a template release from the Actions tab: Run workflow, enter a version like 0.2.0.
+# Cut a template release from the Actions tab: Run workflow, pick patch, minor or major (default patch)
+# to bump the latest vX.Y.Z tag, or type a version like 0.2.0 to use that instead (see tools/release_version.py).
 # Moves "Unreleased" in the template changelog under the new version, commits that to main,
 # tags the commit vX.Y.Z and creates a GitHub Release with those notes.
 # If main is protected, allow github-actions to push, or run this with a PAT in secrets.RELEASE_TOKEN.
@@ -6,9 +7,14 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
+      bump:
+        description: "Bump the latest release tag by this much (ignored if a version is typed below)"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
       version:
-        description: "New version, semver without the v (e.g. 0.2.0)"
-        required: true
+        description: "Optional exact version instead of a bump (e.g. 0.2.0 or 1.0.0-rc.1)"
+        required: false
         type: string
       prerelease:
         description: "Mark the GitHub Release as a pre-release"
@@ -30,24 +36,15 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
-      - name: Validate version
+      - name: Work out the version
         env:
-          VERSION: ${{ inputs.version }}
+          BUMP: ${{ inputs.bump }}
+          VERSION_INPUT: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          v="${VERSION#v}"
-          re='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
-          [[ "$v" =~ $re ]] || { echo "::error::'$VERSION' is not semver (X.Y.Z or X.Y.Z-pre.N)"; exit 1; }
-          git rev-parse -q --verify "refs/tags/v$v" >/dev/null && { echo "::error::tag v$v already exists"; exit 1; }
-          last=$(git tag --list 'v[0-9]*' | grep -v -- '-' | sort -V | tail -1 || true)
-          if [ -n "$last" ]; then
-            newest=$(printf '%s\n%s\n' "${last#v}" "${v%%-*}" | sort -V | tail -1)
-            if [ "${v%%-*}" = "${last#v}" ] && [[ "$v" != *-* ]]; then
-              echo "::error::v$v is not newer than $last"; exit 1
-            fi
-            [ "$newest" = "${v%%-*}" ] || { echo "::error::v$v is not newer than $last"; exit 1; }
-          fi
+          v=$(python3 tools/release_version.py --bump "${BUMP:-patch}" --version "${VERSION_INPUT:-}")
           echo "VERSION=$v" >> "$GITHUB_ENV"
+          last=$(git tag --list 'v[0-9]*' | grep -v -- '-' | sort -V | tail -1 || true)
           echo "Last release: ${last:-none}; new: v$v"
       - name: Roll the changelog and write notes
         run: |
