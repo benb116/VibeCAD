@@ -8,6 +8,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / ".vibecad"))
+if len(sys.argv) > 1 and sys.argv[1] in ("publish-preview", "cleanup-preview"):
+    # GitHub-side steps need only the standard library, so CI runs them on a plain runner.
+    from vibecad import previews  # noqa: E402
+
+    sys.exit(previews.main(sys.argv[1:]))
 from vibecad import env  # noqa: E402
 
 env.reexec_in_venv(Path(__file__).resolve().parent)  # use the .venv made by .vibecad/setup, if there is one

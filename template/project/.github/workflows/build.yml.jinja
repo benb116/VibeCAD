@@ -185,51 +185,10 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ github.event.pull_request.number }}
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v7
         with:
           name: site
           path: site
-      - name: Publish to gh-pages
-        run: |
-          set -euo pipefail
-          dest=${PR:+pr/$PR}; dest=${dest:-latest}
-          owner=${GITHUB_REPOSITORY_OWNER,,}; repo=${GITHUB_REPOSITORY#*/}
-          echo "URL=https://$owner.github.io/$repo/$dest/" >> "$GITHUB_ENV"
-          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git config --global user.name "vibecad-bot"; git config --global user.email "vibecad-bot@users.noreply.github.com"
-          for attempt in 1 2 3 4; do
-            rm -rf pages
-            if git ls-remote --exit-code --heads "$remote" gh-pages >/dev/null 2>&1; then
-              git clone -q --depth 1 --branch gh-pages "$remote" pages
-            else
-              mkdir pages; git -C pages init -q -b gh-pages; git -C pages remote add origin "$remote"
-            fi
-            rm -rf "pages/$dest"; mkdir -p "pages/$dest"; cp -r site/. "pages/$dest/"
-            touch pages/.nojekyll
-            # The site root has no page of its own: send it to the viewer for main.
-            [ -f pages/index.html ] || printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=latest/"><a href="latest/">Latest preview</a>\n' > pages/index.html
-            git -C pages add -A
-            git -C pages commit -q -m "Preview $dest at ${GITHUB_SHA::7}" || break
-            git -C pages push -q origin gh-pages && break
-            sleep $((attempt * 3))
-          done
-          # Best effort: turn Pages on for the branch if nobody has yet (needs admin rights).
-          gh api -X POST "repos/$GITHUB_REPOSITORY/pages" -f "source[branch]=gh-pages" -f "source[path]=/" >/dev/null 2>&1 || true
-      - name: Comment on the PR
-        if: github.event_name == 'pull_request'
-        run: |
-          set -euo pipefail
-          marker='<!-- vibecad-visual-diff -->'
-          # Image and viewer links in the summary are relative to the site: point them at the published copy.
-          { echo "$marker"
-            sed -E "s#\]\((diff-[0-9]+\.png|index\.html)#](${URL}\1#g" site/summary.md
-            echo
-            echo "<sub>Updated for ${GITHUB_SHA::7}. Needs GitHub Pages on the gh-pages branch; otherwise download the \`site\` artifact of the run and serve it with \`python -m http.server\`.</sub>"
-          } > comment.md
-          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
-                 --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")
-          if [ -n "$id" ]; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@comment.md >/dev/null
-          else
-            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@comment.md >/dev/null
-          fi
+      - name: Publish to gh-pages and comment on the PR
+        run: ./vibecad publish-preview --site site   # PR number and sha come from the environment
