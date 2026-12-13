@@ -51,7 +51,7 @@ def _gerbers(exe, pcb, out: Path, s: P.Gerbers) -> list[Finding]:
     if "Edge.Cuts" not in layers:
         return [Finding(NAME, "the board has no Edge.Cuts outline; board houses reject it")]
     out.mkdir(parents=True, exist_ok=True)
-    cmd = [exe, "pcb", "export", "gerbers", "--layers", ",".join(layers), "-o", str(out) + "/"]
+    cmd = [*exe, "pcb", "export", "gerbers", "--layers", ",".join(layers), "-o", str(out) + "/"]
     if not s.protel_ext:
         cmd.append("--no-protel-ext")
     _run([*cmd, str(pcb)])
@@ -60,7 +60,7 @@ def _gerbers(exe, pcb, out: Path, s: P.Gerbers) -> list[Finding]:
 
 def _drill(exe, pcb, out: Path, s: P.Drill) -> list[Finding]:
     out.mkdir(parents=True, exist_ok=True)
-    cmd = [exe, "pcb", "export", "drill", "--format", "excellon", "--drill-origin", "absolute",
+    cmd = [*exe, "pcb", "export", "drill", "--format", "excellon", "--drill-origin", "absolute",
            "--excellon-zeros-format", "decimal", "--excellon-oval-format", s.oval, "-u", "mm", "-o", str(out) + "/"]
     if s.separate_th:
         cmd.append("--excellon-separate-th")
@@ -75,7 +75,7 @@ def _pos(exe, pcb, out: Path, s: P.Pos) -> list[Finding]:
         return [Finding(NAME, f"pos column field(s) {bad} unknown; use one of {', '.join(POS_FIELDS)}")]
     with tempfile.TemporaryDirectory() as td:
         raw = Path(td) / "pos.csv"
-        cmd = [exe, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--side", "both", "-o", str(raw)]
+        cmd = [*exe, "pcb", "export", "pos", "--format", "csv", "--units", "mm", "--side", "both", "-o", str(raw)]
         for flag, on in (("--smd-only", s.smd_only), ("--exclude-dnp", s.exclude_dnp),
                          ("--bottom-negate-x", s.bottom_negate_x)):
             if on:
@@ -103,7 +103,7 @@ def _natural(ref: str):
 def _bom(root: Path, exe, sch, out: Path, s: P.Bom, profile: str = "") -> list[Finding]:
     out.mkdir(parents=True, exist_ok=True)
     f = out / s.filename
-    cmd = [exe, "sch", "export", "bom", "--fields", ",".join(c.field for c in s.columns),
+    cmd = [*exe, "sch", "export", "bom", "--fields", ",".join(c.field for c in s.columns),
            "--labels", ",".join(c.header for c in s.columns), "--group-by", ",".join(s.group_by),
            "--sort-field", "Reference", "--ref-delimiter", ",", "--ref-range-delimiter", "", "-o", str(f)]
     if s.exclude_dnp:
