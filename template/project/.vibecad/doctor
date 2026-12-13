@@ -28,6 +28,11 @@ if feat["firmware"]:
     ok = shutil.which("pio") or (root / ".venv/bin/pio").exists()
     print(f"firmware {'ok' if ok else 'MISSING: .vibecad/setup --add firmware'}")
     bad |= not ok
+elif feat["avr"]:
+    import shutil
+    miss = [t for t in ("avr-gcc", "avr-objcopy", "make") if not shutil.which(t)]
+    print("firmware avr-gcc " + ("ok" if not miss else f"MISSING {', '.join(miss)}: .vibecad/setup --add avr"))
+    bad |= bool(miss)
 else:
     print("firmware not needed")
 sys.exit(1 if bad else 0)

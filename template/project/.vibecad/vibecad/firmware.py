@@ -40,8 +40,10 @@ def run(root: Path, cfg: Config) -> list[Finding]:
     tc = cfg.firmware.toolchain
     if tc == "none":
         return []
+    if tc == "avr-gcc":
+        return _run_avr(root)
     if tc != "platformio":
-        return [Finding(NAME, f"toolchain {tc!r} has no build wiring yet (platformio does); headers were generated", "warning")]
+        return [Finding(NAME, f"toolchain {tc!r} has no build wiring yet (platformio and avr-gcc do); headers were generated", "warning")]
     pio = shutil.which("pio") or shutil.which("platformio") or next((str(p) for p in (Path(sys.prefix) / "bin" / "pio", Path(sys.prefix) / "Scripts" / "pio.exe") if p.exists()), None)
     if not pio:
         return [Finding(NAME, "platformio not found. Run inside the dev container.")]
@@ -54,4 +56,25 @@ def run(root: Path, cfg: Config) -> list[Finding]:
     for args in steps:
         if subprocess.run([pio, *args], cwd=layout.firmware(root)).returncode:
             findings.append(Finding(NAME, f"pio {' '.join(args)} failed"))
+    return findings
+
+
+def _run_avr(root: Path) -> list[Finding]:
+    """avr-gcc: `make test` (host compiler) and `make` (avr-gcc) in src/firmware, which owns its Makefile."""
+    fw = layout.firmware(root)
+    has = lambda d: (fw / d).is_dir() and any(p.is_file() for p in (fw / d).rglob("*"))
+    if not has("src"):
+        return [Finding(NAME, "src/firmware/src has no sources yet; skipped the avr-gcc build", "warning")]
+    if not (fw / "Makefile").exists():
+        return [Finding(NAME, "src/firmware/Makefile not found (toolchain avr-gcc needs one with `all` and `test` targets)")]
+    make = shutil.which("make")
+    if not make:
+        return [Finding(NAME, "make not found. Run .vibecad/setup --add avr")]
+    findings = []
+    if has("test") and subprocess.run([make, "test"], cwd=fw).returncode:
+        findings.append(Finding(NAME, "make test failed"))
+    if not shutil.which("avr-gcc"):
+        findings.append(Finding(NAME, "avr-gcc not found. Run .vibecad/setup --add avr"))
+    elif subprocess.run([make], cwd=fw).returncode:
+        findings.append(Finding(NAME, "make (avr-gcc target build) failed"))
     return findings

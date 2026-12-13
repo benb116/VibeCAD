@@ -86,7 +86,7 @@ my-widget/
       checks.toml           accepted DRC findings, each with a reason
       datasheets/README.md  links (PDFs git-ignored)
       generated/            committed schematic.pdf, bom.csv, board.step, board_top.png, board_bottom.png (tool output, rebuilt by CI's bot)
-    firmware/               README.md, platformio.ini, src/, test/ (host tests); board config generated from params
+    firmware/               README.md, platformio.ini (platformio) or Makefile (avr-gcc), src/, test/ (host tests); board config generated from params
     software/               optional: host app, test fixtures, scripts
 
   docs/

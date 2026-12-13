@@ -80,9 +80,12 @@ def project_features(root: Path) -> dict[str, bool]:
     text = toml.read_text() if toml.exists() else ""
     toolchain = re.search(r'(?m)^toolchain\s*=\s*"([^"]*)"', text)
     el, fw = layout.electrical(root), layout.firmware(root)
+    # The toolchain in project.toml decides; platformio.ini only decides when none is recorded.
+    tc = toolchain.group(1) if toolchain else ("platformio" if (fw / "platformio.ini").exists() else "")
     return {
         "kicad": any(el.glob("*.kicad_pcb")) or any(el.glob("*.kicad_sch")),
-        "firmware": (fw / "platformio.ini").exists() or (fw.is_dir() and bool(toolchain) and toolchain.group(1) == "platformio"),
+        "firmware": fw.is_dir() and tc == "platformio",  # the PlatformIO Python layer
+        "avr": fw.is_dir() and tc == "avr-gcc",  # avr-gcc, avr-libc and make from the system
     }
 
 

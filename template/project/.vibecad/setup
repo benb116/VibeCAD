@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One install path for local machines, CI and Claude Code / Codex cloud setup scripts. Idempotent.
 #   .vibecad/setup                 install what this project needs (detected from what exists)
-#   .vibecad/setup --add firmware  also install an optional layer now (firmware | kicad)
+#   .vibecad/setup --add firmware  also install an optional layer now (firmware = PlatformIO | avr = avr-gcc | kicad)
 #   .vibecad/setup --no-kicad      skip KiCad even if the project has a board
 #   .vibecad/setup --system-deps   also apt-install python3-venv, git and a compiler (CI containers)
 #   .vibecad/setup --yes           no prompts (CI, cloud)
@@ -43,13 +43,27 @@ uv pip install -q --python .venv/bin/python -r .vibecad/requirements.txt
 uv pip install -q --python .venv/bin/python --no-deps -r .vibecad/requirements-nodeps.txt
 
 # 2. optional layers
-need_fw=0; need_kicad=0
+need_fw=0; need_avr=0; need_kicad=0
 [ "$(feat need firmware)" = yes ] && need_fw=1
+[ "$(feat need avr)" = yes ] && need_avr=1
 [ "$(feat need kicad)" = yes ] && need_kicad=1
 for a in "${add[@]:-}"; do
-  case "$a" in firmware) need_fw=1 ;; kicad) need_kicad=1; nokicad=0 ;; "") ;; *) echo "unknown layer $a" >&2; exit 2 ;; esac
+  case "$a" in firmware) need_fw=1 ;; avr) need_avr=1 ;; kicad) need_kicad=1; nokicad=0 ;; "") ;; *) echo "unknown layer $a" >&2; exit 2 ;; esac
 done
 [ $need_fw = 1 ] && uv pip install -q --python .venv/bin/python -r .vibecad/requirements-firmware.txt
+# avr-gcc firmware needs no Python layer (so no PlatformIO): the system compiler, avr-libc and make.
+if [ $need_avr = 1 ] && ! { command -v avr-gcc && command -v avr-objcopy && command -v make; } >/dev/null; then
+  case "$(uname -s)" in
+    Linux)
+      if command -v apt-get >/dev/null; then
+        sudo=""; [ "$(id -u)" = 0 ] || sudo="sudo"
+        export DEBIAN_FRONTEND=noninteractive
+        $sudo apt-get update -q && $sudo apt-get install -y -q --no-install-recommends gcc-avr binutils-avr avr-libc make
+      else echo "Install avr-gcc, binutils-avr, avr-libc and make with your package manager." >&2; fi ;;
+    Darwin) echo "Install avr-gcc and make, e.g. brew tap osx-cross/avr && brew install avr-gcc" >&2 ;;
+    *) echo "Install avr-gcc, avr-libc and make (Windows: use WSL2)." >&2 ;;
+  esac
+fi
 if [ $need_kicad = 1 ] && [ $nokicad = 0 ]; then
   if [ "$(feat kicad-ok)" = yes ]; then
     echo "KiCad: using $(feat kicad-info)"
