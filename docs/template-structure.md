@@ -178,6 +178,7 @@ This takes DreideLED's final design (its D39, reached after D25 and D38) and pac
 
 ```toml
 [board]
+outline_source = "mechanical"   # or "kicad"
 width_mm = 40.0
 height_mm = 30.0
 thickness_mm = 1.6
@@ -196,6 +197,7 @@ motor_pwm = "GPIO12"
 - build123d parts `import params`; FreeCAD loads it into a spreadsheet with a template macro.
 - `params.h` for firmware is generated at build time.
 - A check reads the `.kicad_pcb` and fails if the outline, holes or connector positions disagree. The KiCad file stays the source for everything else about the board.
+- By default (`outline_source = "mechanical"`) the outline, mounting holes and thickness go the other way: the mechanical side defines them (the `[board]` rectangle, or `outline()` in `src/mechanical/board_outline.py` for any other shape, in build123d) and `./vibecad board-sync` writes them into the `.kicad_pcb`, touching only those items. The outline depends only on params and that file, never on assemblies or `board.step`, so the order is params and outline, then the board, then `board.step`, then the mechanical assemblies and fit checks; CI only runs the check and never writes sources. `outline_source = "kicad"` keeps the board as the source. Connector positions are checked, not moved.
 - The mechanical checks load the board STEP from the electrical build, so a board change re-checks the enclosure.
 
 ## Dependencies between repos

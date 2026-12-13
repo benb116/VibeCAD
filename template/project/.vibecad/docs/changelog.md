@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- New `./vibecad board-sync` (and `--check`): writes the board outline, mounting holes and thickness from `src/system.toml [board]` (and, for shapes other than a rectangle, `outline()` in `src/mechanical/board_outline.py`, build123d) into the `.kicad_pcb`. It edits only the Edge.Cuts items, the mounting-hole footprints and the thickness. `[board] outline_source` says who owns them: `"mechanical"` (new default for new projects; also `corner_radius_mm`) or `"kicad"` (the board is the source, as before). **Action needed** only to adopt it: a project without the key stays on `"kicad"`, so `copier update` changes nothing; set `outline_source = "mechanical"` in `src/system.toml [board]` and run `./vibecad board-sync` to switch. With `"mechanical"`, `./vibecad check kicad-params` compares the whole outline, the holes and the thickness, `./vibecad add-board` creates the board at the size and hole pattern the params say, and a change to `board_outline.py` marks the electrical and mechanical builds dirty. Not covered yet: keepouts and moving connector footprints (connectors are still only checked).
+
 ## v0.2.1
 
 - Fix: `copier copy` and `copier update` no longer print a numpy traceback and "Could not run ./vibecad agents" in a project that has not run `.vibecad/setup` yet. `./vibecad agents` now loads only what it needs (pydantic, which copier brings). Any other command in that state says to run `.vibecad/setup` instead of showing a traceback. If an update already left the agent files unwritten, run `.vibecad/setup` and then `./vibecad agents`.

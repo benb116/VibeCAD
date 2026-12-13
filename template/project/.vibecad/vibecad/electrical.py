@@ -64,8 +64,15 @@ def add_board(root: Path) -> list[str]:
     text = pt.read_text()
     new = re.sub(r'(?m)^(tool\s*=\s*)"none"', r'\1"kicad"', text, count=1)
     pt.write_text(new)
-    return [f"added {dst.relative_to(root)}/ and set [electrical] tool = \"kicad\" in project.toml",
-            "next: set board size in src/system.toml [board], then `./vibecad docs` and `./vibecad check`"]
+    lines = [f"added {dst.relative_to(root)}/ and set [electrical] tool = \"kicad\" in project.toml"]
+    from . import boardsync
+
+    done, findings = boardsync.sync(root)  # the new board takes the outline and holes the mechanical side already assumes
+    if findings:  # outline_source is "kicad": the scaffold's own rectangle stays
+        lines.append("next: set board size in src/system.toml [board], then `./vibecad docs` and `./vibecad check`")
+    else:
+        lines += done + ["next: lay out the board, then `./vibecad docs` and `./vibecad check`"]
+    return lines
 
 
 def run(root: Path, only: list[str] | None = None) -> list[Finding]:

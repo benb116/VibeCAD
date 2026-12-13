@@ -15,7 +15,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import layout
+from . import boardsync, layout
 from .report import Finding
 
 NAME = "mechanical"
@@ -82,7 +82,7 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
     findings: list[Finding] = []
     for f in part_files(root):
         name = f.stem
-        key = _key(root, f, [])
+        key = _key(root, f, [boardsync.outline_file(root)])  # parts may import board_outline
         stamp = cache / f"{name}.json"
         step, stl = out / f"{name}.step", out / f"{name}.stl"
         mod = _load_module(f, "part")

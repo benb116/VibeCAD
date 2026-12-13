@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .. import layout
+from .. import boardsync, layout
 from ..params import Table
 from ..pcb import read_board
 from ..report import Finding
@@ -29,17 +29,21 @@ def check(root: Path, params: Table, tol: float = TOL_MM) -> list[Finding]:
         return [Finding(NAME, "no src/electrical/*.kicad_pcb to check")]
     info = read_board(pcb)
     out: list[Finding] = []
+    mech = boardsync.source(board) == "mechanical"
+    # with "mechanical" the sync owns outline, holes and thickness: compare the whole outline, not just its size
+    out += boardsync.check(root)
 
     def cmp(what, want, got):
         if want is not None and abs(want - got) > tol:
             out.append(Finding(NAME, f"{what}: params say {want} mm, {pcb.name} has {got:.3f} mm"))
 
-    cmp("board.width_mm", board.get("width_mm"), info.width)
-    cmp("board.height_mm", board.get("height_mm"), info.height)
-    if board.get("thickness_mm") is not None and info.thickness is not None:
-        cmp("board.thickness_mm", board["thickness_mm"], info.thickness)
+    if not mech:
+        cmp("board.width_mm", board.get("width_mm"), info.width)
+        cmp("board.height_mm", board.get("height_mm"), info.height)
+        if board.get("thickness_mm") is not None and info.thickness is not None:
+            cmp("board.thickness_mm", board["thickness_mm"], info.thickness)
 
-    want_holes = board.get("mount_holes_mm")
+    want_holes = None if mech else board.get("mount_holes_mm")
     if want_holes is not None:
         if len(want_holes) != len(info.holes):
             out.append(Finding(NAME, f"board.mount_holes_mm lists {len(want_holes)} holes, board has {len(info.holes)}"))

@@ -67,6 +67,27 @@ class BoardInfo:
     tagged: list[TaggedFootprint] = field(default_factory=list)
 
 
+def arc_extent_points(start, mid, end) -> list[tuple[float, float]]:
+    """Start, end and the axis-extreme points the arc through start, mid, end passes (its true bounding box)."""
+    (ax, ay), (bx, by), (cx, cy) = start, mid, end
+    d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+    if abs(d) < 1e-12:
+        return [start, mid, end]
+    ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d
+    uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d
+    r = math.hypot(ax - ux, ay - uy)
+    tau = 2 * math.pi
+    a_s, a_m, a_e = (math.atan2(y - uy, x - ux) for x, y in (start, mid, end))
+    ccw = (a_m - a_s) % tau < (a_e - a_s) % tau
+    pts = [start, end]
+    for k in range(4):
+        t = k * math.pi / 2
+        inside = (t - a_s) % tau <= (a_e - a_s) % tau if ccw else (a_s - t) % tau <= (a_s - a_e) % tau
+        if inside:
+            pts.append((ux + r * math.cos(t), uy + r * math.sin(t)))
+    return pts
+
+
 def _edge_points(root) -> list[tuple[float, float]]:
     pts: list[tuple[float, float]] = []
     for node in root:
@@ -80,7 +101,8 @@ def _edge_points(root) -> list[tuple[float, float]]:
         if kind in ("gr_rect", "gr_line"):
             pts += [_xy(node, "start"), _xy(node, "end")]
         elif kind == "gr_arc":
-            pts += [p for p in (_xy(node, "start"), _xy(node, "mid"), _xy(node, "end")) if p]
+            a, m, b = _xy(node, "start"), _xy(node, "mid"), _xy(node, "end")
+            pts += arc_extent_points(a, m, b) if a and m and b else [p for p in (a, m, b) if p]
         elif kind == "gr_circle":
             c, e = _xy(node, "center"), _xy(node, "end")
             r = math.dist(c, e)

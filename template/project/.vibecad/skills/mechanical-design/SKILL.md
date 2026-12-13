@@ -16,6 +16,8 @@ description: Author or change a mechanical part or assembly in build123d, run th
 
 **An assembly file** defines `build(ctx)` returning `{name: shape}` in one frame. `ctx.part("lid")` gives a built part; `ctx.board` is the board STEP from `src/electrical/generated/board.step`, normalised so its minimum corner is the origin and its bottom face is at z=0. Place it by its params-derived offset.
 
+**Board outline** (`[board] outline_source = "mechanical"`, the default for new projects). The mechanical side owns the board's outline, mounting holes and thickness. A rectangle is `width_mm`, `height_mm` and optionally `corner_radius_mm` in `src/system.toml [board]`, with `mount_holes_mm` and `mount_hole_d_mm`. For any other shape (notches, cutouts, curves) add `src/mechanical/board_outline.py` with `def outline():` returning a build123d `Face` or `Sketch` (outer boundary plus cutouts; it may `import params` but must not use assemblies or the board STEP, so the build stays acyclic). Its size must equal `width_mm` x `height_mm`. Parts can `import board_outline` to cut the enclosure pocket from the same shape. Then run `./vibecad board-sync` to write it into the KiCad board (`--check` only reports); `./vibecad check kicad-params` fails when the board is stale. Connector positions are only checked, not moved. Set `outline_source = "kicad"` when the board is the source (designed or imported first).
+
 **Fit rules** (`fit.toml`): any two assembly members must not interfere. Add `[[pair]]` entries with `contact = true` (board seats on its standoffs) or `min_clearance_mm`.
 
 **Loop:**

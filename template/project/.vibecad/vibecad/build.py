@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import agents, bot, budget, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, orders, outputs, release, release_rules, requirements, review
+from . import agents, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, orders, outputs, release, release_rules, requirements, review
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
@@ -183,6 +183,8 @@ def main(argv: list[str] | None = None) -> int:
     ci = sub.add_parser("ci", help="everything the Build workflow runs, locally: checks, the builds that changed, outputs, all checks")
     ci.add_argument("--base", help="git ref to compare against (e.g. origin/main): rebuild only what changed since; default: everything")
     ci.add_argument("--diff", action="store_true", help="with --base: also build the visual diff and viewer into build/site/")
+    bs = sub.add_parser("board-sync", help="write the board outline, mounting holes and thickness from src/system.toml and board_outline.py into the .kicad_pcb ([board] outline_source = \"mechanical\")")
+    bs.add_argument("--check", action="store_true", help="only report whether the board is in sync (nothing is written)")
     sub.add_parser("add-board", help="add the blank KiCad project (src/electrical/) to a project that started without a custom board")
     sub.add_parser("orders", help="orders and shipments from docs/orders.toml: status table and spend")
     sub.add_parser("rules", help="write src/electrical/<project>.kicad_dru and docs/vendors/capabilities.md from .vibecad/capabilities/*.toml")
@@ -257,6 +259,10 @@ def main(argv: list[str] | None = None) -> int:
             findings = bom_mod.refresh(root, cfg)
         elif a.cmd == "part-import":
             for line in library.import_lcsc(root, a.lcsc_id):
+                print(line)
+        elif a.cmd == "board-sync":
+            done, findings = boardsync.sync(root, check_only=a.check)
+            for line in done:
                 print(line)
         elif a.cmd == "add-board":
             for line in electrical.add_board(root):

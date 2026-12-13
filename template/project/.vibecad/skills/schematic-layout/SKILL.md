@@ -9,7 +9,7 @@ The `.kicad_sch` and `.kicad_pcb` files are the **source of truth** for the boar
 
 **Rules**
 - Keep UUIDs unique, keep existing structure and formatting, and make the smallest edit that does the job.
-- Board outline, mounting holes and connector positions must match `src/system.toml`. Tag a connector footprint with the property `ParamsKey` = `connectors.<name>` so `./vibecad check kicad-params` can compare it. If you move one, change params and the mechanical parts in the same change.
+- Board outline, mounting holes and connector positions must match `src/system.toml`. With `[board] outline_source = "mechanical"` (the default for new projects) the outline, mounting holes and thickness are owned by the mechanical side: do not move or redraw them in KiCad, change `src/system.toml` (or `src/mechanical/board_outline.py`) and run `./vibecad board-sync`, which rewrites only those items and leaves tracks, zones and other footprints alone. With `"kicad"` the board is the source and the check compares params with it. Tag a connector footprint with the property `ParamsKey` = `connectors.<name>` so `./vibecad check kicad-params` can compare it. If you move one, change params and the mechanical parts in the same change.
 - Every part has a real MPN field (`MPN` property). Do not invent part numbers; use the `part-selection` skill.
 - Do not add generator scripts that rewrite the KiCad files. Hand-edited files and regenerators drift.
 
