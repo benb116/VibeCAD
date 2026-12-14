@@ -45,12 +45,33 @@ def launch_chromium(p):
         pytest.skip(f"no chromium: {ex}")
 
 
+_RENDERED: dict[str, Path] = {}
+
+
 def render(dst: Path, data: dict) -> Path:
+    """Render the template into dst. A copier run costs about a second, and most tests render the same answers,
+    so each distinct set is rendered once per test process and later calls copy that pristine tree.
+    The environment is part of the key because the copier tasks run `./vibecad agents` in it."""
+    import json
+    import tempfile
+
     from copier import run_copy
 
-    run_copy(str(REPO), str(dst), data=data, defaults=True, unsafe=True,
-             vcs_ref="HEAD", quiet=True)
+    key = json.dumps([data, os.environ.get("PYTHONPATH"), os.environ.get("VIBECAD_NO_VENV")], sort_keys=True, default=str)
+    if key not in _RENDERED:
+        pristine = Path(tempfile.mkdtemp(prefix="vibecad-render-")) / "p"
+        run_copy(str(REPO), str(pristine), data=data, defaults=True, unsafe=True,
+                 vcs_ref="HEAD", quiet=True)
+        _RENDERED[key] = pristine
+    shutil.copytree(_RENDERED[key], dst, symlinks=True, dirs_exist_ok=True)
     return dst
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _drop_rendered_cache():
+    yield
+    for p in _RENDERED.values():
+        shutil.rmtree(p.parent, ignore_errors=True)
 
 
 def overlay_example(dst: Path) -> None:

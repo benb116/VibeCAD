@@ -7,7 +7,17 @@ on:
   pull_request:
 jobs:
   test:
+    # Two shards run in parallel: the viewer/diff tests (browser, many CAD subprocesses) and everything else.
+    name: test (${{ matrix.shard }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: visualdiff
+            args: tests/test_visualdiff.py
+          - shard: rest
+            args: tests --ignore=tests/test_visualdiff.py
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -20,7 +30,7 @@ jobs:
             template/project/.vibecad/requirements-firmware.txt
       - run: pip install -r template/project/.vibecad/requirements.txt -r template/project/.vibecad/requirements-firmware.txt && pip install --no-deps -r template/project/.vibecad/requirements-nodeps.txt && pip install copier==9.19.1 pytest pytest-xdist playwright
       # The viewer's browser tests use the runner's own Chrome, so nothing is downloaded or apt-installed.
-      - run: python -m pytest tests -q -n auto --durations=15
+      - run: python -m pytest ${{ matrix.args }} -q -n auto --durations=15
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
   kicad:
