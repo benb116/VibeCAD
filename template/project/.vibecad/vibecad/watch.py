@@ -80,6 +80,11 @@ def build(root: Path, base: str, out: Path, build_id: int, state: State) -> bool
     return True
 
 
+class _Server(http.server.ThreadingHTTPServer):
+    # The page asks for all its scripts at once; the default queue of 5 resets some on a busy machine.
+    request_queue_size = 64
+
+
 class _Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, state: State, **k):
         self.state = state
@@ -108,6 +113,24 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
 
 
+def serve(site: Path, port: int) -> int:
+    """Serve a built viewer. `python -m http.server` can reset some of the page's requests (its queue holds 5)."""
+    if not (site / "index.html").exists():
+        print(f"serve: no viewer in {site}; build one with ./vibecad viewer or ./vibecad diff --base origin/main", file=sys.stderr)
+        return 2
+    try:
+        srv = _Server(("127.0.0.1", port), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(site)))
+    except OSError as ex:
+        print(f"serve: cannot serve on port {port} ({ex.strerror}); choose another with --port", file=sys.stderr)
+        return 2
+    print(f"serve: http://localhost:{srv.server_address[1]} (Ctrl-C to stop)", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 def run(root: Path, base: str, out: Path, port: int) -> int:
     site = out / "site"
     shutil.rmtree(site, ignore_errors=True)
@@ -119,7 +142,7 @@ def run(root: Path, base: str, out: Path, port: int) -> int:
         'document.querySelector("pre").textContent=s.message})</script>')
     state = State(site)
     try:
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(_Handler, directory=str(site), state=state))
+        srv = _Server(("127.0.0.1", port), functools.partial(_Handler, directory=str(site), state=state))
     except OSError as ex:
         print(f"watch: cannot serve on port {port} ({ex.strerror}); choose another with --port", file=sys.stderr)
         return 2

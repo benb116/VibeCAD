@@ -104,9 +104,11 @@ def build_site(root: Path, out: Path, head_scenes: dict, base_scenes: dict | Non
         scenes.append(entry)
     manifest = {"base": base_label, "scenes": scenes, "electrical": _copy_electrical(root, out)}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
-    shutil.copy2(ASSETS / "index.html", out / "index.html")
-    shutil.rmtree(out / "vendor", ignore_errors=True)
-    shutil.copytree(ASSETS / "vendor", out / "vendor")
+    for name in ("index.html", "viewer.css"):
+        shutil.copy2(ASSETS / name, out / name)
+    for name in ("js", "vendor"):
+        shutil.rmtree(out / name, ignore_errors=True)
+        shutil.copytree(ASSETS / name, out / name)
     return manifest
 
 

@@ -4,6 +4,9 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Viewer: the page's styles and script moved out of `index.html` into `viewer.css` and `js/`. No change in what it does. Nothing to do.
+- Fix: in a project with no mechanical models, the viewer no longer throws a script error when it opens or changes tab. Nothing to do.
+- New: `./vibecad serve [folder]` serves a built viewer (default `build/site`). Use it in place of `python -m http.server`, which can now leave the page blank by resetting some of its requests. Nothing to do.
 - Viewer: switching between After, Before and Changes keeps your pan, zoom and orientation. The view refits only when you pick another model or press Reset view. Nothing to do.
 - Viewer: a **View** section switches between perspective (as before) and parallel (orthographic) projection, where parallel edges stay parallel, and shows or hides part edges (off by default). Both are remembered in the browser. Nothing to do.
 
