@@ -259,3 +259,15 @@ def test_missing_packages_say_to_run_setup(tmp_path):
     dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     out = subprocess.run([sys.executable, "./vibecad", "check"], cwd=dst, env=env, capture_output=True, text=True)
     assert out.returncode != 0 and ".vibecad/setup" in out.stderr and "Traceback" not in out.stderr
+
+
+def test_standard_hardware_library_works_with_the_pinned_build123d():
+    from importlib.metadata import version
+
+    from bd_warehouse.fastener import HexNut, SocketHeadCapScrew
+
+    pins = (TOOLS / "requirements.txt").read_text()
+    assert f"build123d=={version('build123d')}" in pins  # the library did not move it
+    screw = SocketHeadCapScrew(size="M3-0.5", length=8, fastener_type="iso4762")
+    nut = HexNut(size="M3-0.5", fastener_type="iso4032")
+    assert screw.is_valid and nut.is_valid and screw.volume > nut.volume > 0
