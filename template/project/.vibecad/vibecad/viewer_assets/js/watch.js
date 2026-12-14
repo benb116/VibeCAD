@@ -6,13 +6,13 @@ const VIEW_KEY = "vibecad-view";
 let pendingView = JSON.parse(sessionStorage.getItem(VIEW_KEY) || "null");
 sessionStorage.removeItem(VIEW_KEY);
 function saveView() {
-  sessionStorage.setItem(VIEW_KEY, JSON.stringify({ pos: state.camera.position.toArray(), target: controls.target.toArray(),
+  sessionStorage.setItem(VIEW_KEY, JSON.stringify({ pos: state.camera.position.toArray(), up: state.camera.up.toArray(), target: controls.target.toArray(),
     height: state.halfH / parallel.zoom, axis: state.axis, cut: $("cut").value, flip: $("flip").checked, selected: state.selected, hidden: [...state.hidden] }));
 }
 export function restoreView() {
   const v = pendingView; pendingView = null;
   if (!v) return;
-  state.camera.position.fromArray(v.pos); controls.target.fromArray(v.target);
+  state.camera.position.fromArray(v.pos); if (v.up) state.camera.up.fromArray(v.up); controls.target.fromArray(v.target);
   if (v.height) { parallel.zoom = state.halfH / v.height; parallel.updateProjectionMatrix(); }
   $("cut").value = v.cut; $("flip").checked = v.flip;
   if (v.axis) document.querySelector(`#axis button[data-axis="${v.axis}"]`).click();

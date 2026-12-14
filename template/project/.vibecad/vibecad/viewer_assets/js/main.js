@@ -6,6 +6,7 @@ import { updateClip } from "./section.js";
 import { setMode, setScene } from "./model.js";
 import { clearMeasure } from "./pointer.js";
 import { watchBuilds } from "./watch.js";
+import "./rotate.js";
 
 addEventListener("resize", resize); resize();
 (function tick() { controls.update(); renderer.render(scene, state.camera); requestAnimationFrame(tick); })();

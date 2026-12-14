@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Viewer: rotation is no longer limited: drag tumbles the model about the screen's axes (before, Z stayed up and tilting stopped at straight above or below), and Alt-drag rolls it. Reset view puts Z up again. Nothing to do.
+
 ## v0.2.4
 
 - A colour set on a shape in build123d (`shape.color = Color(0x2B6CB0)`) now shows in the viewer and the PNG renders; shapes without one keep the palette. Transparency is not kept. An imported KiCad board may now show KiCad's colours. **Action needed** only if a part or assembly file already sets colours you don't want shown: remove them.

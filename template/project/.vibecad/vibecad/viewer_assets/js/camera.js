@@ -25,7 +25,7 @@ export function setProjection(name) {
     // Distance does not change the size here, so stand well back: nothing gets cut off by the near plane.
     offset.setLength(Math.max(offset.length(), (box.isEmpty() ? 0 : box.getSize(new THREE.Vector3()).length()) * 5));
   } else offset.setLength(state.halfH / parallel.zoom / TAN);
-  next.position.copy(controls.target).add(offset); next.near = camera.near; next.far = camera.far;
+  next.position.copy(controls.target).add(offset); next.up.copy(camera.up); next.near = camera.near; next.far = camera.far;
   state.camera = controls.object = next;
   updateFrustum(); controls.update();
 }
@@ -37,6 +37,6 @@ export function fitView() {
   const dist = r * (camera === parallel ? 10 : 3.6);
   camera.position.copy(c).add(new THREE.Vector3(1, -1.4, 0.9).normalize().multiplyScalar(dist));
   state.halfH = r * 3.6 * TAN; parallel.zoom = 1;
-  for (const cam of [perspective, parallel]) { cam.near = r / 100; cam.far = r * 100; }
+  for (const cam of [perspective, parallel]) { cam.up.set(0, 0, 1); cam.near = r / 100; cam.far = r * 100; }
   updateFrustum();
 }
