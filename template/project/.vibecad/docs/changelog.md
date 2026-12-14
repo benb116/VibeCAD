@@ -4,6 +4,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Viewer: rotation is no longer limited: drag tumbles the model about the screen's axes (before, Z stayed up and tilting stopped at straight above or below), and Alt-drag rolls it. Reset view puts Z up again. Nothing to do.
 - Fix: after a push to a PR branch, the preview could show the previous geometry for several minutes, because GitHub Pages caches files and the viewer requested the same model URLs. The viewer now adds the model content hash (`manifest.json` `build`) to model URLs, and the PR comment's viewer and image links carry `?v=<head sha>`. The comment's "Updated for" line now shows the PR head commit, not the merge commit. The workflow already rebuilt on every push and updated one comment in place. **Action needed**: `copier update` brings the workflow change; nothing else.
 
 ## v0.2.4

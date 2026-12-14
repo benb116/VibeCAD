@@ -230,6 +230,28 @@ def test_viewer_in_a_browser(served):
             assert abs(page.evaluate("window.__viewer.camera.position.z") - 333) < 1
         page.click("#reset")
         assert abs(page.evaluate("window.__viewer.camera.position.z") - 333) > 1
+        # rotation has no poles: dragging half the view's height tumbles past the top, Alt-drag rolls
+        c = page.locator("#c").bounding_box()
+        cx, cy = c["x"] + c["width"] / 2, c["y"] + c["height"] / 2
+        up = "window.__viewer.camera.up.toArray()"
+
+        def drag(x0, y0, x1, y1):
+            page.mouse.move(x0, y0)
+            page.mouse.down()
+            page.mouse.move(x1, y1, steps=10)
+            page.mouse.up()
+
+        drag(cx, cy - c["height"] / 4, cx, cy + c["height"] / 4)
+        assert page.evaluate(up)[2] < -0.5                      # upside down
+        page.click("#reset")
+        assert page.evaluate(up) == [0, 0, 1]
+        before = page.evaluate("window.__viewer.camera.position.toArray()")
+        page.keyboard.down("Alt")
+        drag(cx + 100, cy, cx, cy - 100)
+        page.keyboard.up("Alt")
+        assert abs(page.evaluate(up)[2]) < 0.9                  # rolled, from the same viewpoint
+        assert page.evaluate("window.__viewer.camera.position.toArray()") == pytest.approx(before)
+        page.click("#reset")
         # edges are drawn on request, one set per mesh
         assert page.evaluate("window.__viewer.edges.children.length") == 0
         page.check("#edges")
