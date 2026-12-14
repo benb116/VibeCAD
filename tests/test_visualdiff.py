@@ -173,6 +173,18 @@ def test_viewer_in_a_browser(served):
         assert page.evaluate(shown) == parts - 1
         page.click("#parts input >> nth=0")
         assert page.evaluate(shown) == parts
+        # selecting works from the list and from the model, and both show in the list
+        picked = "[...document.querySelectorAll('#parts .row.sel')].map(r => r.dataset.part)"
+        first = page.locator("#parts .row").first.get_attribute("data-part")
+        page.click("#parts .pname >> nth=0")
+        assert page.evaluate(picked) == [first]
+        page.keyboard.press("Escape")
+        assert page.evaluate(picked) == []
+        box = page.locator("#c").bounding_box()
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        assert len(page.evaluate(picked)) == 1
+        page.mouse.click(box["x"] + 5, box["y"] + 5)
+        assert page.evaluate(picked) == []
         page.click("#measure")
         page.click("#parts input >> nth=0")
         page.click("#parts input >> nth=0")

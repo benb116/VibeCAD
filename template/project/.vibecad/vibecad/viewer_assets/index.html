@@ -25,7 +25,7 @@
   button { cursor:pointer; } button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
   .seg { display:flex; } .seg button { border-radius:0; margin-left:-1px; } .seg button:first-child { border-radius:6px 0 0 6px; margin:0; } .seg button:last-child { border-radius:0 6px 6px 0; }
   .seg button:disabled { opacity:.4; cursor:default; }
-  label.row { display:flex; gap:6px; align-items:center; padding:2px 0; cursor:pointer; }
+  label.row, #parts .row { display:flex; gap:6px; align-items:center; padding:2px 0; cursor:pointer; }
   #featuresec[hidden] { display:none; }
   button.feat { text-align:left; margin-bottom:4px; } button.feat .tch { color:var(--add); font-size:11px; float:right; }
   .sw { width:10px; height:10px; border-radius:2px; flex:none; }
@@ -33,6 +33,8 @@
   #hud { position:absolute; left:12px; bottom:12px; padding:6px 10px; background:var(--panel); border:1px solid var(--line); border-radius:6px; font-size:13px; }
   #msg[hidden], #hud[hidden] { display:none; }
   #msg { position:absolute; inset:0; display:grid; place-items:center; color:var(--mut); pointer-events:none; }
+  #parts .row .pname { cursor: pointer; flex: 1; }
+  #parts .row.sel { background: rgba(245,158,11,.25); outline: 1px solid #f59e0b; border-radius: 4px; }
 </style>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
@@ -118,7 +120,7 @@ function nodeColor(name, i) {
 }
 
 async function load() {
-  group.clear(); caps.clear(); pts = []; clearMeasure();
+  group.clear(); caps.clear(); xray.clear(); pts = []; clearMeasure();
   const s = current, url = `models/${mode}/${s.name}.glb`;
   $("msg").textContent = "Loading…"; $("msg").hidden = false;
   let gltf;
@@ -178,6 +180,35 @@ function placeCaps() {
   }
 }
 
+// Part selection: orange on the part and its cut face, plus a faint see-through copy so enclosed parts show.
+let selected = null;
+const SELECT_COLOR = "#f59e0b";
+const xray = new THREE.Group(); scene.add(xray);
+function select(name) {
+  selected = name === selected ? null : name;
+  applySelection();
+  document.querySelector("#parts .row.sel")?.scrollIntoView({ block: "nearest" });
+}
+function applySelection() {
+  xray.clear();
+  document.querySelectorAll("#parts .row").forEach((r) => r.classList.toggle("sel", r.dataset.part === selected));
+  group.updateMatrixWorld(true);
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    const on = o.userData.node === selected;
+    o.userData.color ||= o.material.color.clone();
+    o.material.color.copy(o.userData.color); if (on) o.material.color.set(SELECT_COLOR);
+    if (!on || !o.visible || new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).length() > 0.9 * box.getSize(new THREE.Vector3()).length()) return;
+    const g = new THREE.Mesh(o.geometry, new THREE.MeshBasicMaterial({ color: SELECT_COLOR, transparent: true, opacity: 0.25,
+      depthTest: false, depthWrite: false, clippingPlanes: axis ? [clip] : [] }));
+    g.matrixAutoUpdate = false; g.matrix.copy(o.matrixWorld); g.renderOrder = 4; xray.add(g);
+  });
+  for (const part of caps.children) for (const o of part.children) if (o.userData.face) {
+    o.userData.color ||= o.material.color.clone();
+    o.material.color.copy(o.userData.color); if (part.userData.node === selected) o.material.color.set(SELECT_COLOR).multiplyScalar(0.7);
+  }
+}
+
 // Named features: the geometry a name in the part's design-intent note stands for, drawn over the part.
 function drawFeatures() {
   const fs = current.features || [], el = $("features"); el.innerHTML = "";
@@ -228,23 +259,38 @@ function drawParts() {
   const el = $("parts"); el.innerHTML = "";
   const names = mode === "diff" ? ["context", "added", "removed"] : current.nodes;
   names.forEach((n, i) => {
-    const l = document.createElement("label"); l.className = "row";
+    const l = document.createElement("div"); l.className = "row"; l.dataset.part = n;
     const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: !hidden.has(n) });
-    cb.onchange = () => { cb.checked ? hidden.delete(n) : hidden.add(n); group.traverse((o) => { if (o.userData.node === n) o.visible = cb.checked; }); placeCaps(); };
+    cb.onchange = () => { cb.checked ? hidden.delete(n) : hidden.add(n); group.traverse((o) => { if (o.userData.node === n) o.visible = cb.checked; }); placeCaps(); applySelection(); };
     const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = nodeColor(n, i);
-    l.append(cb, sw, document.createTextNode(n)); el.append(l);
+    const t = Object.assign(document.createElement("span"), { className: "pname", textContent: n });
+    t.onclick = sw.onclick = () => select(n);
+    l.append(cb, sw, t); el.append(l);
   });
 }
 
 function updateClip() {
   for (const g of [group, overlay]) g.traverse((o) => { if (o.isMesh) { o.material.clippingPlanes = axis ? [clip] : []; o.material.needsUpdate = true; } });
   $("cut").disabled = $("flip").disabled = !axis;
-  if (!axis) { placeCaps(); return; }
+  if (!axis) { placeCaps(); applySelection(); return; }
   const i = { x: 0, y: 1, z: 2 }[axis], lo = box.min.getComponent(i), hi = box.max.getComponent(i);
   const d = lo + (hi - lo) * Number($("cut").value), sign = $("flip").checked ? -1 : 1;
   clip.normal.set(0, 0, 0).setComponent(i, -sign); clip.constant = sign * d;
-  placeCaps();
+  placeCaps(); applySelection();
 }
+
+// Picking. In a section, a first hit on a back face means the click landed on that part's cut face.
+const picker = new THREE.Raycaster();
+let down = null;
+renderer.domElement.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointerup", (e) => {
+  if (measuring || e.button !== 0 || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  picker.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const hit = picker.intersectObjects(group.children, true).find((h) => h.object.visible && (!axis || clip.distanceToPoint(h.point) >= 0));
+  select(hit ? hit.object.userData.node : null);
+});
+addEventListener("keydown", (e) => { if (e.key === "Escape" && selected) select(null); });
 
 // Measure: two clicks on the model give the straight-line distance in mm.
 const ray = new THREE.Raycaster(), markers = new THREE.Group(); scene.add(markers);
@@ -281,7 +327,7 @@ function setMode(m) {
 
 function setScene(name) {
   current = manifest.scenes.find((s) => s.name === name) || manifest.scenes[0];
-  $("scene").value = current.name; hidden.clear();
+  $("scene").value = current.name; hidden.clear(); selected = null;
   if (!(current.features || []).some((f) => f.name === featureSel)) featureSel = null;
   const ch = current.changes || [];
   $("changes").innerHTML = ch.length ? `<h2>Changes since ${manifest.base || "the base"}</h2>` + ch.map((c) =>
@@ -324,7 +370,7 @@ const hasE = manifest.electrical && (manifest.electrical.board || (manifest.elec
 if (manifest.scenes.length) setScene(q.get("scene") || (manifest.scenes.find((s) => s.diff) || manifest.scenes[0]).name);
 else { $("msg").textContent = "No mechanical models yet" + (hasE ? ": see the Board and Schematic tabs." : "."); $("msg").hidden = false; }
 setTab(q.get("tab") || (manifest.scenes.length || !hasE ? "3d" : "board"));
-window.__viewer = { scene, camera, group, overlay, caps };   // for tests and scripting
+window.__viewer = { scene, camera, group, overlay, caps, xray };   // for tests and scripting
 </script>
 </body>
 </html>
