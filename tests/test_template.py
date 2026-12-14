@@ -147,6 +147,16 @@ def test_part_selection_covers_mechanical_parts_and_is_reachable(tmp_path):
     assert "part-selection" in (dst / "src/mechanical/README.md").read_text()
 
 
+def test_mechanical_catalog_suppliers_are_selectable(tmp_path):
+    from vibecad import profiles
+
+    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "distributors": ["digikey", "mcmaster", "misumi"]})
+    cfg = config.load(dst)
+    assert cfg.sourcing.distributors == ["digikey", "mcmaster", "misumi"]
+    names = profiles.resolve(cfg, None)   # every chosen distributor has an order-list profile
+    assert {"mcmaster-bom", "misumi-bom"} <= set(names)
+
+
 def test_only_chosen_harnesses_get_files(tmp_path):
     only = {
         "claude": {".claude/settings.json", ".claude/skills", ".mcp.json", "CLAUDE.md"},

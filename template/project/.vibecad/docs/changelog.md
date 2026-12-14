@@ -4,6 +4,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- New: `mcmaster` and `misumi` are valid `sourcing.distributors` (and copier choices), link-only like `adafruit` and `amazon`: `mcmaster-bom` and `misumi-bom` order lists (symbol fields `McMaster`, `Misumi`), no lookups. McMaster-Carr's API needs an approved account and client certificate, so it is not wired in; `docs/vendors/sourcing.md` says how it works. Nothing to do.
 - Skills: `part-selection` now covers mechanical parts too (fasteners, magnets, bearings, standoffs, extrusions, enclosures, stock): it says to use the project's chosen suppliers, confirm fit dimensions on the supplier's drawing, and record supplier, part number and date next to the STEP file in `src/mechanical/purchased/`. `mechanical-design` and `trade-study` point to it so it triggers during mechanical design and research. Nothing to do (run `./vibecad agents` if you keep generated skill copies in git; `copier update` normally does).
 - Viewer: the page's styles and script moved out of `index.html` into `viewer.css` and `js/`. No change in what it does. Nothing to do.
 - Fix: in a project with no mechanical models, the viewer no longer throws a script error when it opens or changes tab. Nothing to do.

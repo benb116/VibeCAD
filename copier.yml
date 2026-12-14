@@ -45,7 +45,7 @@ distributors:
   type: str
   multiselect: true
   help: Parts distributors to research and build BOMs for
-  choices: [digikey, mouser, lcsc, adafruit, amazon]
+  choices: [digikey, mouser, lcsc, adafruit, amazon, mcmaster, misumi]
   default: [digikey, lcsc]
 
 print_service:

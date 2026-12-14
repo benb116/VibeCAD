@@ -1,0 +1,15 @@
+title = "McMaster-Carr order list"
+vendor = "McMaster-Carr"
+kind = "bom"
+upload = "McMaster-Carr has no BOM upload here. Open each part number at mcmaster.com/<part number> and add the quantity to the order (or a saved list). No stock or price lookup is wired in: check availability and price on the product page, and confirm the dimensions on its drawing."
+
+[[steps]]
+type = "bom"
+group_by = ["Value", "Footprint", "MPN"]
+columns = [
+  { header = "Quantity", field = "${QUANTITY}" },
+  { header = "McMaster-Carr Part Number", field = "McMaster", required = true },
+  { header = "Manufacturer Part Number", field = "MPN" },
+  { header = "Description", field = "Value" },
+  { header = "Customer Reference", field = "Reference" },
+]

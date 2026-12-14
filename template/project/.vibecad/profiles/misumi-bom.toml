@@ -1,0 +1,15 @@
+title = "Misumi order list"
+vendor = "Misumi"
+kind = "bom"
+upload = "Misumi has no BOM upload here. Open each part number on misumi-ec.com, set the configurable dimensions, and add the quantity to the cart or a quote. No stock or price lookup is wired in: check lead time and price on the product page and confirm the dimensions on its drawing."
+
+[[steps]]
+type = "bom"
+group_by = ["Value", "Footprint", "MPN"]
+columns = [
+  { header = "Quantity", field = "${QUANTITY}" },
+  { header = "Misumi Part Number", field = "Misumi", required = true },
+  { header = "Manufacturer Part Number", field = "MPN" },
+  { header = "Description", field = "Value" },
+  { header = "Customer Reference", field = "Reference" },
+]
