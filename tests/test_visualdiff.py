@@ -60,6 +60,21 @@ def test_diff_of_a_geometry_change(proj):
     assert subprocess.run(["git", "worktree", "list"], cwd=proj, capture_output=True, text=True).stdout.count("\n") == 1
 
 
+def test_diff_between_two_commits_ignores_the_working_tree(proj):
+    change_geometry(proj)
+    commit(proj, "thicker wall")
+    toml = proj / "src/system.toml"
+    toml.write_text(toml.read_text().replace("wall_mm = 2.5", "wall_mm = 3.0"))  # not committed
+    r = sh(proj, "diff", "--base", "HEAD~1", "--head", "HEAD")
+    assert r.returncode == 0, r.stdout + r.stderr
+    site = proj / "build/site"
+    assert "| `enclosure.wall_mm` | `2.0` | `2.5` |" in (site / "summary.md").read_text()
+    assert (site / "models/base/base.glb").exists() and (site / "models/diff/base.glb").exists()
+    assert "wall_mm = 3.0" in toml.read_text()
+    assert not (proj / "build/diff-head").exists()
+    assert subprocess.run(["git", "worktree", "list"], cwd=proj, capture_output=True, text=True).stdout.count("\n") == 1
+
+
 def test_no_change_means_no_images(proj):
     r = sh(proj, "diff", "--base", "HEAD")
     assert r.returncode == 0, r.stdout + r.stderr

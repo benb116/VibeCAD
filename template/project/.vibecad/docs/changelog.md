@@ -4,6 +4,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- New: `./vibecad diff --base A --head B` compares two commits (the before/after viewer, images and tables) without touching your working tree. Without `--head` it compares `A` with your files as before. For what a branch changed since it left main: `--base $(git merge-base origin/main B) --head B`. Nothing to do.
 - Viewer: click a part, in the model or by name in the sidebar, to highlight it in both; click it again, click empty space or press Escape to clear. The checkbox still shows and hides. Nothing to do.
 - Viewer: a section cut now shows each part as solid, with the cut face filled in a darker shade of the part's colour (before, you looked into a hollow surface mesh). Nothing to do.
 - New: the firmware contract. `[firmware]` in `project.toml` takes optional `install`, `test`, `build` (shell commands, run in `src/firmware/`) and `artifacts` (globs of files a release attaches); `toolchain` is a preset for them: `platformio`, `avr-gcc` (`make test` / `make`; installs gcc-avr, avr-libc, make), `make` (same commands, installs nothing), `custom` (no preset), `none`. `.vibecad/setup` runs `install` (project code: review it like a workflow). **Action needed** only if `project.toml` says `zephyr` or `esp-idf`: they still load (treated as `custom`), but set `test` and/or `build`, otherwise `./vibecad firmware` only warns. The copier question now offers platformio, avr-gcc, make, custom, none.
