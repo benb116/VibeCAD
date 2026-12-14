@@ -4,6 +4,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- A colour set on a shape in build123d (`shape.color = Color(0x2B6CB0)`) now shows in the viewer and the PNG renders; shapes without one keep the palette. Transparency is not kept. An imported KiCad board may now show KiCad's colours. **Action needed** only if a part or assembly file already sets colours you don't want shown: remove them.
 - Viewer: switching between After, Before and Changes keeps your pan, zoom and orientation. The view refits only when you pick another model or press Reset view. Nothing to do.
 - Viewer: a **View** section switches between perspective (as before) and parallel (orthographic) projection, where parallel edges stay parallel, and shows or hides part edges (off by default). Both are remembered in the browser. Nothing to do.
 

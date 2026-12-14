@@ -22,6 +22,8 @@ nut = HexNut(size="M3-0.5", fastener_type="iso4032")
 
 Keep the size and length in `src/system.toml`, and check the dimensions against what you will actually buy. Threads are simplified unless you ask for `simple=False`, which is much slower to build.
 
+**Colours.** To colour a part, set `shape.color = Color(0x2B6CB0)`; the viewer and renders show it, and shapes without one get a palette colour. For several colours in one part, return `Compound(children=[body, lens])` with each child coloured. Transparency is lost, and `mirror()` of such a compound drops its colours (colour the result).
+
 **Named features.** Give features stable names, `<part>.<feature>` (`lid.snap_rib`, `base.usb_cutout`), and name them on a `Features:` line of the intent note. Add a `features()` that returns `{name: shape}`: the geometry each name stands for, in the part's frame (the rib's solid, the cutout's volume; it may be a compound). The viewer lists them and highlights the one you click; the PR comment lists the ones a change touches; `./vibecad check features` warns when the note and `features()` disagree. Also label the part's shape (`shape.label = "lid"`).
 
 **An assembly file** defines `build(ctx)` returning `{name: shape}` in one frame. `ctx.part("lid")` gives a built part; `ctx.board` is the board STEP from `src/electrical/generated/board.step`, normalised so its minimum corner is the origin and its bottom face is at z=0. Place it by its params-derived offset.

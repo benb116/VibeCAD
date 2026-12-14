@@ -73,6 +73,8 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
     """Returns (parts, assemblies, findings). Parts are exported to build/mechanical/ and cached."""
     from build123d import export_step, export_stl
 
+    from .render_common import for_export
+
     _sys_path(root)
     out = root / "build" / "mechanical"
     cache = root / "build" / ".cache" / "mechanical"
@@ -98,7 +100,7 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
             log(f"mechanical: {name} (cached)")
             continue
         shape = mod.build()
-        export_step(shape, str(step))
+        export_step(for_export(shape), str(step))
         export_stl(shape, str(stl))
         stamp.write_text(json.dumps({"key": key}))
         parts[name] = shape
@@ -108,7 +110,7 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
     for f in assembly_files(root):
         mod = _load_module(f, "assembly")
         shapes = mod.build(ctx)
-        assemblies[f.stem] = shapes
+        assemblies[f.stem] = shapes = {k: for_export(s) for k, s in shapes.items()}
         from build123d import Compound
 
         export_step(Compound(children=[s for s in shapes.values()]), str(out / f"{f.stem}.step"))

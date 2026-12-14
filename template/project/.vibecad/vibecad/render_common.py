@@ -10,6 +10,43 @@ VIEWS = {"iso": (24, -58), "iso-back": (24, 122), "top": (90, -90), "front": (0,
 PALETTE = ["#8aa4c8", "#c88a8a", "#8ac89a", "#c8bd8a", "#a98ac8", "#8ac3c8"]
 
 
+def _leaves(shape) -> list:
+    """The shapes that carry colour: the shape itself, or what it was composed of."""
+    if shape.color is None and shape.children:
+        return [leaf for child in shape.children for leaf in _leaves(child)]
+    return [shape]
+
+
+def colored(shape) -> list[tuple]:
+    """[(shape, (r, g, b) or None)]: the colours set on a build123d shape, one entry per solid for a
+    compound of differently coloured children."""
+    def rgb(s):
+        return None if s.color is None else tuple(s.color)[:3]
+
+    if shape.color is None and shape.children:
+        # Moving a compound moves its geometry but not its `children`, so take the geometry from the
+        # shape's own solids and only the colours (in the same order) from the children.
+        colours = [rgb(leaf) for leaf in _leaves(shape) for _ in leaf.solids()]
+        solids = shape.solids()
+        if len(solids) == len(colours) and any(c is not None for c in colours):
+            return list(zip(solids, colours))
+    return [(shape, rgb(shape))]
+
+
+def for_export(shape):
+    """The shape to write to STEP. A moved multi-colour compound would lose its colours there, so it is
+    composed again from its moved solids; everything else is returned as it is."""
+    from build123d import Color, Compound
+
+    pairs = colored(shape)
+    if pairs[0][0] is shape:
+        return shape
+    for solid, colour in pairs:
+        if colour is not None:
+            solid.color = Color(*colour)
+    return Compound(children=[solid for solid, _ in pairs], label=shape.label)
+
+
 def view_dir(view: str) -> np.ndarray:
     """Unit vector from the scene towards the camera for a named view."""
     elev, azim = (np.radians(a) for a in VIEWS[view])
