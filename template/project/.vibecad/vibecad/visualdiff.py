@@ -47,6 +47,7 @@ BEFORE_AFTER = ("#8aa4c8", "#8aa4c8")
 PCB_IMAGE = ("src/electrical/generated/board_top.png", "generated/images/board_top.png")
 SCHEMATIC_PDF = ("src/electrical/generated/schematic.pdf", "generated/schematic.pdf")
 BOM = ("src/electrical/generated/bom.csv", "generated/bom.csv")
+OUTPUTS = ("images", "report", "viewer")
 PARAMS = ("src/system.toml", "src/params/system.toml", "params/system.toml")
 
 
@@ -68,7 +69,8 @@ def show(root: Path, ref: str, path: str | tuple[str, ...]) -> bytes | None:
     return None
 
 
-def run_between(root: Path, base_ref: str, head_ref: str, out: Path, url_base: str = "", log=print) -> Result:
+def run_between(root: Path, base_ref: str, head_ref: str, out: Path, url_base: str = "", log=print,
+                only: set[str] | None = None) -> Result:
     """Diff two commits, leaving the working tree alone: the head is checked out into build/diff-head."""
     # Resolve both here: inside the head's checkout, "HEAD" would name the head commit.
     base, head = (git(root, "rev-parse", "--short", "--verify", f"{r}^{{commit}}").strip() for r in (base_ref, head_ref))
@@ -77,7 +79,7 @@ def run_between(root: Path, base_ref: str, head_ref: str, out: Path, url_base: s
     wt.parent.mkdir(parents=True, exist_ok=True)
     git(root, "worktree", "add", "--detach", str(wt), head)
     try:
-        return run(wt, base, out.resolve(), url_base, log, tool=root)
+        return run(wt, base, out.resolve(), url_base, log, tool=root, only=only)
     finally:
         remove_worktree(root, wt)
 
@@ -417,13 +419,18 @@ class Result:
     touched: dict = field(default_factory=dict)      # scene -> named features whose geometry the change overlaps
 
 
-def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, tool: Path | None = None) -> Result:
+def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, tool: Path | None = None,
+        only: set[str] | None = None) -> Result:
+    """`only` limits what is written to some of OUTPUTS; the others are neither computed nor touched."""
     from . import mechanical, viewer
+
+    want = set(only or OUTPUTS)
 
     base_sha = git(root, "rev-parse", "--short", base_ref).strip()
     out.mkdir(parents=True, exist_ok=True)
-    for old in list(out.glob("diff-*.png")):
-        old.unlink()
+    if "images" in want:
+        for old in list(out.glob("diff-*.png")):
+            old.unlink()
     res = Result()
     res.params = params_changes(root, base_ref)
     res.bom = bom_changes(root, base_ref)
@@ -438,70 +445,75 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, too
     try:
         base_scenes = load_scenes(wt)
         res.scenes = diff_scenes(base_scenes, head_scenes)
-        candidates = _mechanical_candidates(res.scenes, head_scenes)
-        mech = sorted(candidates, key=lambda s: -s.score)
+        picks: list = []
+        if want & {"images", "report"}:
+            candidates = _mechanical_candidates(res.scenes, head_scenes)
+            mech = sorted(candidates, key=lambda s: -s.score)
 
-        # Board and schematic images from the committed generated files.
-        pcb = _pcb_candidate(root, base_ref)
-        sch = _schematic_candidate(root, base_ref)
-        res.board_changed = pcb[0] if pcb else 0.0
+            # Board and schematic images from the committed generated files.
+            pcb = _pcb_candidate(root, base_ref)
+            sch = _schematic_candidate(root, base_ref)
+            res.board_changed = pcb[0] if pcb else 0.0
 
-        loaded = review_mod.load(root, base_ref)
-        res.notes = list(loaded.notes)
-        res.walkthrough = loaded.review.walkthrough if loaded.review else ""
-        picks = _picked(root, base_ref, loaded, res.scenes, pcb, res.notes) if loaded.review and loaded.review.view else []
-        res.picked = bool(picks)
-        if not picks:
-            if mech:
-                picks.append(("mech", mech[0], None, ""))
-            if pcb and pcb[0] > 0.0005:
-                picks.append(("pcb", pcb, None, ""))
-            if sch:
-                picks.append(("sch", sch, None, ""))
-            for s in mech[1:]:
-                if len(picks) >= MAX_IMAGES:
-                    break
-                picks.append(("mech", s, None, ""))
-        picks = picks[:MAX_IMAGES]
-        for i, (kind, item, view_opt, why) in enumerate(picks, 1):
-            name = f"diff-{i}.png"
-            if kind == "mech":
-                view = mech_image(item, base_scenes.get(item.name, {}), head_scenes.get(item.name, {}), out / name, view_opt)
-                res.images.append({"file": name, "kind": "mechanical", "title": item.name, "view": view,
-                                   "caption": why or f"{item.name}: {_one_line(item)}"})
-            elif kind == "pcb":
-                share, before, after = item
-                raster_image("Board, top", before, after, "render", out / name)
-                res.images.append({"file": name, "kind": "board", "title": "board top",
-                                   "caption": why or f"Board top render: {share * 100:.1f}% of pixels changed (red)"})
-            else:
-                share, page, before, after, count = item
-                raster_image(f"Schematic, sheet {page + 1}", before, after, "ink", out / name)
-                res.images.append({"file": name, "kind": "schematic", "title": f"sheet {page + 1}",
-                                   "caption": why or f"Schematic sheet {page + 1} of {count}: new ink green, removed ink red"})
+            loaded = review_mod.load(root, base_ref)
+            res.notes = list(loaded.notes)
+            res.walkthrough = loaded.review.walkthrough if loaded.review else ""
+            picks = _picked(root, base_ref, loaded, res.scenes, pcb, res.notes) if loaded.review and loaded.review.view else []
+            res.picked = bool(picks)
+            if not picks:
+                if mech:
+                    picks.append(("mech", mech[0], None, ""))
+                if pcb and pcb[0] > 0.0005:
+                    picks.append(("pcb", pcb, None, ""))
+                if sch:
+                    picks.append(("sch", sch, None, ""))
+                for s in mech[1:]:
+                    if len(picks) >= MAX_IMAGES:
+                        break
+                    picks.append(("mech", s, None, ""))
+            picks = picks[:MAX_IMAGES]
+        if "images" in want:
+            for i, (kind, item, view_opt, why) in enumerate(picks, 1):
+                name = f"diff-{i}.png"
+                if kind == "mech":
+                    view = mech_image(item, base_scenes.get(item.name, {}), head_scenes.get(item.name, {}), out / name, view_opt)
+                    res.images.append({"file": name, "kind": "mechanical", "title": item.name, "view": view,
+                                       "caption": why or f"{item.name}: {_one_line(item)}"})
+                elif kind == "pcb":
+                    share, before, after = item
+                    raster_image("Board, top", before, after, "render", out / name)
+                    res.images.append({"file": name, "kind": "board", "title": "board top",
+                                       "caption": why or f"Board top render: {share * 100:.1f}% of pixels changed (red)"})
+                else:
+                    share, page, before, after, count = item
+                    raster_image(f"Schematic, sheet {page + 1}", before, after, "ink", out / name)
+                    res.images.append({"file": name, "kind": "schematic", "title": f"sheet {page + 1}",
+                                       "caption": why or f"Schematic sheet {page + 1} of {count}: new ink green, removed ink red"})
         # Named features the change touches, then the viewer with before/after/changes models.
         features = mechanical.load_features(root, log=lambda *_: None)
         touched = touched_features(res.scenes, features)
         res.touched = touched
-        viewer.build_site(root, out, head_scenes=head_scenes, base_scenes=base_scenes,
-                          changes=res.scenes, base_label=base_sha, features=features, touched=touched)
+        if "viewer" in want:
+            viewer.build_site(root, out, head_scenes=head_scenes, base_scenes=base_scenes,
+                              changes=res.scenes, base_label=base_sha, features=features, touched=touched)
     finally:
         remove_worktree(root, wt)
 
-    (out / "summary.md").write_text(summary(res, base_sha, url_base))
-    (out / "diff.json").write_text(json.dumps({
-        "base": base_sha,
-        "images": res.images,
-        "scenes": [{"name": s.name, "kind": s.kind, "score": s.score,
-                    "nodes": [{"name": n.name, "kind": n.kind, "added_mm3": n.added_vol,
-                               "removed_mm3": n.removed_vol, "moved_mm": n.moved_mm} for n in s.nodes]}
-                   for s in res.scenes],
-        "walkthrough": res.walkthrough,
-        "picked_views": res.picked,
-        "touched_features": res.touched,
-        "params": [{"key": k, "before": a, "after": b} for k, a, b in res.params],
-        "bom": [{"line": k, "before": a, "after": b} for k, a, b in res.bom],
-    }, indent=2, default=str))
+    if "report" in want:
+        (out / "summary.md").write_text(summary(res, base_sha, url_base))
+        (out / "diff.json").write_text(json.dumps({
+            "base": base_sha,
+            "images": res.images,
+            "scenes": [{"name": s.name, "kind": s.kind, "score": s.score,
+                        "nodes": [{"name": n.name, "kind": n.kind, "added_mm3": n.added_vol,
+                                   "removed_mm3": n.removed_vol, "moved_mm": n.moved_mm} for n in s.nodes]}
+                       for s in res.scenes],
+            "walkthrough": res.walkthrough,
+            "picked_views": res.picked,
+            "touched_features": res.touched,
+            "params": [{"key": k, "before": a, "after": b} for k, a, b in res.params],
+            "bom": [{"line": k, "before": a, "after": b} for k, a, b in res.bom],
+        }, indent=2, default=str))
     log(f"diff: {len(res.images)} image(s), {len(res.scenes)} changed scene(s), "
         f"{len(res.params)} parameter(s), {len(res.bom)} BOM line(s)")
     return res

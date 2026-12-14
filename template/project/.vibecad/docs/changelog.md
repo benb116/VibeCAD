@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- New: `./vibecad watch [--base REF] [--port N]` rebuilds the before/after viewer whenever a source file or the base commit changes, serves it, and the open page reloads keeping camera, section, hidden parts and selection. Nothing to do.
+- New: `./vibecad diff --only viewer` (or `images`, `report`; comma-separated) writes just those outputs. Without `--only` it writes all of them, as before. Nothing to do.
 - New: `bd_warehouse` (parametric screws, nuts, washers, bearings, threads, gears) is installed with the tooling, so part and assembly files can import it; the mechanical-design skill says how. **Action needed**: after updating, run `.vibecad/setup` again to install it. It is pinned to a commit on GitHub until a release supports build123d 0.14, so setup needs `git` and access to github.com.
 - New: `./vibecad diff --base A --head B` compares two commits (the before/after viewer, images and tables) without touching your working tree. Without `--head` it compares `A` with your files as before. For what a branch changed since it left main: `--base $(git merge-base origin/main B) --head B`. Nothing to do.
 - Viewer: click a part, in the model or by name in the sidebar, to highlight it in both; click it again, click empty space or press Escape to clear. The checkbox still shows and hides. Nothing to do.

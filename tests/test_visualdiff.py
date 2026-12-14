@@ -3,9 +3,11 @@ import functools
 import http.server
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
+import time
 
 import pytest
 from conftest import ANSWER_SETS, git_init, overlay_example, render
@@ -344,3 +346,66 @@ def test_feature_highlight_in_a_browser(served):
         page.wait_for_function("window.__viewer.overlay.children.length === 1", timeout=20000)
         assert [e for e in errors if "404" not in e] == []
         b.close()
+
+
+def test_diff_only_writes_the_sets_asked_for(proj):
+    change_geometry(proj)
+    site = proj / "build/site"
+    r = sh(proj, "diff", "--base", "HEAD", "--only", "viewer")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (site / "manifest.json").exists() and (site / "models/diff/base.glb").exists()
+    assert not list(site.glob("diff*")) and not (site / "summary.md").exists()
+    r = sh(proj, "diff", "--base", "HEAD", "--only", "report,images", "--out", "build/r")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert list((proj / "build/r").glob("diff-*.png")) and "![" in (proj / "build/r/summary.md").read_text()
+    assert not (proj / "build/r/manifest.json").exists()
+    r = sh(proj, "diff", "--base", "HEAD", "--only", "pictures")
+    assert r.returncode == 2 and "unknown set pictures" in r.stderr
+
+
+def test_watch_rebuilds_and_the_page_follows(proj):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    log = (proj.parent / "watch.log").open("w")
+    w = subprocess.Popen([*BUILD, "watch", "--port", str(port)], cwd=proj, stdout=log, stderr=subprocess.STDOUT)
+    site = proj / "build/watch/site"
+
+    def built_after(last):
+        end = time.time() + 180
+        while time.time() < end:
+            assert w.poll() is None, (proj.parent / "watch.log").read_text()
+            try:
+                state = json.loads((site / "build.json").read_text())
+                if state["id"] > last and not state["message"] and (site / "manifest.json").exists():
+                    return state["id"]
+            except (OSError, ValueError):
+                pass
+            time.sleep(0.5)
+        raise AssertionError((proj.parent / "watch.log").read_text())
+
+    try:
+        first = built_after(0)
+        assert json.loads((site / "manifest.json").read_text())["watch"] == first
+        pw = pytest.importorskip("playwright.sync_api")
+        with pw.sync_playwright() as p:
+            try:
+                b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None, args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+            except Exception as ex:  # no browser installed
+                pytest.skip(f"no chromium: {ex}")
+            page = b.new_page(viewport={"width": 1200, "height": 800})
+            page.goto(f"http://127.0.0.1:{port}/index.html#scene=assembly-widget&mode=head")
+            page.wait_for_function("window.__viewer && window.__viewer.group.children.length === 1", timeout=30000)
+            page.click("button[data-axis=y]")
+            page.click("#parts .pname >> nth=0")
+            page.evaluate("window.__viewer.camera.position.set(11, 22, 333); window.__old = true")
+            page.wait_for_timeout(2000)  # the page notes the current build
+            change_geometry(proj)
+            built_after(first)
+            page.wait_for_function("!window.__old && window.__viewer && window.__viewer.caps.visible", timeout=30000)
+            assert page.locator("#parts .row.sel").count() == 1
+            assert abs(page.evaluate("window.__viewer.camera.position.z") - 333) < 1
+            b.close()
+    finally:
+        w.terminate()
+        w.wait(timeout=30)
