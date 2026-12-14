@@ -1,5 +1,9 @@
 # Pinned Python dependencies for the tooling (dev container installs these).
 build123d==0.14.0
+# Parametric screws, nuts, bearings, threads, gears. A commit, not a release: 0.4.0 caps build123d below 0.14
+# (pip then downgrades it). Go back to a version number once a release allows the build123d above.
+bd_warehouse @ git+https://github.com/build123d/bd_warehouse@bd0ad3c0de32b0e192a1dc5974ab17675be2bb21
+bd_materials==0.2.6
 pydantic==2.13.5
 PyYAML==6.0.3
 matplotlib==3.11.2
