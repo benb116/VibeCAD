@@ -35,39 +35,77 @@ def snapshot(root: Path, base: str) -> tuple:
     return sha, tuple(sorted(files))
 
 
-def _status(site: Path, build_id: int, message: str = "") -> None:
-    (site / "build.json").write_text(json.dumps({"id": build_id, "message": message}))
+class State:
+    """What the page reads from build.json. The build loop and the request handler both write it."""
+
+    def __init__(self, site: Path):
+        self.site, self.lock, self.wake = site, threading.RLock(), threading.Event()
+        self.data = {"id": 0, "auto": True, "building": False, "pending": False, "message": ""}
+        self.requested = False
+
+    def write(self, folder: Path | None = None) -> None:
+        folder = folder or self.site
+        tmp = folder / "build.json.tmp"
+        tmp.write_text(json.dumps(self.data))
+        tmp.replace(folder / "build.json")
+
+    def set(self, **changes) -> None:
+        with self.lock:
+            if any(self.data[k] != v for k, v in changes.items()) or not (self.site / "build.json").exists():
+                self.data.update(changes)
+                self.write()
 
 
-def build(root: Path, base: str, out: Path, build_id: int, last_id: int) -> bool:
+def build(root: Path, base: str, out: Path, build_id: int, state: State) -> bool:
     site, staging = out / "site", out / "next"
-    _status(site, last_id, "Rebuilding…")
+    state.set(building=True, pending=False)
     shutil.rmtree(staging, ignore_errors=True)
     tool = Path(__file__).resolve().parents[2] / "vibecad"  # the tooling this watcher belongs to
     r = subprocess.run([sys.executable, str(tool), "--root", str(root), "diff", "--base", base,
                         "--only", "viewer", "--out", str(staging)], cwd=root, capture_output=True, text=True)
     if r.returncode or not (staging / "manifest.json").exists():
         tail = (r.stdout + r.stderr)[-2000:]
-        _status(site, last_id, "Build failed; showing the last good one.\\n\\n" + tail)
+        state.set(building=False, message="Build failed; showing the last good one.\n\n" + tail)
         print(f"watch: build failed\n{tail}", flush=True)
         return False
     manifest = json.loads((staging / "manifest.json").read_text())
     manifest["watch"] = build_id  # tells the page to poll for the next build
     (staging / "manifest.json").write_text(json.dumps(manifest, indent=2))
-    _status(staging, build_id)
-    shutil.rmtree(site, ignore_errors=True)
-    staging.rename(site)
+    with state.lock:  # no request may write into the folder while it is swapped
+        state.data.update(id=build_id, building=False, message="")
+        state.write(staging)
+        shutil.rmtree(site, ignore_errors=True)
+        staging.rename(site)
     print(f"watch: {time.strftime('%H:%M:%S')} rebuilt", flush=True)
     return True
 
 
-class _Quiet(http.server.SimpleHTTPRequestHandler):
+class _Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, state: State, **k):
+        self.state = state
+        super().__init__(*a, **k)
+
     def log_message(self, *a):
         pass
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
+
+    def do_POST(self):
+        # The custom header and Host check keep other web pages from driving the watcher.
+        host = self.headers.get("Host", "").rsplit(":", 1)[0]
+        if not self.headers.get("X-Vibecad") or host not in ("localhost", "127.0.0.1"):
+            return self.send_error(403)
+        if self.path in ("/auto/on", "/auto/off"):
+            self.state.set(auto=self.path.endswith("on"))
+        elif self.path == "/rebuild":
+            self.state.requested = True
+        else:
+            return self.send_error(404)
+        self.state.wake.set()
+        self.send_response(204)
+        self.end_headers()
 
 
 def run(root: Path, base: str, out: Path, port: int) -> int:
@@ -79,25 +117,28 @@ def run(root: Path, base: str, out: Path, port: int) -> int:
         '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="3"><title>Building…</title>'
         '<pre>Building…</pre><script>fetch("build.json").then(r=>r.json()).then(s=>{if(s.message)'
         'document.querySelector("pre").textContent=s.message})</script>')
+    state = State(site)
     try:
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(_Quiet, directory=str(site)))
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(_Handler, directory=str(site), state=state))
     except OSError as ex:
         print(f"watch: cannot serve on port {port} ({ex.strerror}); choose another with --port", file=sys.stderr)
         return 2
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     print(f"watch: http://localhost:{srv.server_address[1]} (before = {base}; Ctrl-C to stop)", flush=True)
-    seen, build_id, last = None, int(time.time()), 0
+    seen, build_id = None, int(time.time())
     try:
         while True:
             now = snapshot(root, base)
-            if now != seen:
+            state.set(pending=now != seen)
+            if state.requested or (now != seen and (state.data["auto"] or seen is None)):
                 time.sleep(SETTLE_S)
                 if snapshot(root, base) != now:
                     continue
+                state.requested = False
                 seen, build_id = now, build_id + 1
-                if build(root, base, out, build_id, last):
-                    last = build_id
-            time.sleep(1)
+                build(root, base, out, build_id, state)
+            state.wake.wait(1)
+            state.wake.clear()
     except KeyboardInterrupt:
         return 0
     finally:

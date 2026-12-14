@@ -377,7 +377,7 @@ def test_watch_rebuilds_and_the_page_follows(proj):
             assert w.poll() is None, (proj.parent / "watch.log").read_text()
             try:
                 state = json.loads((site / "build.json").read_text())
-                if state["id"] > last and not state["message"] and (site / "manifest.json").exists():
+                if state["id"] > last and not state["building"] and not state["message"] and (site / "manifest.json").exists():
                     return state["id"]
             except (OSError, ValueError):
                 pass
@@ -405,7 +405,37 @@ def test_watch_rebuilds_and_the_page_follows(proj):
             page.wait_for_function("!window.__old && window.__viewer && window.__viewer.caps.visible", timeout=30000)
             assert page.locator("#parts .row.sel").count() == 1
             assert abs(page.evaluate("window.__viewer.camera.position.z") - 333) < 1
+            # with auto-update off a change only waits; Rebuild builds it and the page follows
+            second = json.loads((site / "build.json").read_text())["id"]
+            assert page.locator("#rebuild").is_hidden()
+            page.click("#auto")
+            page.wait_for_selector("#rebuild", state="visible")
+            toml = proj / "src/system.toml"
+            toml.write_text(toml.read_text().replace("wall_mm = 2.5", "wall_mm = 3.0"))
+            page.wait_for_function("document.querySelector('#watchstate').textContent === 'Changes not built yet'", timeout=15000)
+            page.wait_for_timeout(4000)
+            assert json.loads((site / "build.json").read_text())["id"] == second
+            page.evaluate("window.__old = true")
+            page.click("#rebuild")
+            built_after(second)
+            page.wait_for_function("!window.__old && window.__viewer && window.__viewer.group.children.length === 1", timeout=30000)
+            page.wait_for_selector("#rebuild", state="visible")  # the switch stays off across the reload
             b.close()
     finally:
         w.terminate()
         w.wait(timeout=30)
+
+
+def test_the_base_build_is_cached_by_commit(proj):
+    change_geometry(proj)
+    for _ in range(2):
+        r = sh(proj, "diff", "--base", "HEAD")
+        assert r.returncode == 0, r.stdout + r.stderr
+        md = (proj / "build/site/summary.md").read_text()
+        assert "| base | modified |" in md and "| lid | modified |" in md
+    cached = list((proj / "build/.cache/diff-base").glob("*/ok"))
+    assert len(cached) == 1
+    commit(proj)  # a new base commit gets its own build, and now nothing differs
+    r = sh(proj, "diff", "--base", "HEAD")
+    assert "No visible change" in (proj / "build/site/summary.md").read_text()
+    assert len(list((proj / "build/.cache/diff-base").glob("*/ok"))) == 2
