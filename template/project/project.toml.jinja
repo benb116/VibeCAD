@@ -33,6 +33,17 @@ print_service = "[[ print_service ]]"
 # require_mpn = true             # BOM lines without an MPN fail `./vibecad check` (turn on before the first order)
 mcp = ["pcbparts"]               # supplier MCP servers in .mcp.json and .codex/config.toml: pcbparts | partuno | nexar (`./vibecad agents` rewrites them)
 
+[checks]
+# Checks of your own, beyond the built-in ones: `./vibecad check` runs them, `./vibecad check <name>` runs one, and
+# docs/requirements.md can cite <name> in "Verified by". `run` is a shell command run from the project root (exit 0 = pass;
+# its output is shown). `python` is the tooling's, with build123d, `import params` and src/mechanical/ importable;
+# VIBECAD_ROOT is the project root. Extra Python packages a check needs (scipy...) go in src/requirements.txt, which .vibecad/setup installs. `inputs` (globs from the root, optional) lets `./vibecad ci --base` skip it when none changed.
+# {% raw %}[[checks.project]]{% endraw %}
+# name = "topple"               # lower-case, hyphens ok; not a built-in check name
+# run = "python src/mechanical/checks/topple.py"
+# inputs = ["src/mechanical/**", "src/system.toml"]
+# description = "Lands on a face, never on the point"
+
 [fab]
 # Packages `./vibecad fab` builds into build/fab/<name>/ and releases attach. Empty means what the
 # choices above imply (board house, a BOM per distributor, print service). See `./vibecad fab --list`.

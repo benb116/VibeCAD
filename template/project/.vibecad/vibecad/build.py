@@ -6,14 +6,19 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import agents, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, orders, outputs, release, release_rules, requirements, review
+from . import agents, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, orders, outputs, projectchecks, release, release_rules, requirements, review
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
 from .sourcing import library
 from .report import Finding, has_errors, print_findings
 
-CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review", "release-rules", "requirements", "budget", "orders", "agents")
+CHECKS = config.BUILTIN_CHECKS
+
+
+def all_checks(root: Path, cfg, files: list[str] | None = None) -> list[str]:
+    """Every built-in check, then the project's own (`[[checks.project]]`); `files` (CI with a base) drops project checks whose inputs did not change."""
+    return [*CHECKS, *(c.name for c in cfg.checks.project if projectchecks.affected(c, files))]
 
 
 def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
@@ -52,8 +57,10 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
                 _, assemblies, f = mechanical.build_all(root)
                 findings += f
             findings += fit.check(root, assemblies)
+        elif n in projectchecks.names(root):
+            findings += projectchecks.run(root, config.load(root), n)
         else:
-            raise SystemExit(f"unknown check {n!r}; known: {', '.join((*CHECKS, 'fit'))}")
+            raise SystemExit(f"unknown check {n!r}; known: {', '.join((*CHECKS, 'fit', *projectchecks.names(root)))}")
     return findings
 
 
@@ -123,7 +130,7 @@ def cmd_ci(root: Path, cfg, base: str | None, diff: bool) -> list[Finding]:
     if domains["firmware"]:
         findings += firmware.run(root, cfg)
     findings += cmd_docs(root, False, False)
-    findings += run_checks(root, list(CHECKS))
+    findings += run_checks(root, all_checks(root, cfg, changes.changed_files(root, base)))
     if diff and base:
         visualdiff.run(root, base, root / "build" / "site", "")
         print("ci: visual diff in build/site/ (python3 -m http.server -d build/site)")
@@ -283,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd in ("mcp", "agents"):
             print("wrote: " + (", ".join(agents.sync(root, cfg)) or "nothing to change"))
         elif a.cmd == "check":
-            findings = run_checks(root, a.names or list(CHECKS))
+            findings = run_checks(root, a.names or all_checks(root, cfg))
         elif a.cmd == "changes":
             for k, v in changes.run(root, a.base, a.all).items():
                 print(f"{k}={'true' if v else 'false'}")
@@ -322,7 +329,7 @@ def main(argv: list[str] | None = None) -> int:
             findings = electrical.run(root)
             findings += cmd_docs(root, True, False)
             findings += firmware.run(root, cfg)
-            findings += run_checks(root, list(CHECKS))
+            findings += run_checks(root, all_checks(root, cfg))
     except electrical.KiCadMissing as ex:
         print(ex, file=sys.stderr)
         return 2

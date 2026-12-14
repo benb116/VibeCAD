@@ -41,6 +41,8 @@ fi
 [ -x .venv/bin/python ] || uv venv --python 3.12 .venv
 uv pip install -q --python .venv/bin/python -r .vibecad/requirements.txt
 uv pip install -q --python .venv/bin/python --no-deps -r .vibecad/requirements-nodeps.txt
+# the project's own Python packages (for its [[checks.project]] scripts), after the tooling's pins; skipped when the file is absent
+[ -f src/requirements.txt ] && uv pip install -q --python .venv/bin/python -r src/requirements.txt
 
 # 2. optional layers
 need_fw=0; need_avr=0; need_kicad=0

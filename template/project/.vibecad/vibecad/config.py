@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Annotated
 
 from . import profiles
-from pydantic import AfterValidator, BeforeValidator, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BeforeValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 BACKENDS = {"build123d", "freecad", "hybrid"}
 BOARD_HOUSES = {"jlcpcb", "pcbway", "oshpark"}
@@ -113,6 +113,40 @@ class Agents(_Model):
     harnesses: Annotated[list[str], _each("agent harness", HARNESSES)] = ["claude"]
 
 
+# Check ids a project's own checks must not reuse: the built-ins `./vibecad check` runs, plus the other evidence names
+# docs/requirements.md accepts (see requirements.py).
+BUILTIN_CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review", "release-rules", "requirements", "budget", "orders", "agents")
+RESERVED_CHECK_NAMES = {*BUILTIN_CHECKS, "fit", "erc", "drc", "firmware", "manual", "none", "tbd"}
+
+
+class ProjectCheck(_Model):
+    """A check of the project's own: `run` is a shell command run from the project root; exit code 0 passes."""
+    name: str = Field(pattern=r"^[a-z][a-z0-9-]*$")  # lower-case words with hyphens: it is a CLI argument and a cell of docs/requirements.md
+    run: str = Field(min_length=1)
+    inputs: list[str] = []  # globs relative to the project root; CI with a base runs the check only if one matches a changed file. Empty: always
+    description: str = ""
+
+    @field_validator("name")
+    @classmethod
+    def _not_builtin(cls, v: str) -> str:
+        if v in RESERVED_CHECK_NAMES:
+            raise ValueError(f"{v!r} is a built-in check or evidence name; pick another (built-in: {', '.join(sorted(RESERVED_CHECK_NAMES))})")
+        return v
+
+
+class Checks(_Model):
+    project: list[ProjectCheck] = []
+
+    @model_validator(mode="after")
+    def _unique(self):
+        seen: set[str] = set()
+        for c in self.project:
+            if c.name in seen:
+                raise ValueError(f"project check {c.name!r} is defined twice")
+            seen.add(c.name)
+        return self
+
+
 class Config(_Model):
     project: Project
     mechanical: Mechanical = Mechanical()
@@ -123,6 +157,7 @@ class Config(_Model):
     workshop: Workshop = Workshop()
     workflow: Workflow = Workflow()
     agents: Agents = Agents()
+    checks: Checks = Checks()
 
 
 class ConfigError(Exception):

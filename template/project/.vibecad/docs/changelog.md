@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- New: project-specific checks. `[[checks.project]]` entries in `project.toml` (`name`, `run`, optional `inputs` globs and `description`) add checks of your own: `./vibecad check` (and `ci`, `all`) runs them with the built-in ones, `./vibecad check <name>` runs just one, and `docs/requirements.md` accepts `<name>` in "Verified by". `run` is a shell command run from the project root with the tooling's `python` first on PATH, `.vibecad/` and `src/mechanical/` on PYTHONPATH (so build123d and `import params` work) and `VIBECAD_ROOT` set; exit code 0 passes and its output is shown. With `inputs`, `./vibecad ci --base` skips the check when no changed file matches. A name that is a built-in check or evidence name is refused when `project.toml` is read. Extra Python packages for such checks go in an optional `src/requirements.txt`, which `.vibecad/setup` installs into `.venv` after the tooling's own (skipped if absent). Nothing to do.
+
 ## v0.2.5
 
 - Viewer: rotation is no longer limited: drag tumbles the model about the screen's axes (before, Z stayed up and tilting stopped at straight above or below), and Alt-drag rolls it. Reset view puts Z up again. Nothing to do.
