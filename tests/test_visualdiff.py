@@ -138,6 +138,7 @@ def test_viewer_site(proj):
     assert (site / "index.html").exists() and (site / "vendor/three.module.min.js").exists()
     assert (site / "viewer.css").exists() and (site / "js/main.js").exists()
     assert (site / "vendor/kicanvas.js").exists()
+    assert len(manifest["build"]) == 10  # cache-busts model URLs; changes with the geometry
     assert manifest["electrical"]["board"].endswith(".kicad_pcb")
     assert manifest["electrical"]["schematic"][0].endswith(".kicad_sch")
     assert (site / manifest["electrical"]["board"]).exists()

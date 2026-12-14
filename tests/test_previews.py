@@ -10,12 +10,15 @@ import pytest
 from conftest import ANSWER_SETS, render
 
 GH = '''#!{py}
-import json, sys
+import json, os, sys
 from pathlib import Path
 a = sys.argv[1:]
 Path("{log}").open("a").write(json.dumps(a) + "\\n")
+for x in a:
+    if x.startswith("body=@"):
+        Path("{log}.body").write_text(Path(x[6:]).read_text())
 if "--paginate" in a:
-    print("")   # no earlier comment
+    print(os.environ.get("STUB_COMMENT_ID", ""))   # the earlier comment, if any
 '''
 
 
@@ -70,6 +73,25 @@ def test_publish_comment_and_cleanup(env):
     r = vc(root, "cleanup-preview", "--pr", "7")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "pr/7/index.html" not in files(bare) and "latest/index.html" in files(bare)
+
+
+def test_second_push_updates_the_same_comment_and_busts_caches(env, monkeypatch):
+    tmp, bare, site = env
+    root = render(tmp / "p", ANSWER_SETS["defaults"])
+    r = vc(root, "publish-preview", "--site", str(site), "--pr", "7", "--sha", "aaaaaaa1111")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "pr/7/index.html?v=aaaaaaa)" in (tmp / "gh.log.body").read_text()
+
+    # a later push finds the marked comment and PATCHes it in place: no second POST, links carry the new sha
+    (tmp / "gh.log").unlink()
+    monkeypatch.setenv("STUB_COMMENT_ID", "4242")
+    r = vc(root, "publish-preview", "--site", str(site), "--pr", "7", "--sha", "bbbbbbb2222")
+    assert r.returncode == 0, r.stdout + r.stderr
+    calls = [json.loads(l) for l in (tmp / "gh.log").read_text().splitlines()]
+    assert any("PATCH" in c and "repos/Owner/Repo/issues/comments/4242" in c for c in calls)
+    assert not any("POST" in c and any("issues/7/comments" in x for x in c) for c in calls)
+    body = (tmp / "gh.log.body").read_text()
+    assert "index.html?v=bbbbbbb" in body and "diff-1.png?v=bbbbbbb" in body and "Updated for bbbbbbb" in body
 
 
 def test_publish_needs_a_site(env):
