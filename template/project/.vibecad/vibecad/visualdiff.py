@@ -315,8 +315,8 @@ def mech_image(sc: SceneChange, base: dict, head: dict, path: Path, view: str | 
             changed[f"added-{n.name}"], colors[f"added-{n.name}"] = n.added, GREEN
         if n.removed is not None:
             changed[f"removed-{n.name}"], colors[f"removed-{n.name}"] = n.removed, RED
-    panels = [("Before", rnd.render_array(base, view, 440, pal, bounds=frame)),
-              ("After", rnd.render_array(head, view, 440, pal, bounds=frame)),
+    panels = [("Before", rnd.render_array(base, view, 440, bounds=frame, fallback=pal)),
+              ("After", rnd.render_array(head, view, 440, bounds=frame, fallback=pal)),
               ("Changes", rnd.render_array({**ghosts, **changed}, view, 440, colors, alpha, bounds=frame))]
     fig = _fig(f"{sc.name}: {_one_line(sc)}")
     for i, (label, img) in enumerate(panels, 1):

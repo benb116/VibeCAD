@@ -17,9 +17,10 @@ function material(color, opts = {}) {
     clippingPlanes: state.axis ? [clip] : [], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...opts });  // offset: edges draw on top
 }
 
+let swatches = {};                            // part -> the first colour of its own, set by load()
 function nodeColor(name, i) {
   if (state.mode === "diff") return COLORS[name] || COLORS.context;
-  return PALETTE[i % PALETTE.length];
+  return swatches[name] || PALETTE[i % PALETTE.length];
 }
 
 async function load() {
@@ -32,11 +33,15 @@ async function load() {
   const root = gltf.scene; root.scale.setScalar(MM); group.add(root);
   // The exporter adds a Z-up to Y-up rotation on the scene node; undo it to stay in the CAD frame.
   root.traverse((o) => { if (o.name === s.name && o !== root) o.quaternion.identity(); });
+  swatches = {};
   root.traverse((o) => {
     if (!o.isMesh) return;
     const top = nameOf(o), i = Math.max(0, s.nodes.indexOf(top));
     o.userData.node = top;
-    const c = nodeColor(top, i);
+    // A colour set in build123d arrives as a glTF material; an uncoloured shape gets the loader's default one.
+    const own = gltf.parser.associations.get(o.material)?.materials === undefined ? null : `#${o.material.color.getHexString()}`;
+    if (own) swatches[top] ||= own;
+    const c = state.mode === "diff" ? nodeColor(top, i) : own || PALETTE[i % PALETTE.length];
     o.material = material(c, state.mode === "diff" && top === "context" ? { transparent: true, opacity: 0.22, depthWrite: false } : {});
     o.visible = !state.hidden.has(top);
   });
