@@ -60,6 +60,21 @@ def test_diff_of_a_geometry_change(proj):
     assert subprocess.run(["git", "worktree", "list"], cwd=proj, capture_output=True, text=True).stdout.count("\n") == 1
 
 
+def test_diff_between_two_commits_ignores_the_working_tree(proj):
+    change_geometry(proj)
+    commit(proj, "thicker wall")
+    toml = proj / "src/system.toml"
+    toml.write_text(toml.read_text().replace("wall_mm = 2.5", "wall_mm = 3.0"))  # not committed
+    r = sh(proj, "diff", "--base", "HEAD~1", "--head", "HEAD")
+    assert r.returncode == 0, r.stdout + r.stderr
+    site = proj / "build/site"
+    assert "| `enclosure.wall_mm` | `2.0` | `2.5` |" in (site / "summary.md").read_text()
+    assert (site / "models/base/base.glb").exists() and (site / "models/diff/base.glb").exists()
+    assert "wall_mm = 3.0" in toml.read_text()
+    assert not (proj / "build/diff-head").exists()
+    assert subprocess.run(["git", "worktree", "list"], cwd=proj, capture_output=True, text=True).stdout.count("\n") == 1
+
+
 def test_no_change_means_no_images(proj):
     r = sh(proj, "diff", "--base", "HEAD")
     assert r.returncode == 0, r.stdout + r.stderr
@@ -163,7 +178,28 @@ def test_viewer_in_a_browser(served):
         # after / before switch, section and measure work
         page.click("button[data-mode=base]")
         page.wait_for_function("window.__viewer.group.children.length === 1")
+        assert page.evaluate("window.__viewer.caps.visible") is False
         page.click("button[data-axis=y]")
+        # a cut has a filled face for each part, and a hidden part takes its face with it
+        parts = page.locator("#parts input").count()
+        assert page.evaluate("window.__viewer.caps.visible && window.__viewer.caps.children.length") == parts
+        shown = "window.__viewer.caps.children.filter(c => c.visible).length"
+        page.click("#parts input >> nth=0")
+        assert page.evaluate(shown) == parts - 1
+        page.click("#parts input >> nth=0")
+        assert page.evaluate(shown) == parts
+        # selecting works from the list and from the model, and both show in the list
+        picked = "[...document.querySelectorAll('#parts .row.sel')].map(r => r.dataset.part)"
+        first = page.locator("#parts .row").first.get_attribute("data-part")
+        page.click("#parts .pname >> nth=0")
+        assert page.evaluate(picked) == [first]
+        page.keyboard.press("Escape")
+        assert page.evaluate(picked) == []
+        box = page.locator("#c").bounding_box()
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        assert len(page.evaluate(picked)) == 1
+        page.mouse.click(box["x"] + 5, box["y"] + 5)
+        assert page.evaluate(picked) == []
         page.click("#measure")
         page.click("#parts input >> nth=0")
         page.click("#parts input >> nth=0")

@@ -200,6 +200,7 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--out", type=Path, default=Path("build/site"))
     df = sub.add_parser("diff", help="visual diff against a base revision: 2-3 images, tables, and the viewer with before/after")
     df.add_argument("--base", required=True, help="git ref to compare against")
+    df.add_argument("--head", help="git ref to show as \"after\" (default: the working tree, uncommitted changes included)")
     df.add_argument("--out", type=Path, default=Path("build/site"))
     df.add_argument("--url-base", default="", help="URL prefix of the published output, for links in summary.md")
     r = sub.add_parser("release", help="release guarantees, notes and package for a version tag (docs/change-and-release.md)")
@@ -284,7 +285,10 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "diff":
             from . import visualdiff
 
-            visualdiff.run(root, a.base, root / a.out, a.url_base)
+            if a.head:
+                visualdiff.run_between(root, a.base, a.head, root / a.out, a.url_base)
+            else:
+                visualdiff.run(root, a.base, root / a.out, a.url_base)
         elif a.cmd == "release":
             return cmd_release(root, cfg, a)
         elif a.cmd == "requirements":
