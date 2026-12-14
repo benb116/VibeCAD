@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+## v0.2.3
+
 - New: `./vibecad watch [--base REF] [--port N]` rebuilds the before/after viewer whenever a source file or the base commit changes, serves it, and the open page reloads keeping camera, section, hidden parts and selection. Untick Auto-update in the viewer to rebuild only when you press Rebuild. Nothing to do.
 - Faster `diff`: unchanged shapes are recognised without boolean operations, and the base commit's build is cached under `build/.cache/diff-base/`. Nothing to do.
 - New: `./vibecad diff --only viewer` (or `images`, `report`; comma-separated) writes just those outputs. Without `--only` it writes all of them, as before. Nothing to do.
