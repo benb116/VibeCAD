@@ -42,8 +42,8 @@ Needs change as the design grows: add a board or firmware later and run `.vibeca
   branch under `pr/<number>/`; `latest/` follows main. One-time setup: Settings > Pages > deploy from branch
   `gh-pages`. Pages sites are public even for private repos unless the organisation has private Pages
   (GitHub Enterprise Cloud); without Pages, download the `site` artifact of the run and serve it with
-  `python -m http.server`. Locally: `./vibecad viewer` or `./vibecad diff --base origin/main`, then
-  serve `build/site/`.
+  `./vibecad serve <folder>`. Locally: `./vibecad viewer` or `./vibecad diff --base origin/main`, then
+  `./vibecad serve`.
 - **Releases, fab packages and BOM health:** `release.yml` publishes a GitHub Release when a version tag is pushed
   (`git tag v1.0.0-proto.1 && git push origin v1.0.0-proto.1`; the `release` skill walks through it) and refuses
   unless the release guarantees hold (docs/change-and-release.md in the VibeCAD repo). `fab.yml` builds the fab

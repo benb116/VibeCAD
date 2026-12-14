@@ -198,6 +198,9 @@ def main(argv: list[str] | None = None) -> int:
     ch.add_argument("--all", action="store_true")
     v = sub.add_parser("viewer", help="static 3D viewer of every part and assembly (STEP to glTF)")
     v.add_argument("--out", type=Path, default=Path("build/site"))
+    sv = sub.add_parser("serve", help="serve a built viewer on this machine")
+    sv.add_argument("dir", nargs="?", type=Path, default=Path("build/site"))
+    sv.add_argument("--port", type=int, default=8000)
     df = sub.add_parser("diff", help="visual diff against a base revision: 2-3 images, tables, and the viewer with before/after")
     df.add_argument("--base", required=True, help="git ref to compare against")
     df.add_argument("--head", help="git ref to show as \"after\" (default: the working tree, uncommitted changes included)")
@@ -288,6 +291,10 @@ def main(argv: list[str] | None = None) -> int:
             from . import viewer  # imported here: needs numpy, which `./vibecad docs` etc. do not
 
             viewer.run(root, root / a.out)
+        elif a.cmd == "serve":
+            from . import watch
+
+            return watch.serve(root / a.dir, a.port)
         elif a.cmd == "diff":
             from . import visualdiff
 

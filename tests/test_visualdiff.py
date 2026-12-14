@@ -2,7 +2,7 @@
 import functools
 import http.server
 import json
-import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -10,7 +10,7 @@ import threading
 import time
 
 import pytest
-from conftest import ANSWER_SETS, git_init, overlay_example, render
+from conftest import ANSWER_SETS, git_init, launch_chromium, overlay_example, render
 
 BUILD = [sys.executable, "./vibecad"]
 
@@ -121,6 +121,11 @@ def test_images_are_capped_and_cover_each_domain(proj):
     assert "**BOM**" in md and "22k" in md
 
 
+def test_serve_needs_a_built_viewer(proj):
+    r = sh(proj, "serve", "nothing-here", "--port", "0")
+    assert r.returncode == 2 and "no viewer" in r.stderr
+
+
 def test_viewer_site(proj):
     r = sh(proj, "viewer", "--out", "build/site")
     assert r.returncode == 0, r.stdout + r.stderr
@@ -131,12 +136,42 @@ def test_viewer_site(proj):
     for n in names:
         assert (site / "models/head" / f"{n}.glb").stat().st_size > 500
     assert (site / "index.html").exists() and (site / "vendor/three.module.min.js").exists()
+    assert (site / "viewer.css").exists() and (site / "js/main.js").exists()
     assert (site / "vendor/kicanvas.js").exists()
     assert manifest["electrical"]["board"].endswith(".kicad_pcb")
     assert manifest["electrical"]["schematic"][0].endswith(".kicad_sch")
     assert (site / manifest["electrical"]["board"]).exists()
     asm = next(s for s in manifest["scenes"] if s["name"] == "assembly-widget")
     assert asm["nodes"] == ["base", "board", "lid"]
+
+
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 64  # the page asks for all its scripts at once
+
+
+def test_viewer_without_mechanical_models(tmp_path):
+    from vibecad import viewer
+
+    pw = pytest.importorskip("playwright.sync_api")
+    site = tmp_path / "site"
+    shutil.copytree(viewer.ASSETS, site)
+    (site / "manifest.json").write_text(json.dumps({"base": None, "scenes": [], "electrical": {}}))
+    srv = Server(("127.0.0.1", 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(site)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        with pw.sync_playwright() as p:
+            b = launch_chromium(p)
+            page = b.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"http://127.0.0.1:{srv.server_address[1]}/index.html")
+            page.wait_for_function("!!window.__viewer", timeout=20000)
+            page.click("#mode button[data-mode=base]")
+            assert not errors
+            assert "No mechanical models" in page.inner_text("#msg") and page.url.endswith("#tab=3d")
+            b.close()
+    finally:
+        srv.shutdown()
 
 
 @pytest.fixture()
@@ -149,7 +184,7 @@ def served(proj):
             pass
 
     handler = functools.partial(Quiet, directory=str(proj / "build/site"))
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    srv = Server(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}/index.html"
     srv.shutdown()
@@ -158,10 +193,7 @@ def served(proj):
 def test_viewer_in_a_browser(served):
     pw = pytest.importorskip("playwright.sync_api")
     with pw.sync_playwright() as p:
-        try:
-            b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None, args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-        except Exception as ex:  # no browser installed
-            pytest.skip(f"no chromium: {ex}")
+        b = launch_chromium(p)
         page = b.new_page(viewport={"width": 1200, "height": 800})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -336,10 +368,7 @@ def test_viewer_manifest_has_features_and_diff_names_the_ones_touched(proj):
 def test_feature_highlight_in_a_browser(served):
     pw = pytest.importorskip("playwright.sync_api")
     with pw.sync_playwright() as p:
-        try:
-            b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None, args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-        except Exception as ex:
-            pytest.skip(f"no chromium: {ex}")
+        b = launch_chromium(p)
         page = b.new_page(viewport={"width": 1200, "height": 800})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -409,10 +438,7 @@ def test_watch_rebuilds_and_the_page_follows(proj):
         assert json.loads((site / "manifest.json").read_text())["watch"] == first
         pw = pytest.importorskip("playwright.sync_api")
         with pw.sync_playwright() as p:
-            try:
-                b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None, args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
-            except Exception as ex:  # no browser installed
-                pytest.skip(f"no chromium: {ex}")
+            b = launch_chromium(p)
             page = b.new_page(viewport={"width": 1200, "height": 800})
             page.goto(f"http://127.0.0.1:{port}/index.html#scene=assembly-widget&mode=head")
             page.wait_for_function("window.__viewer && window.__viewer.group.children.length === 1", timeout=30000)

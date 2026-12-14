@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,18 @@ ANSWER_SETS = {
         "firmware_toolchain": "avr-gcc",
     },
 }
+
+
+def launch_chromium(p):
+    """Headless Chromium for the viewer tests: CHROMIUM_PATH, else Playwright's own download.
+    Without a browser the test is skipped, except in CI, where that would hide a broken setup."""
+    try:
+        return p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None,
+                                 args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    except Exception as ex:
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(f"no chromium: {ex}")
 
 
 def render(dst: Path, data: dict) -> Path:
