@@ -68,15 +68,29 @@ def show(root: Path, ref: str, path: str | tuple[str, ...]) -> bytes | None:
     return None
 
 
-def build_base(root: Path, ref: str) -> Path:
-    """Check the base out into build/diff-base and build its mechanical STEP files with this tooling."""
+def run_between(root: Path, base_ref: str, head_ref: str, out: Path, url_base: str = "", log=print) -> Result:
+    """Diff two commits, leaving the working tree alone: the head is checked out into build/diff-head."""
+    # Resolve both here: inside the head's checkout, "HEAD" would name the head commit.
+    base, head = (git(root, "rev-parse", "--short", "--verify", f"{r}^{{commit}}").strip() for r in (base_ref, head_ref))
+    wt = root / "build" / "diff-head"
+    remove_worktree(root, wt)
+    wt.parent.mkdir(parents=True, exist_ok=True)
+    git(root, "worktree", "add", "--detach", str(wt), head)
+    try:
+        return run(wt, base, out.resolve(), url_base, log, tool=root)
+    finally:
+        remove_worktree(root, wt)
+
+
+def build_base(root: Path, ref: str, tool: Path) -> Path:
+    """Check the base out into build/diff-base and build its mechanical STEP files with `tool`'s tooling."""
     wt = root / "build" / "diff-base"
     remove_worktree(root, wt)
     wt.parent.mkdir(parents=True, exist_ok=True)
     git(root, "worktree", "add", "--detach", str(wt), ref)
     if layout.mechanical(wt).is_dir():
         # this checkout's tooling builds the base's sources (layout.py also reads the old, pre-`src/` layout)
-        r = subprocess.run([sys.executable, str(root / "vibecad"), "--root", str(wt),
+        r = subprocess.run([sys.executable, str(tool / "vibecad"), "--root", str(wt),
                             "mechanical", "--no-check"], capture_output=True, text=True, cwd=wt)
         if r.returncode:
             print(f"diff: the base ({ref}) mechanical build failed; treating its parts as missing.\n{r.stdout}{r.stderr}")
@@ -403,7 +417,7 @@ class Result:
     touched: dict = field(default_factory=dict)      # scene -> named features whose geometry the change overlaps
 
 
-def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print) -> Result:
+def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, tool: Path | None = None) -> Result:
     from . import mechanical, viewer
 
     base_sha = git(root, "rev-parse", "--short", base_ref).strip()
@@ -420,7 +434,7 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print) -> 
     if (layout.mechanical(root)).is_dir():
         _, _, findings = mechanical.build_all(root, log=lambda *_: None)
         head_scenes = load_scenes(root)
-    wt = build_base(root, base_ref)
+    wt = build_base(root, base_ref, tool or root)
     try:
         base_scenes = load_scenes(wt)
         res.scenes = diff_scenes(base_scenes, head_scenes)

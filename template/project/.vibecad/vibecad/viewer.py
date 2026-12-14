@@ -7,7 +7,7 @@ publishes it to GitHub Pages per PR (see .github/workflows/build.yml). With a ba
 (./vibecad diff) it also holds the "before" models and, for every changed scene, a model of the
 geometric diff (added volume green, removed red), which the page shows in its Changes mode.
 
-The viewer is view-only for now: orbit, hide parts, section, measure, before/after, and highlight a named
+The viewer is view-only for now: orbit, hide and select parts, section (with filled cut faces), measure, before/after, and highlight a named
 feature (`features()` in a part file, see the mechanical-design skill). The Board and
 Schematic tabs show the KiCad files with KiCanvas (vendored, MIT), so nothing is fetched from a
 third party. Comments that
