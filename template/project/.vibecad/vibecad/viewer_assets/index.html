@@ -79,7 +79,7 @@ const PALETTE = ["#8aa4c8", "#c88a8a", "#8ac89a", "#c8bd8a", "#a98ac8", "#8ac3c8
 const COLORS = { added: "#2da44e", removed: "#d1242f", context: "#b8bec6" };
 const MM = 1000;                              // glTF is in metres, the design in millimetres
 
-const renderer = new THREE.WebGLRenderer({ canvas: $("c"), antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas: $("c"), antialias: true, stencil: true });
 renderer.setPixelRatio(devicePixelRatio);
 renderer.localClippingEnabled = true;
 const scene = new THREE.Scene();
@@ -118,7 +118,7 @@ function nodeColor(name, i) {
 }
 
 async function load() {
-  group.clear(); pts = []; clearMeasure();
+  group.clear(); caps.clear(); pts = []; clearMeasure();
   const s = current, url = `models/${mode}/${s.name}.glb`;
   $("msg").textContent = "Loading…"; $("msg").hidden = false;
   let gltf;
@@ -137,7 +137,45 @@ async function load() {
   });
   root.updateMatrixWorld(true);
   box = new THREE.Box3().setFromObject(root);
-  fitView(); drawParts(); updateClip(); drawFeatures(); applyFeature();
+  fitView(); drawParts(); buildCaps(); updateClip(); drawFeatures(); applyFeature();
+}
+
+// Section caps (stencil buffer): per part, count back faces up and front faces down behind the cut;
+// pixels left non-zero are inside the solid, so fill them on the cut plane.
+const caps = new THREE.Group(); scene.add(caps);
+function buildCaps() {
+  caps.clear();
+  const parts = new Map();
+  group.updateMatrixWorld(true);
+  group.traverse((o) => { if (o.isMesh && !(mode === "diff" && o.userData.node === "context"))
+    parts.set(o.userData.node, [...(parts.get(o.userData.node) || []), o]); });
+  let order = 1;
+  for (const [name, meshes] of parts) {
+    const part = new THREE.Group(); part.userData.node = name; caps.add(part);
+    for (const mesh of meshes) for (const [side, op] of [[THREE.BackSide, THREE.IncrementWrapStencilOp], [THREE.FrontSide, THREE.DecrementWrapStencilOp]]) {
+      const m = new THREE.MeshBasicMaterial({ side, clippingPlanes: [clip], colorWrite: false, depthWrite: false, depthTest: false,
+        stencilWrite: true, stencilFunc: THREE.AlwaysStencilFunc, stencilFail: op, stencilZFail: op, stencilZPass: op });
+      const s = new THREE.Mesh(mesh.geometry, m); s.matrixAutoUpdate = false; s.matrix.copy(mesh.matrixWorld); s.renderOrder = order; part.add(s);
+    }
+    const color = meshes[0].material.color.clone().multiplyScalar(0.6);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide,
+      stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc,
+      stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp }));
+    face.userData.face = true; face.renderOrder = order + 0.5; face.onAfterRender = (r) => r.clearStencil(); part.add(face);
+    order += 1;
+  }
+}
+function placeCaps() {
+  caps.visible = !!axis;
+  if (!axis) return;
+  const size = box.getSize(new THREE.Vector3()).length() * 2, centre = box.getCenter(new THREE.Vector3());
+  for (const part of caps.children) {
+    part.visible = !hidden.has(part.userData.node);
+    for (const o of part.children) if (o.userData.face) {
+      clip.projectPoint(centre, o.position); o.scale.setScalar(size);
+      o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), clip.normal);
+    }
+  }
 }
 
 // Named features: the geometry a name in the part's design-intent note stands for, drawn over the part.
@@ -192,7 +230,7 @@ function drawParts() {
   names.forEach((n, i) => {
     const l = document.createElement("label"); l.className = "row";
     const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: !hidden.has(n) });
-    cb.onchange = () => { cb.checked ? hidden.delete(n) : hidden.add(n); group.traverse((o) => { if (o.userData.node === n) o.visible = cb.checked; }); };
+    cb.onchange = () => { cb.checked ? hidden.delete(n) : hidden.add(n); group.traverse((o) => { if (o.userData.node === n) o.visible = cb.checked; }); placeCaps(); };
     const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = nodeColor(n, i);
     l.append(cb, sw, document.createTextNode(n)); el.append(l);
   });
@@ -201,10 +239,11 @@ function drawParts() {
 function updateClip() {
   for (const g of [group, overlay]) g.traverse((o) => { if (o.isMesh) { o.material.clippingPlanes = axis ? [clip] : []; o.material.needsUpdate = true; } });
   $("cut").disabled = $("flip").disabled = !axis;
-  if (!axis) return;
+  if (!axis) { placeCaps(); return; }
   const i = { x: 0, y: 1, z: 2 }[axis], lo = box.min.getComponent(i), hi = box.max.getComponent(i);
   const d = lo + (hi - lo) * Number($("cut").value), sign = $("flip").checked ? -1 : 1;
   clip.normal.set(0, 0, 0).setComponent(i, -sign); clip.constant = sign * d;
+  placeCaps();
 }
 
 // Measure: two clicks on the model give the straight-line distance in mm.
@@ -285,7 +324,7 @@ const hasE = manifest.electrical && (manifest.electrical.board || (manifest.elec
 if (manifest.scenes.length) setScene(q.get("scene") || (manifest.scenes.find((s) => s.diff) || manifest.scenes[0]).name);
 else { $("msg").textContent = "No mechanical models yet" + (hasE ? ": see the Board and Schematic tabs." : "."); $("msg").hidden = false; }
 setTab(q.get("tab") || (manifest.scenes.length || !hasE ? "3d" : "board"));
-window.__viewer = { scene, camera, group, overlay };   // for tests and scripting
+window.__viewer = { scene, camera, group, overlay, caps };   // for tests and scripting
 </script>
 </body>
 </html>

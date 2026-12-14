@@ -163,7 +163,16 @@ def test_viewer_in_a_browser(served):
         # after / before switch, section and measure work
         page.click("button[data-mode=base]")
         page.wait_for_function("window.__viewer.group.children.length === 1")
+        assert page.evaluate("window.__viewer.caps.visible") is False
         page.click("button[data-axis=y]")
+        # a cut has a filled face for each part, and a hidden part takes its face with it
+        parts = page.locator("#parts input").count()
+        assert page.evaluate("window.__viewer.caps.visible && window.__viewer.caps.children.length") == parts
+        shown = "window.__viewer.caps.children.filter(c => c.visible).length"
+        page.click("#parts input >> nth=0")
+        assert page.evaluate(shown) == parts - 1
+        page.click("#parts input >> nth=0")
+        assert page.evaluate(shown) == parts
         page.click("#measure")
         page.click("#parts input >> nth=0")
         page.click("#parts input >> nth=0")
