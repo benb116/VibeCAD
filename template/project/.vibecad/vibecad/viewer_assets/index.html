@@ -53,6 +53,10 @@
   <section class="only3d"><h2>Parts</h2><div id="parts"></div></section>
   <section class="only3d" id="featuresec" hidden><h2>Named features</h2><div id="features"></div>
     <div class="mut" style="margin-top:4px">From the part's design-intent note. Click one to highlight it; click again to clear.</div></section>
+  <section class="only3d"><h2>View</h2>
+    <div class="seg" id="proj"><button data-proj="perspective">Perspective</button><button data-proj="parallel">Parallel</button></div>
+    <label class="row" style="margin-top:6px"><input type="checkbox" id="edges"> Show edges</label>
+  </section>
   <section class="only3d"><h2>Section</h2>
     <div class="seg" id="axis"><button data-axis="x">X</button><button data-axis="y">Y</button><button data-axis="z">Z</button><button data-axis="">Off</button></div>
     <input type="range" id="cut" min="0" max="1" step="0.001" value="0.5" style="margin-top:8px">
@@ -86,8 +90,11 @@ renderer.setPixelRatio(devicePixelRatio);
 renderer.localClippingEnabled = true;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(getComputedStyle(document.body).backgroundColor);
-const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100000);
-camera.up.set(0, 0, 1);                       // CAD frame: Z up
+const FOV = 35, TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+const perspective = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100000);
+const parallel = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100000);   // orthographic: parallel lines stay parallel
+for (const c of [perspective, parallel]) c.up.set(0, 0, 1);                 // CAD frame: Z up
+let camera = perspective, aspect = 1, halfH = 1;                            // halfH: half the parallel view's height at zoom 1
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x778899, 1.6));
@@ -98,20 +105,40 @@ const loader = new GLTFLoader();
 
 let manifest, current, tab = "3d", mode = "head", axis = "", box = new THREE.Box3(), measuring = false, pts = [];
 const hidden = new Set();
+let fitted = null;                            // model the view was last fitted to
 let featureSel = null;                        // name of the highlighted feature, or null
 const FEATURE_COLOR = "#f59e0b";
 const overlay = new THREE.Group(); scene.add(overlay);
 
 function resize() {
   const m = $("c").parentElement; renderer.setSize(m.clientWidth, m.clientHeight, false);
-  camera.aspect = m.clientWidth / m.clientHeight; camera.updateProjectionMatrix();
+  aspect = m.clientWidth / m.clientHeight; updateFrustum();
+}
+function updateFrustum() {
+  perspective.aspect = aspect; perspective.updateProjectionMatrix();
+  Object.assign(parallel, { left: -halfH * aspect, right: halfH * aspect, top: halfH, bottom: -halfH }); parallel.updateProjectionMatrix();
+}
+// Switch cameras, keeping the viewing direction and the size of what is at the orbit target.
+function setProjection(name) {
+  const next = name === "parallel" ? parallel : perspective;
+  document.querySelectorAll("#proj button").forEach((b) => b.classList.toggle("on", b.dataset.proj === (next === parallel ? "parallel" : "perspective")));
+  if (next === camera) return;
+  const offset = camera.position.clone().sub(controls.target);
+  if (next === parallel) {
+    halfH = offset.length() * TAN; parallel.zoom = 1;
+    // Distance does not change the size here, so stand well back: nothing gets cut off by the near plane.
+    offset.setLength(Math.max(offset.length(), (box.isEmpty() ? 0 : box.getSize(new THREE.Vector3()).length()) * 5));
+  } else offset.setLength(halfH / parallel.zoom / TAN);
+  next.position.copy(controls.target).add(offset); next.near = camera.near; next.far = camera.far;
+  camera = controls.object = next;
+  updateFrustum(); controls.update();
 }
 addEventListener("resize", resize); resize();
 (function tick() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(tick); })();
 
 function material(color, opts = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.05, side: THREE.DoubleSide,
-    clippingPlanes: axis ? [clip] : [], ...opts });
+    clippingPlanes: axis ? [clip] : [], polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...opts });  // offset: edges draw on top
 }
 
 function nodeColor(name, i) {
@@ -120,7 +147,7 @@ function nodeColor(name, i) {
 }
 
 async function load() {
-  group.clear(); caps.clear(); xray.clear(); pts = []; clearMeasure();
+  group.clear(); caps.clear(); edges.clear(); xray.clear(); pts = []; clearMeasure();
   const s = current, url = `models/${mode}/${s.name}.glb${manifest.watch ? `?b=${manifest.watch}` : ""}`;
   $("msg").textContent = "Loading…"; $("msg").hidden = false;
   let gltf;
@@ -139,7 +166,8 @@ async function load() {
   });
   root.updateMatrixWorld(true);
   box = new THREE.Box3().setFromObject(root);
-  fitView(); drawParts(); buildCaps(); updateClip(); drawFeatures(); applyFeature(); restoreView();
+  if (fitted !== s.name) { fitView(); fitted = s.name; }   // After / Before / Changes keep the view
+  drawParts(); buildCaps(); buildEdges(); updateClip(); drawFeatures(); applyFeature(); restoreView();
 }
 
 // Section caps (stencil buffer): per part, count back faces up and front faces down behind the cut;
@@ -180,6 +208,30 @@ function placeCaps() {
   }
 }
 
+// Edges: lines where faces meet at an angle, kept apart from the parts so picking and measuring never hit them.
+const edges = new THREE.Group(); scene.add(edges);
+const EDGE_ANGLE = 30;                        // degrees: flatter joins are the tessellation of a curve
+function buildEdges() {
+  edges.clear();
+  if (!$("edges").checked) return;
+  group.updateMatrixWorld(true);
+  group.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.userData.edges ||= new THREE.EdgesGeometry(o.geometry, EDGE_ANGLE);
+    const l = new THREE.LineSegments(o.geometry.userData.edges, new THREE.LineBasicMaterial({ color: "#1f2328", transparent: true }));
+    l.matrixAutoUpdate = false; l.matrix.copy(o.matrixWorld); l.userData.mesh = o; edges.add(l);
+  });
+  updateEdges();
+}
+// An edge follows its part: hidden with it, faded with it, cut with it.
+function updateEdges() {
+  for (const l of edges.children) {
+    const m = l.userData.mesh;
+    l.visible = m.visible; l.material.opacity = 0.7 * m.material.opacity;
+    l.material.clippingPlanes = axis ? [clip] : []; l.material.needsUpdate = true;
+  }
+}
+
 // Part selection: orange on the part and its cut face, plus a faint see-through copy so enclosed parts show.
 let selected = null;
 const SELECT_COLOR = "#f59e0b";
@@ -190,7 +242,7 @@ function select(name) {
   document.querySelector("#parts .row.sel")?.scrollIntoView({ block: "nearest" });
 }
 function applySelection() {
-  xray.clear();
+  updateEdges(); xray.clear();
   document.querySelectorAll("#parts .row").forEach((r) => r.classList.toggle("sel", r.dataset.part === selected));
   group.updateMatrixWorld(true);
   group.traverse((o) => {
@@ -231,6 +283,7 @@ async function applyFeature() {
     const ctx = mode === "diff" && o.userData.node === "context", m = o.material;
     m.transparent = dim || ctx; m.opacity = dim ? 0.3 : ctx ? 0.22 : 1; m.depthWrite = !(dim || ctx); m.needsUpdate = true;
   });
+  updateEdges();
   if (i < 0) return;
   const url = `models/head/${current.name}.features.glb${manifest.watch ? `?b=${manifest.watch}` : ""}`;
   try { featureGltf[url] = featureGltf[url] || await loader.loadAsync(url); } catch (e) { return; }
@@ -251,8 +304,11 @@ function nameOf(o) { let n = o; while (n.parent && n.parent.type !== "Scene" && 
 function fitView() {
   const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2 || 1;
   controls.target.copy(c);
-  camera.position.copy(c).add(new THREE.Vector3(1, -1.4, 0.9).normalize().multiplyScalar(r * 3.6));
-  camera.near = r / 100; camera.far = r * 100; camera.updateProjectionMatrix();
+  const dist = r * (camera === parallel ? 10 : 3.6);
+  camera.position.copy(c).add(new THREE.Vector3(1, -1.4, 0.9).normalize().multiplyScalar(dist));
+  halfH = r * 3.6 * TAN; parallel.zoom = 1;
+  for (const cam of [perspective, parallel]) { cam.near = r / 100; cam.far = r * 100; }
+  updateFrustum();
 }
 
 function drawParts() {
@@ -315,6 +371,10 @@ renderer.domElement.addEventListener("click", (e) => {
   }
 });
 
+// View preferences, kept in the browser (storage can be unavailable, e.g. blocked by its settings).
+function remember(key, value) { try { localStorage.setItem(`vibecad-${key}`, value); } catch (e) {} }
+function recall(key) { try { return localStorage.getItem(`vibecad-${key}`); } catch (e) { return null; } }
+
 function setMode(m) {
   if (m === "base" && !current.base || m === "diff" && !current.diff) m = "head";
   if (m === "head" && !current.head) m = current.base ? "base" : "head";
@@ -338,6 +398,11 @@ function hash() { history.replaceState(null, "", `#scene=${current.name}&mode=${
 
 $("scene").onchange = (e) => setScene(e.target.value);
 document.querySelectorAll("#mode button").forEach((b) => b.onclick = () => setMode(b.dataset.mode));
+document.querySelectorAll("#proj button").forEach((b) => b.onclick = () => {
+  setProjection(b.dataset.proj); remember("projection", b.dataset.proj); });
+$("edges").onchange = () => { remember("edges", $("edges").checked ? "on" : "off"); buildEdges(); };
+setProjection(recall("projection"));
+$("edges").checked = recall("edges") === "on";
 document.querySelectorAll("#axis button").forEach((b) => b.onclick = () => {
   axis = b.dataset.axis; document.querySelectorAll("#axis button").forEach((x) => x.classList.toggle("on", x === b && axis)); updateClip(); });
 $("cut").oninput = $("flip").onchange = updateClip;
@@ -366,12 +431,13 @@ let pendingView = JSON.parse(sessionStorage.getItem(VIEW_KEY) || "null");
 sessionStorage.removeItem(VIEW_KEY);
 function saveView() {
   sessionStorage.setItem(VIEW_KEY, JSON.stringify({ pos: camera.position.toArray(), target: controls.target.toArray(),
-    axis, cut: $("cut").value, flip: $("flip").checked, selected, hidden: [...hidden] }));
+    height: halfH / parallel.zoom, axis, cut: $("cut").value, flip: $("flip").checked, selected, hidden: [...hidden] }));
 }
 function restoreView() {
   const v = pendingView; pendingView = null;
   if (!v) return;
   camera.position.fromArray(v.pos); controls.target.fromArray(v.target);
+  if (v.height) { parallel.zoom = halfH / v.height; parallel.updateProjectionMatrix(); }
   $("cut").value = v.cut; $("flip").checked = v.flip;
   if (v.axis) document.querySelector(`#axis button[data-axis="${v.axis}"]`).click();
   v.hidden.forEach((n) => document.querySelector(`#parts .row[data-part="${n}"] input`)?.click());
@@ -410,7 +476,7 @@ const hasE = manifest.electrical && (manifest.electrical.board || (manifest.elec
 if (manifest.scenes.length) setScene(q.get("scene") || (manifest.scenes.find((s) => s.diff) || manifest.scenes[0]).name);
 else { $("msg").textContent = "No mechanical models yet" + (hasE ? ": see the Board and Schematic tabs." : "."); $("msg").hidden = false; }
 setTab(q.get("tab") || (manifest.scenes.length || !hasE ? "3d" : "board"));
-window.__viewer = { scene, camera, group, overlay, caps, xray };   // for tests and scripting
+window.__viewer = { scene, get camera() { return camera; }, group, edges, overlay, caps, xray };   // for tests and scripting
 </script>
 </body>
 </html>

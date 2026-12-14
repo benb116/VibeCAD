@@ -181,6 +181,26 @@ def test_viewer_in_a_browser(served):
         page.click("button[data-mode=base]")
         page.wait_for_function("window.__viewer.group.children.length === 1")
         assert page.evaluate("window.__viewer.caps.visible") is False
+        assert page.evaluate("window.__viewer.camera.isPerspectiveCamera")
+        page.click('#proj button[data-proj="parallel"]')
+        assert page.evaluate("window.__viewer.camera.isOrthographicCamera")
+        page.reload()                                           # the choice is remembered
+        page.wait_for_function("window.__viewer && window.__viewer.group.children.length === 1", timeout=20000)
+        assert page.evaluate("window.__viewer.camera.isOrthographicCamera")
+        page.click('#proj button[data-proj="perspective"]')
+        assert page.evaluate("window.__viewer.camera.isPerspectiveCamera")
+        # switching version keeps the view; Reset view still refits
+        page.evaluate("window.__viewer.camera.position.set(11, 22, 333)")
+        for m in ("head", "diff", "base"):
+            page.click(f"button[data-mode={m}]")
+            page.wait_for_function("document.getElementById('msg').hidden")
+            assert abs(page.evaluate("window.__viewer.camera.position.z") - 333) < 1
+        page.click("#reset")
+        assert abs(page.evaluate("window.__viewer.camera.position.z") - 333) > 1
+        # edges are drawn on request, one set per mesh
+        assert page.evaluate("window.__viewer.edges.children.length") == 0
+        page.check("#edges")
+        assert page.evaluate("window.__viewer.edges.children.length") > 0
         page.click("button[data-axis=y]")
         # a cut has a filled face for each part, and a hidden part takes its face with it
         parts = page.locator("#parts input").count()

@@ -4,6 +4,9 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Viewer: switching between After, Before and Changes keeps your pan, zoom and orientation. The view refits only when you pick another model or press Reset view. Nothing to do.
+- Viewer: a **View** section switches between perspective (as before) and parallel (orthographic) projection, where parallel edges stay parallel, and shows or hides part edges (off by default). Both are remembered in the browser. Nothing to do.
+
 ## v0.2.3
 
 - New: `./vibecad watch [--base REF] [--port N]` rebuilds the before/after viewer whenever a source file or the base commit changes, serves it, and the open page reloads keeping camera, section, hidden parts and selection. Untick Auto-update in the viewer to rebuild only when you press Rebuild. Nothing to do.
