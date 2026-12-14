@@ -5,6 +5,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 ## Unreleased
 
 - A colour set on a shape in build123d (`shape.color = Color(0x2B6CB0)`) now shows in the viewer and the PNG renders; shapes without one keep the palette. Transparency is not kept. An imported KiCad board may now show KiCad's colours. **Action needed** only if a part or assembly file already sets colours you don't want shown: remove them.
+- Skills: `part-selection` now covers mechanical parts too (fasteners, magnets, bearings, standoffs, extrusions, enclosures, stock): it says to use the project's chosen suppliers, confirm fit dimensions on the supplier's drawing, and record supplier, part number and date next to the STEP file in `src/mechanical/purchased/`. `mechanical-design` and `trade-study` point to it so it triggers during mechanical design and research. Nothing to do (run `./vibecad agents` if you keep generated skill copies in git; `copier update` normally does).
 - Viewer: the page's styles and script moved out of `index.html` into `viewer.css` and `js/`. No change in what it does. Nothing to do.
 - Fix: in a project with no mechanical models, the viewer no longer throws a script error when it opens or changes tab. Nothing to do.
 - New: `./vibecad serve [folder]` serves a built viewer (default `build/site`). Use it in place of `python -m http.server`, which can now leave the page blank by resetting some of its requests. Nothing to do.

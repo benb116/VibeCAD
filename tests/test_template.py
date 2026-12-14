@@ -131,6 +131,22 @@ def test_agent_files_are_generated_and_in_step(tmp_path):
     assert "edit" not in (dst / ".agents/skills/release/SKILL.md").read_text()
 
 
+def test_part_selection_covers_mechanical_parts_and_is_reachable(tmp_path):
+    """Mechanical design and research must route bought hardware through part-selection, in every chosen agent."""
+    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "agent_harnesses": ["claude", "codex"]})
+    for root in (".vibecad/skills", ".claude/skills", ".agents/skills"):
+        sel = (dst / root / "part-selection/SKILL.md").read_text()
+        head = sel.split("---")[1]
+        assert "mechanical" in head and "screws" in head, root   # the description is what triggers the skill
+        assert "## Mechanical parts" in sel and "sourcing.distributors" in sel and "purchased" in sel, root
+        mech = (dst / root / "mechanical-design/SKILL.md").read_text()
+        assert "`part-selection` skill" in mech, root
+        assert "part-selection" in (dst / root / "trade-study/SKILL.md").read_text(), root
+    agents_md = (dst / "AGENTS.md").read_text()
+    assert "part-selection" in agents_md and "mechanical" in agents_md.split("part-selection")[0].split("**Sourcing**")[-1]
+    assert "part-selection" in (dst / "src/mechanical/README.md").read_text()
+
+
 def test_only_chosen_harnesses_get_files(tmp_path):
     only = {
         "claude": {".claude/settings.json", ".claude/skills", ".mcp.json", "CLAUDE.md"},
