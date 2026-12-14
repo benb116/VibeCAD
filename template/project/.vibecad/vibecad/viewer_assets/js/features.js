@@ -27,7 +27,7 @@ export async function applyFeature() {
   });
   updateEdges();
   if (i < 0) return;
-  const url = `models/head/${current.name}.features.glb${manifest.watch ? `?b=${manifest.watch}` : ""}`;
+  const url = `models/head/${current.name}.features.glb${manifest.watch || manifest.build ? `?b=${manifest.watch || manifest.build}` : ""}`;
   try { featureGltf[url] = featureGltf[url] || await loader.loadAsync(url); } catch (e) { return; }
   const root = featureGltf[url].scene.clone(true);
   root.scale.setScalar(MM); root.traverse((o) => { if (o.name === state.current.name && o !== root) o.quaternion.identity(); });

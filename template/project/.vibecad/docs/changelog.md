@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Fix: after a push to a PR branch, the preview could show the previous geometry for several minutes, because GitHub Pages caches files and the viewer requested the same model URLs. The viewer now adds the model content hash (`manifest.json` `build`) to model URLs, and the PR comment's viewer and image links carry `?v=<head sha>`. The comment's "Updated for" line now shows the PR head commit, not the merge commit. The workflow already rebuilt on every push and updated one comment in place. **Action needed**: `copier update` brings the workflow change; nothing else.
+
 ## v0.2.4
 
 - A colour set on a shape in build123d (`shape.color = Color(0x2B6CB0)`) now shows in the viewer and the PNG renders; shapes without one keep the palette. Transparency is not kept. An imported KiCad board may now show KiCad's colours. **Action needed** only if a part or assembly file already sets colours you don't want shown: remove them.

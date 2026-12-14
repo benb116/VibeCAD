@@ -92,7 +92,8 @@ def publish(site: Path, pr: str | None, sha: str, repo: str) -> str:
 def comment(site: Path, pr: str, sha: str, repo: str, url: str) -> None:
     """One visual diff comment per PR, updated in place."""
     summary = (site / "summary.md").read_text()
-    summary = re.sub(r"\]\((diff-[0-9]+\.png|index\.html)", lambda m: f"]({url}{m.group(1)}", summary)
+    # ?v=<head sha> makes browsers and the Pages CDN fetch the new page and images after a push
+    summary = re.sub(r"\]\((diff-[0-9]+\.png|index\.html)", lambda m: f"]({url}{m.group(1)}?v={sha[:7]}", summary)
     body = (f"{MARKER}\n{summary}\n\n<sub>Updated for {sha[:7]}. Needs GitHub Pages on the gh-pages branch; otherwise "
             "download the `site` artifact of the run and serve it with `python -m http.server`.</sub>\n")
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:

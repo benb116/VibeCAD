@@ -25,7 +25,7 @@ function nodeColor(name, i) {
 
 async function load() {
   group.clear(); caps.clear(); edges.clear(); xray.clear(); clearMeasure();
-  const { current: s, mode, manifest } = state, url = `models/${mode}/${s.name}.glb${manifest.watch ? `?b=${manifest.watch}` : ""}`;
+  const { current: s, mode, manifest } = state, url = `models/${mode}/${s.name}.glb${manifest.watch || manifest.build ? `?b=${manifest.watch || manifest.build}` : ""}`;
   $("msg").textContent = "Loading…"; $("msg").hidden = false;
   let gltf;
   try { gltf = await loader.loadAsync(url); } catch (e) { $("msg").textContent = `No ${mode === "base" ? "before" : mode === "diff" ? "changes" : "after"} model for ${s.name}.`; return; }

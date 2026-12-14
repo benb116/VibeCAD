@@ -15,6 +15,7 @@ become a GitHub review are the next step (docs/tooling-plan.md, step 21).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -63,6 +64,15 @@ def _copy_electrical(root: Path, out: Path) -> dict:
             "schematic": [f"electrical/{f.name}" for f in schs]}
 
 
+def _models_hash(models: Path) -> str:
+    """Short content hash of every model, so the page can cache-bust model URLs (Pages caches for minutes)."""
+    h = hashlib.sha256()
+    for f in sorted(models.rglob("*.glb")):
+        h.update(f.relative_to(models).as_posix().encode())
+        h.update(f.read_bytes())
+    return h.hexdigest()[:10]
+
+
 def build_site(root: Path, out: Path, head_scenes: dict, base_scenes: dict | None = None,
                changes: list | None = None, base_label: str = "", features: dict | None = None,
                touched: dict | None = None) -> dict:
@@ -102,7 +112,8 @@ def build_site(root: Path, out: Path, head_scenes: dict, base_scenes: dict | Non
                                  "removed_mm3": round(n.removed_vol, 1), "moved_mm": round(n.moved_mm, 3)}
                                 for n in sc.nodes]
         scenes.append(entry)
-    manifest = {"base": base_label, "scenes": scenes, "electrical": _copy_electrical(root, out)}
+    manifest = {"base": base_label, "scenes": scenes, "electrical": _copy_electrical(root, out),
+                "build": _models_hash(models)}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
     for name in ("index.html", "viewer.css"):
         shutil.copy2(ASSETS / name, out / name)
