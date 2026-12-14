@@ -202,7 +202,13 @@ def main(argv: list[str] | None = None) -> int:
     df.add_argument("--base", required=True, help="git ref to compare against")
     df.add_argument("--head", help="git ref to show as \"after\" (default: the working tree, uncommitted changes included)")
     df.add_argument("--out", type=Path, default=Path("build/site"))
+    df.add_argument("--only", action="append", metavar="SET",
+                    help="write only these: images, report (summary.md, diff.json), viewer; comma-separated or repeated (default: all)")
     df.add_argument("--url-base", default="", help="URL prefix of the published output, for links in summary.md")
+    w = sub.add_parser("watch", help="rebuild the before/after viewer whenever the design changes, serve it and refresh the open page")
+    w.add_argument("--base", default="HEAD", help="git ref shown as \"before\" (default: HEAD)")
+    w.add_argument("--port", type=int, default=8000)
+    w.add_argument("--out", type=Path, default=Path("build/watch"))
     r = sub.add_parser("release", help="release guarantees, notes and package for a version tag (docs/change-and-release.md)")
     r.add_argument("action", choices=["check", "notes", "package", "changelog"])
     r.add_argument("tag", nargs="?", help="version tag, e.g. v1.0.0-proto.2")
@@ -285,10 +291,18 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "diff":
             from . import visualdiff
 
+            only = {s.strip() for v in a.only or [] for s in v.split(",") if s.strip()}
+            if only - set(visualdiff.OUTPUTS):
+                ap.error(f"--only: unknown set {', '.join(sorted(only - set(visualdiff.OUTPUTS)))} "
+                         f"(choose from {', '.join(visualdiff.OUTPUTS)})")
             if a.head:
-                visualdiff.run_between(root, a.base, a.head, root / a.out, a.url_base)
+                visualdiff.run_between(root, a.base, a.head, root / a.out, a.url_base, only=only)
             else:
-                visualdiff.run(root, a.base, root / a.out, a.url_base)
+                visualdiff.run(root, a.base, root / a.out, a.url_base, only=only)
+        elif a.cmd == "watch":
+            from . import watch
+
+            return watch.run(root, a.base, root / a.out, a.port)
         elif a.cmd == "release":
             return cmd_release(root, cfg, a)
         elif a.cmd == "requirements":

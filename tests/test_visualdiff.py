@@ -3,9 +3,11 @@ import functools
 import http.server
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
+import time
 
 import pytest
 from conftest import ANSWER_SETS, git_init, overlay_example, render
@@ -344,3 +346,96 @@ def test_feature_highlight_in_a_browser(served):
         page.wait_for_function("window.__viewer.overlay.children.length === 1", timeout=20000)
         assert [e for e in errors if "404" not in e] == []
         b.close()
+
+
+def test_diff_only_writes_the_sets_asked_for(proj):
+    change_geometry(proj)
+    site = proj / "build/site"
+    r = sh(proj, "diff", "--base", "HEAD", "--only", "viewer")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (site / "manifest.json").exists() and (site / "models/diff/base.glb").exists()
+    assert not list(site.glob("diff*")) and not (site / "summary.md").exists()
+    r = sh(proj, "diff", "--base", "HEAD", "--only", "report,images", "--out", "build/r")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert list((proj / "build/r").glob("diff-*.png")) and "![" in (proj / "build/r/summary.md").read_text()
+    assert not (proj / "build/r/manifest.json").exists()
+    r = sh(proj, "diff", "--base", "HEAD", "--only", "pictures")
+    assert r.returncode == 2 and "unknown set pictures" in r.stderr
+
+
+def test_watch_rebuilds_and_the_page_follows(proj):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    log = (proj.parent / "watch.log").open("w")
+    w = subprocess.Popen([*BUILD, "watch", "--port", str(port)], cwd=proj, stdout=log, stderr=subprocess.STDOUT)
+    site = proj / "build/watch/site"
+
+    def built_after(last):
+        end = time.time() + 180
+        while time.time() < end:
+            assert w.poll() is None, (proj.parent / "watch.log").read_text()
+            try:
+                state = json.loads((site / "build.json").read_text())
+                if state["id"] > last and not state["building"] and not state["message"] and (site / "manifest.json").exists():
+                    return state["id"]
+            except (OSError, ValueError):
+                pass
+            time.sleep(0.5)
+        raise AssertionError((proj.parent / "watch.log").read_text())
+
+    try:
+        first = built_after(0)
+        assert json.loads((site / "manifest.json").read_text())["watch"] == first
+        pw = pytest.importorskip("playwright.sync_api")
+        with pw.sync_playwright() as p:
+            try:
+                b = p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH") or None, args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+            except Exception as ex:  # no browser installed
+                pytest.skip(f"no chromium: {ex}")
+            page = b.new_page(viewport={"width": 1200, "height": 800})
+            page.goto(f"http://127.0.0.1:{port}/index.html#scene=assembly-widget&mode=head")
+            page.wait_for_function("window.__viewer && window.__viewer.group.children.length === 1", timeout=30000)
+            page.click("button[data-axis=y]")
+            page.click("#parts .pname >> nth=0")
+            page.evaluate("window.__viewer.camera.position.set(11, 22, 333); window.__old = true")
+            page.wait_for_timeout(2000)  # the page notes the current build
+            change_geometry(proj)
+            built_after(first)
+            page.wait_for_function("!window.__old && window.__viewer && window.__viewer.caps.visible", timeout=30000)
+            assert page.locator("#parts .row.sel").count() == 1
+            assert abs(page.evaluate("window.__viewer.camera.position.z") - 333) < 1
+            # with auto-update off a change only waits; Rebuild builds it and the page follows
+            second = json.loads((site / "build.json").read_text())["id"]
+            assert page.locator("#rebuild").is_hidden()
+            page.click("#auto")
+            page.wait_for_selector("#rebuild", state="visible")
+            toml = proj / "src/system.toml"
+            toml.write_text(toml.read_text().replace("wall_mm = 2.5", "wall_mm = 3.0"))
+            page.wait_for_function("document.querySelector('#watchstate').textContent === 'Changes not built yet'", timeout=15000)
+            page.wait_for_timeout(4000)
+            assert json.loads((site / "build.json").read_text())["id"] == second
+            page.evaluate("window.__old = true")
+            page.click("#rebuild")
+            built_after(second)
+            page.wait_for_function("!window.__old && window.__viewer && window.__viewer.group.children.length === 1", timeout=30000)
+            page.wait_for_selector("#rebuild", state="visible")  # the switch stays off across the reload
+            b.close()
+    finally:
+        w.terminate()
+        w.wait(timeout=30)
+
+
+def test_the_base_build_is_cached_by_commit(proj):
+    change_geometry(proj)
+    for _ in range(2):
+        r = sh(proj, "diff", "--base", "HEAD")
+        assert r.returncode == 0, r.stdout + r.stderr
+        md = (proj / "build/site/summary.md").read_text()
+        assert "| base | modified |" in md and "| lid | modified |" in md
+    cached = list((proj / "build/.cache/diff-base").glob("*/ok"))
+    assert len(cached) == 1
+    commit(proj)  # a new base commit gets its own build, and now nothing differs
+    r = sh(proj, "diff", "--base", "HEAD")
+    assert "No visible change" in (proj / "build/site/summary.md").read_text()
+    assert len(list((proj / "build/.cache/diff-base").glob("*/ok"))) == 2

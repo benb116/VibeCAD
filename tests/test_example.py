@@ -112,7 +112,9 @@ def test_bad_params_fail_early(proj):
 
 
 def test_electrical_without_kicad_is_a_clear_error(proj):
-    if shutil.which("kicad-cli"):
+    from vibecad import env
+
+    if env.find_kicad_cli():  # on PATH or not, e.g. the macOS app
         pytest.skip("kicad-cli present")
     r = sh(proj, "electrical")
     assert r.returncode == 2 and "kicad-cli not found" in r.stderr

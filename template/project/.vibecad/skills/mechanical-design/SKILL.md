@@ -33,7 +33,7 @@ Keep the size and length in `src/system.toml`, and check the dimensions against 
 **Loop:**
 1. Edit the part.
 2. `./vibecad mechanical --render` builds changed parts (cached on source and params), runs the fit checks and writes `src/mechanical/generated/*.png`.
-3. Look at the renders. Fix failures rather than loosening `fit.toml`.
+3. Look at the renders (the engineer can keep `./vibecad watch` running to see each change in the 3D viewer). Fix failures rather than loosening `fit.toml`.
 4. Update the intent note, any affected decision, and run `./vibecad check`.
 
 Printability limits for the chosen print service are in `docs/vendors/`; follow them (minimum wall, hole tolerances).

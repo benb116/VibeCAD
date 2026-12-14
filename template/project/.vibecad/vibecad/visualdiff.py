@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import csv
 import io
+import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -47,6 +49,7 @@ BEFORE_AFTER = ("#8aa4c8", "#8aa4c8")
 PCB_IMAGE = ("src/electrical/generated/board_top.png", "generated/images/board_top.png")
 SCHEMATIC_PDF = ("src/electrical/generated/schematic.pdf", "generated/schematic.pdf")
 BOM = ("src/electrical/generated/bom.csv", "generated/bom.csv")
+OUTPUTS = ("images", "report", "viewer")
 PARAMS = ("src/system.toml", "src/params/system.toml", "params/system.toml")
 
 
@@ -68,7 +71,8 @@ def show(root: Path, ref: str, path: str | tuple[str, ...]) -> bytes | None:
     return None
 
 
-def run_between(root: Path, base_ref: str, head_ref: str, out: Path, url_base: str = "", log=print) -> Result:
+def run_between(root: Path, base_ref: str, head_ref: str, out: Path, url_base: str = "", log=print,
+                only: set[str] | None = None) -> Result:
     """Diff two commits, leaving the working tree alone: the head is checked out into build/diff-head."""
     # Resolve both here: inside the head's checkout, "HEAD" would name the head commit.
     base, head = (git(root, "rev-parse", "--short", "--verify", f"{r}^{{commit}}").strip() for r in (base_ref, head_ref))
@@ -77,7 +81,7 @@ def run_between(root: Path, base_ref: str, head_ref: str, out: Path, url_base: s
     wt.parent.mkdir(parents=True, exist_ok=True)
     git(root, "worktree", "add", "--detach", str(wt), head)
     try:
-        return run(wt, base, out.resolve(), url_base, log, tool=root)
+        return run(wt, base, out.resolve(), url_base, log, tool=root, only=only)
     finally:
         remove_worktree(root, wt)
 
@@ -93,8 +97,36 @@ def build_base(root: Path, ref: str, tool: Path) -> Path:
         r = subprocess.run([sys.executable, str(tool / "vibecad"), "--root", str(wt),
                             "mechanical", "--no-check"], capture_output=True, text=True, cwd=wt)
         if r.returncode:
+            (wt / "failed").write_text("")
             print(f"diff: the base ({ref}) mechanical build failed; treating its parts as missing.\n{r.stdout}{r.stderr}")
     return wt
+
+
+def base_scenes_of(root: Path, ref: str, tool: Path) -> dict[str, dict]:
+    """The base's built scenes. A commit never changes, so its build is kept under build/.cache/diff-base/
+    (keyed by commit and tooling version, the three most recent)."""
+    h = hashlib.sha256(git(root, "rev-parse", f"{ref}^{{commit}}").strip().encode())
+    for f in [*sorted((tool / ".vibecad" / "vibecad").glob("*.py")), tool / ".vibecad" / "requirements.txt"]:
+        if f.exists():
+            h.update(f.read_bytes())
+    cache = tool / "build" / ".cache" / "diff-base" / h.hexdigest()[:16]
+    if (cache / "ok").exists():
+        os.utime(cache / "ok")
+        return load_scenes(cache)
+    wt = build_base(root, ref, tool)
+    try:
+        scenes = load_scenes(wt)
+        if (wt / "build" / "mechanical").is_dir() and scenes:
+            shutil.rmtree(cache, ignore_errors=True)
+            shutil.copytree(wt / "build" / "mechanical", cache / "build" / "mechanical")
+            shutil.copytree(layout.mechanical(wt) / "parts", layout.mechanical(cache) / "parts")
+            if not (wt / "failed").exists():
+                (cache / "ok").write_text(ref)
+            for old in sorted(cache.parent.glob("*/ok"), key=lambda p: p.stat().st_mtime, reverse=True)[3:]:
+                shutil.rmtree(old.parent, ignore_errors=True)
+        return scenes
+    finally:
+        remove_worktree(root, wt)
 
 
 def remove_worktree(root: Path, wt: Path) -> None:
@@ -177,11 +209,28 @@ class SceneChange:
         return min(1.0, max(self.changed_vol, moved) / total)
 
 
+def _fingerprint(shape) -> tuple:
+    """Vertices, edges, faces and volume, rounded. Equal for two builds of the same geometry."""
+    r = lambda v: (round(v.X, 4), round(v.Y, 4), round(v.Z, 4))
+    return (round(shape.volume, 3), sorted(r(v.center()) for v in shape.vertices()),
+            sorted((str(e.geom_type), round(e.length, 4), r(e.center())) for e in shape.edges()),
+            sorted((str(f.geom_type), round(f.area, 3), r(f.center())) for f in shape.faces()))
+
+
+def _same(base, head) -> bool:
+    try:
+        return _fingerprint(base) == _fingerprint(head)
+    except Exception:  # odd geometry: let the booleans decide
+        return False
+
+
 def diff_node(name: str, base, head) -> NodeChange | None:
     if base is None:
         return NodeChange(name, "added", head_vol=_vol(head), added_vol=_vol(head), added=head)
     if head is None:
         return NodeChange(name, "removed", base_vol=_vol(base), removed_vol=_vol(base), removed=base)
+    if _same(base, head):  # far cheaper than the booleans below, and most nodes are unchanged
+        return None
     bv, hv = _vol(base), _vol(head)
     moved = float(np.linalg.norm(_centre(head) - _centre(base)))
     same_size = np.allclose(_size(head), _size(base), atol=1e-4)
@@ -417,13 +466,18 @@ class Result:
     touched: dict = field(default_factory=dict)      # scene -> named features whose geometry the change overlaps
 
 
-def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, tool: Path | None = None) -> Result:
+def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, tool: Path | None = None,
+        only: set[str] | None = None) -> Result:
+    """`only` limits what is written to some of OUTPUTS; the others are neither computed nor touched."""
     from . import mechanical, viewer
+
+    want = set(only or OUTPUTS)
 
     base_sha = git(root, "rev-parse", "--short", base_ref).strip()
     out.mkdir(parents=True, exist_ok=True)
-    for old in list(out.glob("diff-*.png")):
-        old.unlink()
+    if "images" in want:
+        for old in list(out.glob("diff-*.png")):
+            old.unlink()
     res = Result()
     res.params = params_changes(root, base_ref)
     res.bom = bom_changes(root, base_ref)
@@ -434,10 +488,10 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, too
     if (layout.mechanical(root)).is_dir():
         _, _, findings = mechanical.build_all(root, log=lambda *_: None)
         head_scenes = load_scenes(root)
-    wt = build_base(root, base_ref, tool or root)
-    try:
-        base_scenes = load_scenes(wt)
-        res.scenes = diff_scenes(base_scenes, head_scenes)
+    base_scenes = base_scenes_of(root, base_ref, tool or root)
+    res.scenes = diff_scenes(base_scenes, head_scenes)
+    picks: list = []
+    if want & {"images", "report"}:
         candidates = _mechanical_candidates(res.scenes, head_scenes)
         mech = sorted(candidates, key=lambda s: -s.score)
 
@@ -463,6 +517,7 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, too
                     break
                 picks.append(("mech", s, None, ""))
         picks = picks[:MAX_IMAGES]
+    if "images" in want:
         for i, (kind, item, view_opt, why) in enumerate(picks, 1):
             name = f"diff-{i}.png"
             if kind == "mech":
@@ -479,29 +534,29 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, too
                 raster_image(f"Schematic, sheet {page + 1}", before, after, "ink", out / name)
                 res.images.append({"file": name, "kind": "schematic", "title": f"sheet {page + 1}",
                                    "caption": why or f"Schematic sheet {page + 1} of {count}: new ink green, removed ink red"})
-        # Named features the change touches, then the viewer with before/after/changes models.
-        features = mechanical.load_features(root, log=lambda *_: None)
-        touched = touched_features(res.scenes, features)
-        res.touched = touched
+    # Named features the change touches, then the viewer with before/after/changes models.
+    features = mechanical.load_features(root, log=lambda *_: None)
+    touched = touched_features(res.scenes, features)
+    res.touched = touched
+    if "viewer" in want:
         viewer.build_site(root, out, head_scenes=head_scenes, base_scenes=base_scenes,
                           changes=res.scenes, base_label=base_sha, features=features, touched=touched)
-    finally:
-        remove_worktree(root, wt)
 
-    (out / "summary.md").write_text(summary(res, base_sha, url_base))
-    (out / "diff.json").write_text(json.dumps({
-        "base": base_sha,
-        "images": res.images,
-        "scenes": [{"name": s.name, "kind": s.kind, "score": s.score,
-                    "nodes": [{"name": n.name, "kind": n.kind, "added_mm3": n.added_vol,
-                               "removed_mm3": n.removed_vol, "moved_mm": n.moved_mm} for n in s.nodes]}
-                   for s in res.scenes],
-        "walkthrough": res.walkthrough,
-        "picked_views": res.picked,
-        "touched_features": res.touched,
-        "params": [{"key": k, "before": a, "after": b} for k, a, b in res.params],
-        "bom": [{"line": k, "before": a, "after": b} for k, a, b in res.bom],
-    }, indent=2, default=str))
+    if "report" in want:
+        (out / "summary.md").write_text(summary(res, base_sha, url_base))
+        (out / "diff.json").write_text(json.dumps({
+            "base": base_sha,
+            "images": res.images,
+            "scenes": [{"name": s.name, "kind": s.kind, "score": s.score,
+                        "nodes": [{"name": n.name, "kind": n.kind, "added_mm3": n.added_vol,
+                                   "removed_mm3": n.removed_vol, "moved_mm": n.moved_mm} for n in s.nodes]}
+                       for s in res.scenes],
+            "walkthrough": res.walkthrough,
+            "picked_views": res.picked,
+            "touched_features": res.touched,
+            "params": [{"key": k, "before": a, "after": b} for k, a, b in res.params],
+            "bom": [{"line": k, "before": a, "after": b} for k, a, b in res.bom],
+        }, indent=2, default=str))
     log(f"diff: {len(res.images)} image(s), {len(res.scenes)} changed scene(s), "
         f"{len(res.params)} parameter(s), {len(res.bom)} BOM line(s)")
     return res
