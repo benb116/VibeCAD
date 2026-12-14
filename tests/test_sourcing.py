@@ -15,8 +15,9 @@ def cfg(extra=""):
 
 
 def test_link_only_distributors_have_no_provider():
-    names = [p.name for p in bom.make_providers(["lcsc", "adafruit", "amazon"], env={})]
+    names = [p.name for p in bom.make_providers(["lcsc", "adafruit", "amazon", "mcmaster", "misumi"], env={})]
     assert names == ["lcsc"]
+    assert {"mcmaster", "misumi"} <= config.LINK_ONLY
     assert config.LINK_ONLY <= config.DISTRIBUTORS
 
 
