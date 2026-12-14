@@ -5,7 +5,7 @@ description: Author or change a mechanical part or assembly in build123d, run th
 
 # Mechanical design (build123d)
 
-**Layout.** One file per part in `src/mechanical/parts/<name>.py`, assemblies in `src/mechanical/assemblies/<name>.py`, fit rules in `src/mechanical/checks/fit.toml`, vendor STEP files in `src/mechanical/purchased/`. For a bought part with no CAD (often Amazon), model it from the listed dimensions and record the ASIN, seller and where the dimensions came from.
+**Layout.** One file per part in `src/mechanical/parts/<name>.py`, assemblies in `src/mechanical/assemblies/<name>.py`, fit rules in `src/mechanical/checks/fit.toml`, vendor STEP files in `src/mechanical/purchased/`. Any bought part (screws, magnets, bearings, standoffs, extrusions, enclosures, stock) is chosen with the **`part-selection` skill** (its Mechanical parts section), from the suppliers in `project.toml` `sourcing.distributors`: use it before putting a hardware size or part into a design, and when researching options. For a bought part with no CAD (often Amazon), model it from the listed dimensions and record the ASIN, seller and where the dimensions came from.
 
 **A part file** has:
 - a module docstring that is the **design-intent note**: what the part does, its key features, which parameters drive them;
@@ -20,7 +20,7 @@ screw = SocketHeadCapScrew(size="M3-0.5", length=8, fastener_type="iso4762")
 nut = HexNut(size="M3-0.5", fastener_type="iso4032")
 ```
 
-Keep the size and length in `src/system.toml`, and check the dimensions against what you will actually buy. Threads are simplified unless you ask for `simple=False`, which is much slower to build.
+Keep the size and length in `src/system.toml`, and check the dimensions against what you will actually buy: pick the real part with the `part-selection` skill and record its supplier and part number. Threads are simplified unless you ask for `simple=False`, which is much slower to build.
 
 **Named features.** Give features stable names, `<part>.<feature>` (`lid.snap_rib`, `base.usb_cutout`), and name them on a `Features:` line of the intent note. Add a `features()` that returns `{name: shape}`: the geometry each name stands for, in the part's frame (the rib's solid, the cutout's volume; it may be a compound). The viewer lists them and highlights the one you click; the PR comment lists the ones a change touches; `./vibecad check features` warns when the note and `features()` disagree. Also label the part's shape (`shape.label = "lid"`).
 

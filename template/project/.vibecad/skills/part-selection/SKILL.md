@@ -1,9 +1,11 @@
 ---
 name: part-selection
-description: Choose electronic components using distributor parametric search and datasheets, and record MPNs with reasons. Use when a part must be picked or replaced.
+description: Choose a bought part, electronic or mechanical (ICs, passives, connectors, modules, screws, nuts, magnets, bearings, standoffs, extrusions, enclosures, stock), from the project's chosen suppliers and record it with reasons. Use whenever a part must be picked, replaced or priced.
 ---
 
 # Part selection
+
+Covers every bought part: electronic (steps 1 to 9) and mechanical hardware (see **Mechanical parts** below). Use it during mechanical design and research too, not only for the schematic: any time the design needs something that is bought rather than printed or machined.
 
 Uses the distributors in `project.toml` (`sourcing.distributors`). If supplier MCP tools are connected (`.mcp.json` or `.codex/config.toml`, see `docs/vendors/sourcing.md`), use them for parametric search, stock, price breaks and alternates; otherwise browse the distributors' parametric search pages and datasheets. Either way, confirm the final MPN, stock and price on the distributor's own page or API response, not from memory.
 
@@ -17,5 +19,16 @@ Uses the distributors in `project.toml` (`sourcing.distributors`). If supplier M
 7. **Adafruit and Amazon** have no lookups: browse the product page, record the Adafruit product ID or Amazon ASIN (and the seller) in the symbol's `Adafruit` or `Amazon` field, and read stock and price off the page with the date. `bom-refresh` skips them.
 8. **Check the whole BOM** once parts are on the board: `./vibecad electrical`, then `./vibecad bom-refresh` (stock, price, lifecycle; needs network and keys for DigiKey/Mouser) and read `build/sourcing/bom-status.md`.
 9. **Symbols and footprints:** for an LCSC part run `./vibecad part-import C<number>`, then check the footprint against the datasheet land pattern and mark it verified in `src/electrical/lib/parts.md`. For other parts use the manufacturer's or SnapEDA/SamacSys files and put them in `src/electrical/lib/`.
+
+## Mechanical parts
+
+Fasteners, nuts, inserts, magnets, bearings, standoffs, springs, gaskets, extrusions, sheet and bar stock, tubing, enclosures, cables and tools. Same rules (real part, verified page, date, reason), with these changes:
+
+1. **Write the need first:** function, load or fit, material (and finish, for corrosion or looks), thread or bore, length, tolerance, quantity, target price, and how it is made or fitted (`[workshop]`: a printed boss needs a heat-set insert size the printer can hold, a hand tool limits the head style). Take sizes from `src/system.toml` and `docs/requirements.md`; do not copy numbers into the part.
+2. **Use the project's suppliers, in this order:** the distributors in `sourcing.distributors` (and any MCP servers from `sourcing.mcp`) first; then a catalog supplier with drawings and STEP files (McMaster-Carr, Misumi) for a part that must fit; then Amazon or Adafruit, if listed, for commodity hardware, magnets, tubing, stock and tools. DigiKey, Mouser and LCSC also carry standoffs, spacers, hardware, switches and enclosures: search them with the same parametric filters. Do not pull in a supplier the engineer did not choose without saying so; if none of the listed ones carries the part, say that and name where you looked.
+3. **Prefer standard sizes** the supplier stocks (ISO or DIN metric, as in `bd_warehouse`) over custom dimensions, and confirm every dimension that sets a fit (hole, length under head, thread, OD, width across flats) on the supplier's drawing or the listing, not from memory.
+4. **Shortlist 2 to 3** and compare price at the real quantity, stock, lead time, material and whether CAD exists.
+5. **Record it** where the geometry lives: the part's design-intent note or `src/mechanical/purchased/<name>.md` beside the STEP file (source URL, date saved): supplier, supplier part number (McMaster or Misumi number, DigiKey or Mouser number, Adafruit product ID, Amazon ASIN and seller), the dimensions that matter and where they came from, unit price and stock with the date, and why it won. Hardware has no schematic field and no `bom-refresh` lookup, so check stock and price by hand on the page. For a decision-worthy choice (a fastener family, a bearing, an enclosure) use the `decision-record` skill.
+6. **CAD:** use a supplier STEP file in `src/mechanical/purchased/` when one exists, `bd_warehouse` for standard fasteners and bearings, otherwise model it from the confirmed dimensions (see `mechanical-design`). Marketplace listings change and sellers swap products under one ASIN, so for a part that must fit prefer a catalog part with a drawing.
 
 Purchasing is the engineer's: prepare the list, do not order.

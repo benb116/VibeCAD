@@ -6,4 +6,4 @@ _Short description of how the mechanical design works and meets the other discip
 - `board_outline.py` (optional): `outline()` returns the board's shape when it is not a rectangle; `./vibecad board-sync` writes it into KiCad.
 - `assemblies/`: top-level and sub-assemblies.
 - `checks/fit.toml`: fit, clearance and interference checks.
-- `purchased/`: vendor STEP files (screws, connectors, motors), each with its source URL in a sibling .md or in the file name.
+- `purchased/`: vendor STEP files (screws, connectors, motors), each with its source URL in a sibling .md or in the file name. Choose bought hardware with the `part-selection` skill (mechanical parts) from the project's suppliers, and record supplier, part number, dimensions and date in that .md.
