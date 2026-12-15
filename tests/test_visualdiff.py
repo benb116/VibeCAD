@@ -53,6 +53,10 @@ def test_diff_of_a_geometry_change(proj):
     assert "![" in md and "https://x.test/pr/7/diff-1.png" in md
     assert "| `enclosure.wall_mm` | `2.0` | `2.5` |" in md
     assert "| base | modified |" in md and "| lid | modified |" in md
+    # large sections are collapsed, with counts in the summary lines
+    assert md.count("<details>") == md.count("</details>") >= 3
+    assert "<summary>Pictures (" in md and "<summary>Parameters (" in md and "<summary>Parts (" in md
+    assert md.index("<details><summary>Pictures") < md.index("![")
     assert "(https://x.test/pr/7/index.html#scene=" in md
     data = json.loads((site / "diff.json").read_text())
     base = next(s for s in data["scenes"] if s["name"] == "base")
@@ -119,7 +123,7 @@ def test_images_are_capped_and_cover_each_domain(proj):
     assert {"mechanical", "board", "schematic"} <= set(kinds)
     assert len(data["bom"]) >= 2
     md = (proj / "build/site/summary.md").read_text()
-    assert "**BOM**" in md and "22k" in md
+    assert "<summary>BOM (" in md and "22k" in md
 
 
 def test_serve_needs_a_built_viewer(proj):

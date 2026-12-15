@@ -4,8 +4,8 @@
 #   .vibecad/setup --add firmware  also install an optional layer now (firmware = PlatformIO | avr = avr-gcc | kicad)
 #   .vibecad/setup --no-kicad      skip KiCad even if the project has a board
 #   .vibecad/setup --system-deps   also apt-install pip (to get uv), git, and for firmware a compiler, curl and unzip (CI containers)
-#   .vibecad/setup --domain NAME   only what one CI job needs: electrical (KiCad), mechanical or firmware (repeatable;
-#                                  the Python tools are always installed; default: everything the project needs)
+#   .vibecad/setup --domain NAME   only what one CI job needs: electrical (KiCad), mechanical, firmware or core (repeatable;
+#                                  the Python tools are always installed, so `core` is just those; default: everything the project needs)
 #   .vibecad/setup --yes           no prompts (CI, cloud)
 # Core tools need only Python and uv. KiCad is installed only when the project has a board and no
 # usable KiCad exists already (a local install is always used: $KICAD_CLI, PATH, macOS app, Flatpak).

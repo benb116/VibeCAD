@@ -13,7 +13,7 @@ from vibecad import env  # noqa: E402
 
 env.reexec_in_venv(root)
 ap = argparse.ArgumentParser(description=__doc__)
-ap.add_argument("--domain", action="append", choices=["electrical", "mechanical", "firmware"])
+ap.add_argument("--domain", action="append", choices=["electrical", "mechanical", "firmware", "core"])
 domains = ap.parse_args().domain
 want_kicad = not domains or "electrical" in domains
 want_fw = not domains or "firmware" in domains
