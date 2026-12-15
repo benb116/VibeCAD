@@ -90,10 +90,17 @@ def cmd_requirements(root: Path, cfg, a) -> int:
     return 1 if bad else 0
 
 
-def cmd_docs(root: Path, force: bool, check_only: bool) -> list[Finding]:
+def cmd_docs(root: Path, force: bool, check_only: bool, domain: str | None = None, adopt: bool = False) -> list[Finding]:
+    """Rebuild stale documentation outputs. `domain` limits it to one CI job's outputs; `adopt` records them as
+    fresh without running anything (the job just built them: `./vibecad electrical`, `mechanical --render`)."""
     if check_only:
         return outputs.check(root)
-    outs = [o for o in outputs.load(root) if o.kind == "docs"]
+    outs = [o for o in outputs.load(root) if o.kind == "docs" and (not domain or outputs.domain(o) == domain)]
+    if adopt:
+        have = [o for o in outs if outputs.expand(root, [o.path])]
+        outputs.refresh(root, have)
+        print(f"docs: {len(have)} output(s) recorded as built")
+        return []
     manifest = outputs.read_manifest(root)
     seen: set[str] = set()
     findings: list[Finding] = []
@@ -180,6 +187,9 @@ def main(argv: list[str] | None = None) -> int:
     d = sub.add_parser("docs")
     d.add_argument("--force", action="store_true")
     d.add_argument("--check", action="store_true", help="only report stale outputs")
+    d.add_argument("--domain", choices=["electrical", "mechanical", "other"], help="only the outputs one CI job builds")
+    d.add_argument("--adopt", action="store_true", help="with --domain: record those outputs as built, run nothing (CI jobs, after building)")
+    d.add_argument("--merge", nargs="+", type=Path, metavar="MANIFEST", help="fold per-job manifests into the committed one (CI)")
     f = sub.add_parser("fab")
     f.add_argument("--for", dest="profiles", action="append", metavar="PROFILE",
                    help="profile to build (repeatable); default: [fab] packages in project.toml, else implied by your choices")
@@ -260,7 +270,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"wrote {decisions.write_index(root).relative_to(root)}")
             findings = decisions.lint(root)
         elif a.cmd == "docs":
-            findings = cmd_docs(root, a.force, a.check)
+            if a.merge:
+                print("docs: manifest entries from the jobs: " + ", ".join(outputs.merge_manifests(root, a.merge)))
+                findings = []
+            else:
+                findings = cmd_docs(root, a.force, a.check, a.domain, a.adopt)
         elif a.cmd == "fab":
             if a.list:
                 fab.list_profiles(cfg)

@@ -113,6 +113,18 @@ def light_main(argv: list[str], root: Path) -> int:
     if argv[0] == "ci-env":
         print("\n".join(ci_env(root)))
         return 0
+    if argv[0] == "changes":  # which domains a change touches (CI path filters): no packages needed
+        import argparse
+
+        from . import changes
+
+        ap = argparse.ArgumentParser(prog="vibecad changes", description="print which domains changed (for CI)")
+        ap.add_argument("--base")
+        ap.add_argument("--all", action="store_true")
+        a = ap.parse_args(argv[1:])
+        for k, v in changes.run(root, a.base, a.all).items():
+            print(f"{k}={'true' if v else 'false'}")
+        return 0
     if argv[0] == "setup":
         os.execv(str(root / ".vibecad" / "setup"), [str(root / ".vibecad" / "setup"), *argv[1:]])
     return 2

@@ -29,9 +29,12 @@ Needs change as the design grows: add a board or firmware later and run `.vibeca
 
   `./vibecad ci --base origin/main` runs what the Build workflow runs (checks, the builds that changed, outputs, all checks); the workflows contain no build logic of their own. Only the bot commit, the Pages preview and the PR comment need GitHub.
 - **CI:** every workflow first runs a small `env` job (`./vibecad ci-env`) that looks at `src/electrical/`. A project with a
-  board runs its jobs in KiCad's own image (`kicad/kicad:10.0.9-full`, pulled from Docker Hub; nothing of ours to publish);
-  a project without one runs on a plain runner. Either way the first step is `./vibecad setup --yes`, the same install as on
-  your machine, then the same `./vibecad` commands.
+  board runs its electrical job (and the final `build` job) in KiCad's own image (`kicad/kicad:10.0.9-full`, pulled from
+  Docker Hub; nothing of ours to publish); everything else runs on plain runners. The Build workflow has one job per
+  discipline: `electrical` (KiCad image), `mechanical` (after it, for the board STEP) and `firmware` (parallel, where its
+  `[firmware] install` can use curl, unzip and sudo), each starting with `./vibecad setup --yes --domain <discipline>`, the
+  same install as on your machine, so no job needs another's tools. They hand their generated files to `build` as
+  artifacts, which regenerates the rest, makes the preview and does the bot commit.
 - **No Docker locally:** there is no dev container. On Windows use WSL2 (then it is the Linux install), or run
   `docker run --rm -it -v "$PWD":/work -w /work kicad/kicad:10.0.9-full bash` and `./vibecad setup --yes --system-deps` inside.
 - **Claude Code / Codex cloud:** put `.vibecad/setup-cloud.sh` (it runs `.vibecad/setup --yes`) in the environment's setup

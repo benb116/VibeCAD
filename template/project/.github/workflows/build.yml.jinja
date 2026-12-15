@@ -5,9 +5,18 @@
 # PR holds everything that will land. Pushes to main, forks and manual runs are dry runs.
 # The "checks" job is the one status check to require in branch protection.
 #
-# One job ("build") runs in the dev container and does everything that needs it: what changed, the
-# builds, the bot commit, the check of that commit and the preview. The image is several GB, so it is
-# pulled once per run; the jobs around it (checks, publish-preview) run on plain runners.
+# One job per discipline, each in the environment it needs, so a tool one needs (KiCad, a firmware device
+# pack, build123d) is never required of the others:
+#   env         picks the electrical container and what changed (plain runner, standard library only)
+#   electrical  in KiCad's image (only when the project has a board): ERC, DRC, schematic, BOM, board STEP, renders
+#   mechanical  plain runner, after electrical (it fits the parts to the board STEP): build, fit checks, renders
+#   firmware    plain runner, in parallel with the others: host tests, target build, and the project's own
+#               `[firmware] install` (a device pack, a compiler), which has curl and unzip there
+#   build       publishes: merges the jobs' outputs, regenerates the rest, preview, bot commit, check of that
+#               commit. It runs in the KiCad image too (the requirements' ERC/DRC evidence and the pin check need
+#               kicad-cli), so that image is pulled twice per run.
+# The jobs hand their generated files over as artifacts. Each runs `./vibecad docs --domain D --adopt`, which records
+# in the output manifest that it built its outputs, so `build` only regenerates the small rest.
 
 name: Build
 
@@ -41,9 +50,109 @@ jobs:
       - id: e
         run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
 
-  build:
+  # What changed decides which of the discipline jobs below run.
+  changes:
     runs-on: ubuntu-24.04
-    needs: env
+    outputs:
+      kicad: ${{ steps.c.outputs.kicad }}
+      mech: ${{ steps.c.outputs.mech }}
+      firmware: ${{ steps.c.outputs.firmware }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: What changed
+        id: c
+        env:
+          ALL: ${{ inputs.all }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          base="$BASE"
+          if [ "${{ github.event_name }}" = pull_request ]; then base=$(git merge-base "$BASE" HEAD); fi
+          flag=""; [ "$ALL" = true ] && flag="--all"
+          ./vibecad changes --base "$base" $flag | tee -a "$GITHUB_OUTPUT"
+
+  electrical:
+    needs: [env, changes]
+    if: needs.env.outputs.kicad == 'true' && needs.changes.outputs.kicad == 'true'
+    runs-on: ubuntu-24.04
+    container: ${{ fromJSON(needs.env.outputs.container) }}
+    steps:
+      - name: Git for the checkout, in a bare container
+        run: command -v git >/dev/null || (apt-get update -q && apt-get install -y -q git ca-certificates)
+      - uses: actions/checkout@v5
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Free runner disk (the Android SDK, mounted by `ci-env`)
+        run: rm -rf /free/android/* || true
+      - name: Install the tools
+        run: ./vibecad setup --yes --system-deps --domain electrical
+      - name: Electrical (ERC, DRC, schematic, BOM, board STEP, renders)
+        run: |
+          mkdir -p build/electrical
+          ./vibecad electrical
+          ./vibecad docs --domain electrical --adopt
+          mkdir -p build/ci && cp .github/outputs-manifest.json build/ci/manifest-electrical.json
+          tar -cf build/ci/electrical.tar src/electrical/generated build/electrical
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ci-electrical
+          path: build/ci/
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  mechanical:
+    needs: [changes, electrical]
+    if: always() && needs.changes.result == 'success' && needs.changes.outputs.mech == 'true' && (needs.electrical.result == 'success' || needs.electrical.result == 'skipped')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: The board STEP from this run
+        if: needs.electrical.result == 'success'
+        uses: actions/download-artifact@v7
+        with:
+          name: ci-electrical
+          path: build/ci-in
+      - name: Unpack it
+        if: needs.electrical.result == 'success'
+        run: tar -xf build/ci-in/electrical.tar
+      - name: Install the tools
+        run: ./vibecad setup --yes --domain mechanical
+      - name: Mechanical (build, fit checks, renders)
+        run: |
+          mkdir -p src/mechanical/generated
+          ./vibecad mechanical --render
+          ./vibecad docs --domain mechanical --adopt
+          mkdir -p build/ci && cp .github/outputs-manifest.json build/ci/manifest-mechanical.json
+          tar -cf build/ci/mechanical.tar src/mechanical/generated
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ci-mechanical
+          path: build/ci/
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  firmware:
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # tags, for the version string (git describe)
+      # Runs the project's own `[firmware] install` (a device pack, a compiler) from src/firmware/. This runner has
+      # curl, unzip and sudo; add more to that command if the toolchain needs it.
+      - name: Install the tools
+        run: ./vibecad setup --yes --system-deps --domain firmware
+      - name: Firmware
+        run: ./vibecad firmware
+
+  build:
+    # Publishes the run: merges what the jobs above generated, regenerates the rest, the preview, the bot commit.
+    needs: [env, changes, electrical, mechanical, firmware]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-24.04
     container: ${{ fromJSON(needs.env.outputs.container) }}
     permissions:
       contents: write   # the bot commit (read-only for forks, which are dry runs anyway)
@@ -80,36 +189,23 @@ jobs:
       - name: Install the tools
         run: ./vibecad setup --yes${{ needs.env.outputs.container != 'null' && ' --system-deps' || '' }}
 
-      - name: What changed
-        id: c
-        env:
-          ALL: ${{ inputs.all }}
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+      - name: What the electrical and mechanical jobs generated
+        uses: actions/download-artifact@v7
+        with:
+          pattern: ci-*
+          path: build/ci-in
+      - name: Unpack it and fold in what the jobs recorded as built
         run: |
-          base="$BASE"
-          if [ "${{ github.event_name }}" = pull_request ]; then base=$(git merge-base "$BASE" HEAD); fi
-          flag=""; [ "$ALL" = true ] && flag="--all"
-          ./vibecad changes --base "$base" $flag | tee -a "$GITHUB_OUTPUT"
+          for t in build/ci-in/*/*.tar; do [ -e "$t" ] && tar -xf "$t"; done
+          if ls build/ci-in/*/manifest-*.json >/dev/null 2>&1; then ./vibecad docs --merge build/ci-in/*/manifest-*.json; fi
 
       - name: Fast checks (decision lint, KiCad vs params)
         run: ./vibecad check decisions kicad-params
 
-      - name: Electrical (ERC, DRC, schematic, BOM, board STEP, renders)
-        if: steps.c.outputs.kicad == 'true'
-        run: ./vibecad electrical
-
-      - name: Mechanical (build, fit checks, renders)
-        if: steps.c.outputs.mech == 'true'
-        run: ./vibecad mechanical --render
-
-      - name: Firmware
-        if: steps.c.outputs.firmware == 'true'
-        run: ./vibecad firmware
-
       - name: Regenerate documentation outputs that are stale
         run: ./vibecad docs
 
-      # Preview, from the outputs this run just built (before the bot reverts export noise). A failure
+      # Preview, from the outputs the jobs just built (before the bot reverts export noise). A failure
       # here does not fail the build: it is a review aid, not part of "checks".
       - name: Visual diff and viewer
         if: env.PREVIEW == 'true'
@@ -157,7 +253,7 @@ jobs:
   checks:
     # The single required status check. Skipped jobs count as passing. If the bot pushed, its
     # commit gets a "checks" status with this result: GitHub holds the run a bot push starts.
-    needs: [build]
+    needs: [changes, electrical, mechanical, firmware, build]
     if: always()
     runs-on: ubuntu-24.04
     permissions:

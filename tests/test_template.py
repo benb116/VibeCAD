@@ -247,7 +247,35 @@ def test_ci_env_picks_the_container_from_the_project(tmp_path, has_pcb):
     for w in (dst / ".github/workflows").glob("*.yml"):
         for name, job in yaml.safe_load(w.read_text())["jobs"].items():
             if "container" in job:
-                assert job["needs"] == "env" and "env" in yaml.safe_load(w.read_text())["jobs"], (w.name, name)
+                assert "env" in ([job["needs"]] if isinstance(job["needs"], str) else job["needs"]) and "env" in yaml.safe_load(w.read_text())["jobs"], (w.name, name)
+
+
+def test_build_workflow_has_a_job_per_discipline(tmp_path):
+    """The Build workflow splits by discipline: only electrical (and the final build job) use KiCad's image, firmware runs on a plain runner."""
+    import yaml
+    dst = render(tmp_path / "p", {"project_name": "Widget", "has_pcb": True})
+    jobs = yaml.safe_load((dst / ".github/workflows/build.yml").read_text())["jobs"]
+    assert {"env", "changes", "electrical", "mechanical", "firmware", "build", "checks"} <= set(jobs)
+    assert "container" in jobs["electrical"] and "container" not in jobs["mechanical"] and "container" not in jobs["firmware"]
+    assert "--domain firmware" in str(jobs["firmware"]["steps"]) and "--domain electrical" in str(jobs["electrical"]["steps"])
+    assert set(jobs["checks"]["needs"]) >= {"electrical", "mechanical", "firmware", "build"}
+
+
+def test_changes_runs_before_install_and_docs_merge_takes_the_jobs_entries(tmp_path):
+    import json
+    dst = render(tmp_path / "p", {"project_name": "Widget", "has_pcb": False})
+    r = subprocess.run(["python3", "-S", "./vibecad", "changes", "--all"], cwd=dst, capture_output=True, text=True)
+    assert r.returncode == 0 and "firmware=true" in r.stdout, r.stderr
+    import sys
+    sys.path.insert(0, str(dst / ".vibecad"))
+    from vibecad import outputs
+    man = dst / ".github" / "outputs-manifest.json"
+    man.write_text(json.dumps({"a": "1", "b": "1"}))
+    f1, f2 = tmp_path / "f1.json", tmp_path / "f2.json"
+    f1.write_text(json.dumps({"a": "2", "b": "1"}))
+    f2.write_text(json.dumps({"a": "1", "b": "3"}))
+    assert outputs.merge_manifests(dst, [f1, f2]) == ["a", "b"]
+    assert json.loads(man.read_text()) == {"a": "2", "b": "3"}
 
 
 def _without_heavy_deps(tmp_path):
