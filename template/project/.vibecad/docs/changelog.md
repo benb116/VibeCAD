@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Fix: a release now attaches the hand-assembly `ibom.html` (as `<project>-<tag>-hand-assembly-ibom.html`). `release package` only collected `.zip`, `.csv` and `MANIFEST.json` from each fab profile, so the interactive BOM was built but dropped. **Action needed**: none; `copier update` brings it. A release already published without it can be fixed by re-running the Release workflow on its tag.
+
 ## v0.2.9
 
 - Build workflow: the "Regenerate outputs" bot commit is always pushed with the workflow's own token, never `BOT_TOKEN` or the App token, and the "skip runs on the bot commit" logic of the `env` job is gone. A push by an App or PAT started a Build run on the bot commit, and the PR's concurrency group (cancel-in-progress) cancelled the run that was still checking that tree; with the workflow token no run starts, the same job runs `./vibecad check` on the pushed tree, and the `checks` job posts the `checks` status on it. `BOT_TOKEN` / the App still serve the Template update workflow. **Action needed**: `copier update` brings the workflow; if you edited `.github/workflows/build.yml`, re-apply your edits. If a ruleset blocks the workflow token from pushing to PR branches, allow it there.
