@@ -23,7 +23,7 @@ def test_renders_and_loads(tmp_path, name):
     assert cfg.firmware.toolchain == d.get("firmware_toolchain", "platformio")
     has_pcb = bool(d.get("add_board"))
     for f in ("AGENTS.md", "CLAUDE.md", ".claude/skills/release/SKILL.md", ".vibecad/skills/release/SKILL.md", ".vibecad/docs/agents.md", "README.md",
-              ".copier-answers.yml", ".github/workflows/build.yml", "src/system.toml", "vibecad", "docs/orders.toml", "docs/architecture.md",
+              ".copier-answers.yml", ".github/workflows/build.yml", "src/system.toml", "vibecad", "docs/orders/README.md", "docs/architecture.md",
               ".vibecad/docs/update.md", ".vibecad/docs/changelog.md", "src/mechanical/README.md", "src/firmware/README.md"):
         assert (dst / f).exists(), f
     for f in ("src/electrical/widget.kicad_pcb", "src/electrical/widget.kicad_sch", "src/electrical/README.md"):
@@ -94,14 +94,53 @@ def test_no_pcb_project_builds_and_checks_without_kicad(tmp_path):
     assert r.returncode == 0 and "No orders yet" in r.stdout
 
 
+def _orders(dst, index, **files):
+    d = dst / "docs/orders"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "index.csv").write_text(index)
+    for n, t in files.items():
+        (d / n).write_text(t)
+
+
+HDR = "id,vendor,status,description,ordered,expected,delivered,tracking,order_ref,release,shipping_usd,tax_usd,total_usd,file\n"
+
+
 def test_orders_lint(tmp_path):
     dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
-    (dst / "docs/orders.toml").write_text(
-        '[[order]]\nid = "O1"\nvendor = "jlcpcb"\nstatus = "shipped"\ntotal_usd = 12.5\n'
-        '[[order]]\nid = "O1"\nvendor = "x"\nstatus = "lost"\n')
+    _orders(dst, HDR + "O1,jlcpcb,shipped,,,,,,,,,,12.5,\nO1,x,lost,,,,,,,,,,,gone.csv\nO2,x,planned\n")
     r = sh(dst, "check", "orders")
     assert r.returncode == 1
-    assert "needs an `ordered` date" in r.stdout and "duplicate id" in r.stdout and "status 'lost'" in r.stdout
+    for msg in ("needs an `ordered` date", "duplicate id", "status 'lost'", "file 'gone.csv' is not in docs/orders/"):
+        assert msg in r.stdout, msg
+
+
+def test_orders_files_totals_and_orphans(tmp_path):
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    _orders(dst, HDR + "O1,jlcpcb,delivered,boards,2026-01-15,,2026-01-29,,,,6,0,,\nO2,mcmaster,ordered,screws,2026-02-01,,,,,,,,99,\nO3,x,planned,,,,,,,,,,,note.txt\n",
+            **{"O1-boards.csv": "mpn,qty,unit_usd\nATTINY1616,5,1.00\n", "O2-screws.csv": "item,qty,unit_usd\nM2,10,0.50\n",
+               "note.txt": "anything", "stray.pdf": "x"})
+    r = sh(dst, "check", "orders")
+    assert r.returncode == 0, r.stdout
+    assert "but total_usd is 99.00" in r.stdout and "stray.pdf belongs to no order" in r.stdout
+    t = sh(dst, "orders").stdout
+    assert "$11.00" in t and "O1-boards.csv" in t   # O1 total computed: 5 x 1.00 + 6; O2 spend uses its stated 99
+    assert "Spent on placed orders: $110.00" in t
+
+
+def test_orders_legacy_file_warns_and_migrates(tmp_path):
+    import pathlib
+    from vibecad import orders
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    old = tmp_path / "orders.toml"
+    old.write_text('[[order]]\nid = "O1"\nvendor = "jlcpcb"\nstatus = "ordered"\nwhat = "5x board"\ntotal_usd = 18.4\nordered = "2026-01-15"\n'
+                   '[[order]]\nid = "O2"\nvendor = "mcmaster"\nstatus = "planned"\nwhat = "screws"\nnotes = "later"\n')
+    assert orders.migrate_legacy(old, dst) == 2
+    rows, findings = orders.load(dst)
+    assert [(o.id, o.total_usd, o.description) for o in rows] == [("O1", 18.4, "5x board"), ("O2", None, "screws (later)")]
+    assert not [f for f in findings if f.severity == "error"]
+    assert orders.migrate_legacy(old, dst) == 0   # never overwrites an index
+    (dst / "docs/orders.toml").write_text("# stub")
+    assert "no longer read" in sh(dst, "check", "orders").stdout
 
 
 def test_add_board_later(tmp_path):
@@ -444,3 +483,51 @@ def test_update_from_before_add_board_keeps_the_projects_board(tmp_path):
     cfg = config.load(proj)
     assert cfg.electrical.tool == "kicad" and cfg.electrical.board_house == "oshpark"
     assert not (proj / ".vibecad-update-keep").exists()
+
+
+def test_update_converts_orders_toml_to_index_csv(tmp_path):
+    """v0.2.9 replaced docs/orders.toml by docs/orders/index.csv; the _migrations in copier.yml carry the entries over."""
+    import shutil
+    from conftest import REPO
+    from copier import run_copy, run_update
+
+    def git(*a, cwd):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True, capture_output=True)
+
+    tpl = tmp_path / "tpl"
+    tpl.mkdir()
+    git("init", "-q", "-b", "main", cwd=tpl)
+
+    def load(from_git):
+        for p in tpl.iterdir():
+            if p.name != ".git":
+                shutil.rmtree(p) if p.is_dir() else p.unlink()
+        if from_git:   # the committed template: still has docs/orders.toml
+            subprocess.run(f"git archive HEAD | tar -x -C {tpl}", shell=True, cwd=REPO, check=True)
+        else:          # the working tree
+            for n in ("copier.yml", "template", "migrations"):
+                s = REPO / n
+                shutil.copytree(s, tpl / n) if s.is_dir() else shutil.copy(s, tpl / n)
+        git("add", "-A", cwd=tpl)
+
+    load(True)
+    if not (tpl / "template/project/docs/orders.toml").exists() and subprocess.run(
+            ["git", "cat-file", "-e", "HEAD:template/project/docs/orders.toml"], cwd=REPO).returncode != 0:
+        pytest.skip("HEAD already has the orders folder")
+    git("commit", "-q", "-m", "old", cwd=tpl)
+    git("tag", "v0.2.8", cwd=tpl)
+    proj = tmp_path / "proj"
+    run_copy(str(tpl), str(proj), data={"project_name": "Widget"}, defaults=True, unsafe=True, vcs_ref="v0.2.8", quiet=True)
+    (proj / "docs/orders.toml").write_text('[[order]]\nid = "O1"\nvendor = "jlcpcb"\nstatus = "ordered"\nwhat = "5x board"\n'
+                                           'total_usd = 18.4\nordered = "2026-01-15"\n')
+    git("init", "-q", "-b", "main", cwd=proj)
+    git("add", "-A", cwd=proj)
+    git("commit", "-q", "-m", "init", cwd=proj)
+    load(False)
+    git("commit", "-q", "-m", "new", cwd=tpl)
+    git("tag", "v0.2.9", cwd=tpl)
+    run_update(str(proj), defaults=True, unsafe=True, overwrite=True, vcs_ref="v0.2.9", quiet=True, skip_answered=True)
+
+    assert not (proj / "docs/orders.toml").exists() and not (proj / ".vibecad-update-keep").exists()
+    r = sh(proj, "orders")
+    assert r.returncode == 0 and "O1" in r.stdout and "$18.40" in r.stdout, r.stdout + r.stderr

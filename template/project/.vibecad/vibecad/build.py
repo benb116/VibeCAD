@@ -215,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
     bs.add_argument("--check", action="store_true", help="only report whether the board is in sync (nothing is written)")
     ab = sub.add_parser("add-board", help="add the blank KiCad project (src/electrical/) once the design needs a custom board")
     ab.add_argument("--house", help="PCB fab house to start with (sets [electrical] board_house): jlcpcb | pcbway | oshpark")
-    sub.add_parser("orders", help="orders and shipments from docs/orders.toml: status table and spend")
+    sub.add_parser("orders", help="orders and shipments from docs/orders/index.csv: status table and spend")
     sub.add_parser("rules", help="write src/electrical/<project>.kicad_dru and docs/vendors/capabilities.md from .vibecad/capabilities/*.toml")
     sub.add_parser("bom-refresh", help="look up stock, price and lifecycle at the configured distributors (needs network; keys per docs/vendors/sourcing.md)")
     pi = sub.add_parser("part-import", help="import symbol, footprint and 3D model into src/electrical/lib by LCSC number")

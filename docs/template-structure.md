@@ -97,7 +97,8 @@ my-widget/
     vendors/                guides for the chosen board house, print service, distributors
     bench/                  physical test results as reference: YYYY-MM-DD-topic.md + photos/data
     next-steps.md           open questions and to-do
-    budget.toml, orders.toml
+    budget.toml
+    orders/                 index.csv (one row per order) and each order's own file
 
   build/                    fab outputs and everything else generated, git-ignored (build/mechanical, build/firmware, build/fab, ...)
   vendor/                   optional: other repos as git submodules, pinned to release tags
