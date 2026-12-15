@@ -98,7 +98,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           pipx install copier >/dev/null
           git switch -C template-update
-          copier update --defaults --vcs-ref "$TO" . || { echo "::error::copier update failed"; exit 1; }
+          # --skip-answered: every saved answer that is still valid is kept and not asked again. --defaults: with no terminal,
+          # whatever Copier would still ask (a new question, or a saved answer the new template no longer accepts) takes the
+          # template's default; answers_diff.py lists those for the PR body.
+          copier update --skip-answered --defaults --vcs-ref "$TO" . || { echo "::error::copier update failed"; exit 1; }
+          { python3 .vibecad/answers_diff.py --markdown || echo "_Could not compare the answers._"; } > answers.md   # a target older than v0.3.1 has no script
           if grep -rlE '^(<<<<<<<|>>>>>>>) ' . --exclude-dir=.git --exclude-dir=generated -I > conflicts.txt 2>/dev/null; then :; fi
           find . -name '*.rej' -not -path './.git/*' >> conflicts.txt
           echo "conflicts=$(wc -l < conflicts.txt | tr -d ' ')" >> "$GITHUB_OUTPUT"
@@ -120,7 +124,7 @@ jobs:
                   out.append(f"### {head}\n{body.strip()}\n")
           print("\n".join(out) or "_No changelog entries between these versions._")
           PY
-          git add -A -- . ':!conflicts.txt' ':!notes.md'
+          git add -A -- . ':!conflicts.txt' ':!notes.md' ':!answers.md'
           if git diff --cached --quiet; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
           git commit -q -m "Update template $FROM -> $TO"
@@ -154,9 +158,11 @@ jobs:
               echo "> **Note:** opened with the workflow's own token, so CI does not start on this PR by itself. Push a commit to the branch (or set \`BOT_TOKEN\`, see README) to run it."
               echo
             fi
+            echo "## Setup answers"; echo
+            cat answers.md; echo
             echo "## Changelog"; echo
             cat notes.md; echo
-            echo "Check \`action needed\` entries above before merging."
+            echo "Check the setup answers above (a changed answer is a decision) and the \`action needed\` changelog entries before merging."
           } > body.md
           num=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY%%/*}:template-update" --jq '.[0].number // empty')
           if [ -n "$num" ]; then

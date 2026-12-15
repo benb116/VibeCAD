@@ -122,8 +122,8 @@ def main() -> int:
                 readme.write_text(f"# {disc.capitalize()}\n\n{text}\n" + (f"\n## Notes\n\n{old}\n" if old else ""))
         remove(ov)
 
-    print("\nNext: review `git status`, commit, then `copier update --defaults --vcs-ref v0.2.0`"
-          " (it asks which coding agents you use), `./vibecad agents`, `./vibecad check`.")
+    print("\nNext: review `git status`, commit, then `copier update --skip-answered --vcs-ref v0.2.0`"
+          " (it asks only which coding agents you use), `./vibecad agents`, `./vibecad check`.")
     print("Scripts or docs of your own that mention tools/build or tools/status now say ./vibecad (and ./vibecad status).")
     return 0
 

@@ -16,8 +16,8 @@ Human version, with the reasoning: `.vibecad/docs/update.md`. This is the proced
 
 **Run it.**
 1. `git switch -c template-update-<version>`.
-2. `copier update --defaults --vcs-ref <tag>` (`--defaults` keeps every existing answer without asking). To change an answer at the same time: `-d board_house=<value>` (any question) or answer the prompts by leaving off `--defaults`. Use `--pretend` first if the engineer wants a dry run.
-3. Do not edit `.copier-answers.yml` by hand; Copier owns it.
+2. `copier update --skip-answered --defaults --vcs-ref <tag>`. `--skip-answered` (`-A`) keeps every saved answer in `.copier-answers.yml` that is still valid and does not ask it again; `--defaults` stops Copier from prompting (you have no terminal), so what it would still ask takes the template's default: a new question, or a saved answer the new template no longer accepts (a choice was removed or renamed; Copier drops it, it is not kept). Use `--pretend` first if the engineer wants a dry run.
+3. `python3 .vibecad/answers_diff.py` lists exactly those: **changed** (a saved answer replaced), **added** (new question), **removed**. Show them to the engineer, with the template's default for each, and ask only about those. If one should be different, `git restore . && git clean -fd` (back to the clean branch) and run step 2 again with `-d question=value` for each (several `-d` are fine). Never answer them by editing `.copier-answers.yml`. If the engineer is at a terminal, `copier update --skip-answered --vcs-ref <tag>` (no `--defaults`) asks the same questions, and only those, interactively. Nothing in the list: the update asked nothing.
 
 **Resolve conflicts.** Conflicts are inline markers (`<<<<<<<` / `>>>>>>>`) in files both sides changed; `git status` shows them as `UU`. Find them with `grep -rln '^<<<<<<<' . --exclude-dir=.git`.
 - Files the engineer owns (`project.toml`, `src/system.toml`, `docs/requirements.md`, `docs/architecture.md`, `docs/decisions/*`, the KiCad files, `src/mechanical/`, `src/firmware/`): keep their content, take only new keys, sections or headings from the template. Never drop their values.
@@ -34,7 +34,7 @@ When unsure which side wins, ask the engineer one question with the two versions
 
 **Commit and PR.**
 1. One commit: `Update template v<old> -> v<new>`; conflict resolutions explained in the body.
-2. PR title the same. Body: the changelog entries, conflicts and how you resolved each, answers changed, anything the engineer must do by hand (new secrets, new branch-protection check names).
+2. PR title the same. Body: the changelog entries, conflicts and how you resolved each, answers changed or added (the `answers_diff.py` output), anything the engineer must do by hand (new secrets, new branch-protection check names).
 3. Do not hand-edit `src/*/generated/` in the PR.
 
 **Verify CI.** The Build workflow's bot pushes a `Regenerate outputs for <sha>` commit to the PR branch. It is pushed with the workflow token, which starts no run, so the original run checks that tree and posts the `checks` status on the bot commit itself. So:

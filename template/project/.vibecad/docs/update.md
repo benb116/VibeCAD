@@ -4,7 +4,7 @@ This project was made from the VibeCAD template. The version it came from is `_c
 
 ## Automatic update PR
 
-The `Template update` workflow (`.github/workflows/template-update.yml`) runs on Mondays and from the Actions tab ("Run workflow", optionally with a tag). If the VibeCAD repository has a newer `vX.Y.Z` tag than `_commit`, it runs `copier update --defaults --vcs-ref <tag>` on the branch `template-update` and opens one PR (`Update template v<old> -> v<new>`; later runs refresh the same PR) whose body has the changelog entries between the two versions.
+The `Template update` workflow (`.github/workflows/template-update.yml`) runs on Mondays and from the Actions tab ("Run workflow", optionally with a tag). If the VibeCAD repository has a newer `vX.Y.Z` tag than `_commit`, it runs `copier update --skip-answered --defaults --vcs-ref <tag>` on the branch `template-update` and opens one PR (`Update template v<old> -> v<new>`; later runs refresh the same PR) whose body lists the setup answers that changed or are new (see "Setup questions" below) and the changelog entries between the two versions.
 
 - **Conflicts** are committed as inline markers, listed in the PR body, and the PR is a draft. Tell Claude "update the template" (skill `template-update`, it picks up the existing branch) or follow the steps below, then mark the PR ready.
 - **One-time setting:** Settings > Actions > General > "Allow GitHub Actions to create pull requests".
@@ -26,11 +26,24 @@ v0.2.0 moved the design into `src/` and the template's files into `.vibecad/`. `
 curl -fsSL https://raw.githubusercontent.com/benb116/VibeCAD/v0.2.0/migrations/0.2.0-layout.py -o /tmp/migrate.py   # or copy it from a VibeCAD checkout
 python3 /tmp/migrate.py            # git mv's your sources into src/ and the generated files into src/<discipline>/generated/; prints what it did
 git commit -am "Move to the src/ layout"
-copier update --defaults --vcs-ref v0.2.0      # asks agent_harnesses (which agents you use)
+copier update --skip-answered --vcs-ref v0.2.0      # asks only agent_harnesses (which agents you use), the one question that is new
 ./vibecad agents && ./vibecad check
 ```
 
 The script touches only your files: `electrical/`, `mechanical/`, `firmware/` into `src/` and `params/system.toml` into `src/system.toml`, `generated/` into `src/electrical/generated/` and `src/mechanical/generated/`, `docs/overview/` into `docs/architecture.md` and the `src/<discipline>/README.md` files. The template's own files (`tools/`, `.agents/skills/`, `.claude/skills/`, the agent files, `docs/template/`, `scripts/`) are left for `copier update` to replace; delete any that remain afterwards (`git rm -r tools docs/template scripts`). Note any scripts or docs of your own that mention `tools/build`: the command is now `./vibecad`.
+
+## Setup questions: not asked twice
+
+`.copier-answers.yml` holds your answers to the questions from `copier copy`. `copier update` without a flag asks all of them again (your answer is the default, so Enter keeps it). Use **`--skip-answered`** (`-A`) instead:
+
+| Saved answer | `-A` | `-A --defaults` (no terminal) |
+|---|---|---|
+| still valid in the new template | kept, not asked | kept |
+| the new template removed or renamed that choice, or its validation fails | **asked again** (Copier drops the saved answer first) | **replaced by the template's default, silently** |
+| a question the template added | asked | template default |
+| a question the template dropped | not asked, removed from the file | same |
+
+So `-A` never asks what has not changed. The only risk is the unattended form: a replaced answer (for example a multi-select that loses one entry) is not announced by Copier. `python3 .vibecad/answers_diff.py` (standard library only) compares `.copier-answers.yml` with git's last commit and lists every answer that changed, was added or was removed; the update workflow puts it in the PR body. If one is wrong, redo the update with `-d question=value`. Checked against Copier 9.19.1 (what `requirements-dev.txt` pins).
 
 ## What an update does
 
@@ -40,7 +53,7 @@ Copier regenerates the old template version and the new one from your recorded a
 
 1. **Read the changelog** for the versions between yours and the target ([`changelog.md`](changelog.md) after the update, or upstream before it). Look for entries marked **action needed**.
 2. **Clean tree, new branch from up-to-date `main`:** `git switch -c template-update-<version>`.
-3. **Run it:** `copier update --defaults --vcs-ref <tag>`. `--defaults` keeps your answers. To change one at the same time, add `-d question=value` (new defaults for old questions are *not* applied automatically: your recorded answer wins). `--pretend` shows the plan without writing.
+3. **Run it:** `copier update --skip-answered --vcs-ref <tag>`. Your saved answers are kept and not asked again; Copier asks only the questions that are new or whose saved answer the new template no longer accepts. In a script or an agent session (no terminal) add `--defaults`: those few questions then take the template's default, and `python3 .vibecad/answers_diff.py` lists which. To set an answer yourself, add `-d question=value` (a new default for an old question is *not* applied: your saved answer wins). `--pretend` shows the plan without writing. See "Setup questions" below.
 4. **Resolve conflicts.** Files with `<<<<<<<` markers (`git status` shows `UU`). Rule of thumb:
    - Files that are yours (`project.toml`, `src/system.toml`, `docs/requirements.md`, decisions, KiCad, `src/mechanical/`, `src/firmware/`): keep your content, take any new keys or sections.
    - Files that are the template's (`.vibecad/`, `vibecad`, `.github/`, `docs/vendors/`; `.claude/`, `.agents/skills/`, `CLAUDE.md`, `.mcp.json`, `.codex/`, `.gemini/` are generated by `./vibecad agents`): take the template's version, unless you changed it on purpose (look for a decision record; if there is none, you probably should not have).
@@ -69,5 +82,5 @@ Do not push empty commits or close and reopen the PR to retrigger. Pull the bot 
 - **The template itself is wrong or confusing:** tell Claude "send template feedback"; the `template-feedback` skill drafts an issue on benb116/VibeCAD for you to approve.
 - **You resolved something badly:** nothing is merged yet. `git switch main && git branch -D template-update-<version>` and start over.
 - **Update after a long gap:** do it in one go; Copier handles several versions at once. If the diff is too large to review, step through intermediate tags (`--vcs-ref` each in turn, one PR per step).
-- **Changing a choice** (print service, distributors): `copier update -d print_service=jlc3dp`, plus a decision record saying why. The board house is a `project.toml` value (`[electrical] board_house`), not a question: edit it there and run `./vibecad rules`.
+- **Changing a choice** (print service, distributors): `copier update --skip-answered -d print_service=jlc3dp`, plus a decision record saying why. The board house is a `project.toml` value (`[electrical] board_house`), not a question: edit it there and run `./vibecad rules`.
 - **Project from a template that predates `.copier-answers.yml`:** not updatable; re-create answers by `copier copy` into a scratch folder and diff by hand.
