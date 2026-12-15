@@ -5,7 +5,7 @@ checks named here and reports pass, fail, manual or open for each (CI adds that 
 
 "Verified by" is a comma-separated list of:
 
-- a check: `kicad-params`, `pins`, `fit`, `decisions`, `bom`, `board-rules`, `printability`, `features`, `erc`, `drc`, `firmware` (host tests)
+- a check: `kicad-params`, `pins`, `fit`, `decisions`, `bom`, `board-rules`, `printability`, `features`, `erc`, `drc`, `firmware` (host tests), or one of your own checks from `{% raw %}[[checks.project]]{% endraw %}` in `project.toml`
 - `budget:mass` or `budget:cost` (targets and model in `docs/budget.toml`)
 - `bench:<file>`, a note in `docs/bench/` (manual evidence)
 - `manual` (a person signs it off, no evidence yet), or leave it empty (nothing covers it yet: shows as open)
