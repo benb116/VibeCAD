@@ -101,8 +101,6 @@ jobs:
         run: command -v git >/dev/null || (apt-get update -q && apt-get install -y -q git ca-certificates)
       - uses: actions/checkout@v5
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Free runner disk (the Android SDK, mounted by `ci-env`)
-        run: rm -rf /free/android/* || true
       - name: Install the tools
         run: ./vibecad setup --yes --system-deps --domain electrical
       - name: Electrical (ERC, DRC, schematic, BOM, board STEP, renders)
