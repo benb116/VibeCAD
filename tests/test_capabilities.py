@@ -138,3 +138,12 @@ def test_bom_upload_checks(tmp_path):
     _write(f, header, [["2", "DK-1", "MPN1", "10k", "R1,R2"]])
     out = bomupload.check(tmp_path, step, f)
     assert out and "add up to 2" in out[0].message and out[0].severity == "warning"
+
+
+def test_jlcpcb_copper_to_edge_matches_published_routed_limit():
+    # Issue #20: the live page asks 0.2 mm from routed edges (0.4 mm only for V-cut); 0.3 was too strict.
+    cap = capabilities.load("jlcpcb")
+    for c in cap.classes:
+        assert c.min_copper_to_edge_mm == 0.2
+        assert c.min_board_mm == [3, 3] or tuple(c.min_board_mm) == (3, 3)
+    assert "edge_clearance (min 0.2mm)" in capabilities.kicad_dru(cap, cap.classes[0])
