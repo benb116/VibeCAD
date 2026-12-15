@@ -76,7 +76,7 @@ my-widget/
       parts/                one file per part: *.py (build123d) and/or *.FCStd (FreeCAD), each with a design-intent note
       assemblies/           top-level and sub-assemblies
       purchased/            vendor STEP files (screws, connectors, motors), with source URLs
-      checks/               fit, clearance, interference, min wall, mass budget
+      checks/               fit, clearance, interference, min wall, mass budget (and any scripts of your own, see below)
       generated/            committed renders of each part and assembly (tool output, rebuilt by CI's bot)
     electrical/
       README.md             how the electronics work and meet the others
@@ -133,6 +133,10 @@ my-widget/
 Why `src/` and `.vibecad/`: an engineer opening the repo sees their design (`src/`), their reasoning (`docs/`) and one command (`./vibecad`), not the tooling. Everything that the template replaces on `copier update` lives in `.vibecad/`, so an update diff is one folder (marked `linguist-vendored` so GitHub collapses it) and a project that has not touched it never conflicts. `src/<discipline>/README.md` replaces a separate overview folder: the explanation of a subsystem sits next to its source.
 
 Paths are not hardcoded across the tooling: `vibecad/layout.py` is the one module that knows them, and it still resolves a project in the old layout (disciplines at the top level), which lets `./vibecad diff` compare against a base from before the move.
+
+## Project checks
+
+Checks the template cannot know about (a stability test, a balance calculation) are scripts in the project plus `[[checks.project]]` entries in `project.toml`: `name` (the id), `run` (a shell command, run from the project root), and optionally `inputs` (path globs) and `description`. They run with the tooling's Python (build123d, `import params`, `src/mechanical/` importable) and `VIBECAD_ROOT` set; exit code 0 passes, and the output is shown in the report. `./vibecad check` (and `ci`, `all`) runs them after the built-ins, `./vibecad check <name>` runs one, and `docs/requirements.md` cites `<name>` in "Verified by" like a built-in. A name that clashes with a built-in check is refused. In `./vibecad ci --base REF` a check with `inputs` runs only if a changed file matches (or the tooling or `project.toml` changed); without `inputs` it always runs. Extra Python packages the checks import go in `src/requirements.txt` (optional); `.vibecad/setup` installs it into the project `.venv` after `.vibecad/requirements.txt`, and skips it when absent.
 
 ## Agents
 

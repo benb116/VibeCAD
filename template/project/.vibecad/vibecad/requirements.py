@@ -1,7 +1,8 @@
 """Requirements traceability: docs/requirements.md -> the checks, budgets and bench notes that cover each one.
 
 The table's third column, "Verified by", is a comma-separated list of evidence:
-  * a check by name: kicad-params, pins, fit, decisions, bom, board-rules, printability, features, erc, drc, firmware
+  * a check by name: kicad-params, pins, fit, decisions, bom, board-rules, printability, features, erc, drc, firmware,
+    or one of the project's own (`[[checks.project]]` in project.toml)
   * `budget:mass` or `budget:cost` (docs/budget.toml)
   * `bench:<file>` a note in docs/bench/ (manual evidence)
   * `manual` (a human signs it off; no evidence yet)
@@ -17,6 +18,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import budget as budget_mod
+from . import projectchecks
 from .config import Config
 from .report import Finding
 
@@ -63,12 +65,13 @@ def parse(root: Path) -> list[Requirement]:
 
 
 def token_problem(root: Path, tok: str) -> str | None:
-    if tok in CHECK_TOKENS or tok == "manual" or tok in ("budget:mass", "budget:cost"):
+    own = projectchecks.names(root)
+    if tok in CHECK_TOKENS or tok in own or tok == "manual" or tok in ("budget:mass", "budget:cost"):
         return None
     if tok.startswith("bench:"):
         rel = tok[len("bench:"):]
         return None if (root / "docs" / "bench" / rel).is_file() else f"bench note docs/bench/{rel} does not exist"
-    return (f"unknown evidence {tok!r}; use a check ({', '.join(CHECK_TOKENS)}), budget:mass, budget:cost, "
+    return (f"unknown evidence {tok!r}; use a check ({', '.join((*CHECK_TOKENS, *own))}), budget:mass, budget:cost, "
             "bench:<file in docs/bench>, manual, or leave it empty")
 
 
@@ -104,7 +107,7 @@ def evaluate(root: Path, cfg: Config, run_check: Callable[[str], list[Finding]],
             if b.status == "unknown":
                 return "open", f"{b.key} budget not computed: {b.note or 'no target'}"
             return b.status, f"{b.key} {b.total:.1f} of {b.target:g} {b.unit}"
-        if tok not in CHECK_TOKENS:
+        if token_problem(root, tok):
             return "open", token_problem(root, tok) or tok
         if tok not in cache:
             try:
