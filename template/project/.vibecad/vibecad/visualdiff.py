@@ -632,16 +632,50 @@ def _png(img: np.ndarray) -> bytes:
     return buf.getvalue()
 
 
+def live_renders(root: Path, log=print) -> tuple[bytes, bytes] | None:
+    """(board top PNG, schematic PDF) rendered now from the working tree, when its KiCad files have uncommitted edits:
+    the committed renders are the bot's and lag behind them (`./vibecad watch`). None when the files are
+    committed (the committed renders are right and keep the base and head renders from the same KiCad) or when
+    kicad-cli is missing or fails."""
+    from . import electrical
+
+    ed = layout.electrical(root)
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", str(ed.relative_to(root))], cwd=root,
+                           capture_output=True, text=True).stdout
+    if not any(line[3:].strip().strip('"').endswith((".kicad_pcb", ".kicad_sch")) for line in dirty.splitlines()):
+        return None
+    try:
+        sch, pcb = electrical.project_files(root)
+        exe = electrical.kicad_cli()
+        tmp = root / "build" / "diff-live"
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        run = lambda *a: subprocess.run([*exe, *a], capture_output=True, text=True, check=True)  # noqa: E731
+        run("pcb", "render", "--side", "top", "--quality", "basic", "--width", "1000", "--height", "1000",
+            "-o", str(tmp / "board_top.png"), str(pcb))
+        run("sch", "export", "pdf", "-o", str(tmp / "schematic.pdf"), str(sch))
+        return (tmp / "board_top.png").read_bytes(), (tmp / "schematic.pdf").read_bytes()
+    except (Exception, SystemExit) as e:  # noqa: BLE001  a missing or failing kicad-cli must not break the diff
+        log(f"diff: could not render the uncommitted KiCad files ({e}); using the committed renders")
+        return None
+
+
 def ecad_view(root: Path, base_ref: str, changes: list, base_files: dict[str, bytes]) -> dict | None:
     """What the viewer's Changes mode for Board and Schematic needs: the base's KiCad files (shown with KiCanvas
     as "Before"), the semantic changes, and the pixel diffs of the committed renders at full size (name -> PNG)."""
     images: dict[str, bytes] = {}
-    pcb = _pcb_candidate(root, base_ref)
-    if pcb:
-        images["diff-board.png"] = _png(pixel_diff(pcb[1], pcb[2], "render")[0])
-    old, f = show(root, base_ref, SCHEMATIC_PDF), root / SCHEMATIC_PDF[0]
-    if old and f.exists():
-        b, a = pdf_pages(old, 2.0), pdf_pages(f.read_bytes(), 2.0)
+    live = live_renders(root) if changes else None
+    old_png, old_pdf = show(root, base_ref, PCB_IMAGE), show(root, base_ref, SCHEMATIC_PDF)
+    f_png, f_pdf = root / PCB_IMAGE[0], root / SCHEMATIC_PDF[0]
+    new_png = live[0] if live else f_png.read_bytes() if f_png.exists() else None
+    new_pdf = live[1] if live else f_pdf.read_bytes() if f_pdf.exists() else None
+    if old_png and new_png:
+        before, after = _rgb(old_png), _rgb(new_png)
+        third, share = pixel_diff(before, after, "render")
+        if share > 0:
+            images["diff-board.png"] = _png(third)
+    if old_pdf and new_pdf:
+        b, a = pdf_pages(old_pdf, 2.0), pdf_pages(new_pdf, 2.0)
         blank = np.full((10, 10, 3), 255, dtype=np.uint8)
         for i in range(max(len(a), len(b))):
             before, after = (b[i] if i < len(b) else blank), (a[i] if i < len(a) else blank)

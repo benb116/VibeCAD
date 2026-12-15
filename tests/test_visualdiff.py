@@ -590,3 +590,22 @@ def test_board_tab_before_after_and_changes_in_a_browser(proj):
             b.close()
     finally:
         srv.shutdown()
+
+
+def test_uncommitted_kicad_edits_are_rendered_live_for_the_changes_image(proj, monkeypatch, tmp_path):
+    """`vibecad watch` builds from the working tree: the committed renders lag, so the pixel diff renders them."""
+    sys.path.insert(0, str(proj / ".vibecad"))
+    from vibecad import electrical, visualdiff
+
+    fake = tmp_path / "kicad-cli"
+    fake.write_text('#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done\nprintf x > "$out"\n')
+    fake.chmod(0o755)
+    monkeypatch.setattr(electrical, "kicad_cli", lambda: [str(fake)])
+    monkeypatch.setattr(electrical, "project_files", lambda root: (root / "a.kicad_sch", root / "a.kicad_pcb"))
+    assert visualdiff.live_renders(proj) is None                      # committed: the committed renders are right
+    pcb = proj / "src/electrical/widget.kicad_pcb"
+    pcb.write_text(pcb.read_text().replace("(at 103.5 103.5)", "(at 104.5 103.5)", 1))
+    assert visualdiff.live_renders(proj) == (b"x", b"x")              # uncommitted: rendered now
+    monkeypatch.setattr(electrical, "kicad_cli", lambda: ["/nonexistent/kicad-cli"])
+    logged = []
+    assert visualdiff.live_renders(proj, log=logged.append) is None and "could not render" in logged[0]
