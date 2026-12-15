@@ -35,7 +35,7 @@ assembly = "hand"               # hand | jlcpcb-pcba | pcbway-assembly
 toolchain = "platformio"        # platformio | avr-gcc | make | custom | none
 
 [sourcing]
-distributors = ["digikey", "lcsc"]   # digikey | mouser | lcsc | adafruit | amazon | mcmaster | misumi (the last four are link-only: order lists, no lookups)
+distributors = ["digikey", "lcsc"]   # digikey | mouser | octopart | lcsc | adafruit | amazon | mcmaster | misumi (the last four are link-only: order lists, no lookups)
 print_service = "jlc3dp"             # jlc3dp | craftcloud | home-fdm | ...
 cost_target_usd = 25
 

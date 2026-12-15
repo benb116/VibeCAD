@@ -1,7 +1,7 @@
 """Distributor lookups by manufacturer part number (MPN). Stdlib only; HTTP is injectable for tests.
 
 LCSC/JLCPCB uses the keyless community jlcsearch API (https://docs.tscircuit.com/web-apis/jlcsearch-api).
-DigiKey (Product Information v4) and Mouser (Search API) need your own API keys in the environment:
+DigiKey (Product Information v4), Mouser (Search API) and Octopart (Nexar GraphQL) need your own API keys in the environment:
 see docs/vendors/sourcing.md. A provider without credentials is skipped with a warning, never a failure.
 """
 from __future__ import annotations
@@ -167,9 +167,56 @@ class Mouser(Provider):
         return out
 
 
+class Octopart(Provider):
+    """Octopart through the Nexar GraphQL API (client-credentials OAuth): one lookup, offers from many sellers.
+
+    NEXAR_CLIENT_ID / NEXAR_CLIENT_SECRET. `NEXAR_API_URL` and `NEXAR_TOKEN_URL` override the endpoints.
+    Each seller's offer becomes an `Offer` named `octopart:<seller>`. Written from Nexar's public docs and not
+    run against the live API: check a first lookup by hand (`./vibecad part-search MPN`).
+    """
+
+    name = "octopart"
+    QUERY = (
+        "query($q: String!) { supSearchMpn(q: $q, limit: 5) { results { part { mpn manufacturer { name } "
+        "specs { attribute { shortname } displayValue } "
+        "sellers(authorizedOnly: true) { company { name } offers { sku inventoryLevel clickUrl "
+        "prices { quantity price currency } } } } } } }"
+    )
+
+    def lookup(self, mpn, qty):
+        cid, secret = self._need("NEXAR_CLIENT_ID", "NEXAR_CLIENT_SECRET")
+        tok = self.http("POST", self.env.get("NEXAR_TOKEN_URL", "https://identity.nexar.com/connect/token"),
+                        {"Content-Type": "application/x-www-form-urlencoded"},
+                        urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": cid,
+                                                "client_secret": secret, "scope": "supply.domain"}))
+        if not tok.get("access_token"):
+            raise SourcingError("octopart: no access token from Nexar (check NEXAR_CLIENT_ID / NEXAR_CLIENT_SECRET)")
+        data = self.http("POST", self.env.get("NEXAR_API_URL", "https://api.nexar.com/graphql"),
+                         {"Authorization": f"Bearer {tok['access_token']}"},
+                         {"query": self.QUERY, "variables": {"q": mpn}})
+        if data.get("errors"):
+            raise SourcingError(f"octopart: {data['errors'][0].get('message', data['errors'][0])}")
+        out = []
+        results = ((data.get("data") or {}).get("supSearchMpn") or {}).get("results") or []
+        for r in results:
+            part = r.get("part") or {}
+            if str(part.get("mpn", "")).lower() != mpn.lower():
+                continue  # search is fuzzy: exact MPN only
+            life = _lifecycle(" ".join(str(sp.get("displayValue", "")) for sp in part.get("specs") or []
+                                       if "lifecycle" in str((sp.get("attribute") or {}).get("shortname", "")).lower()))
+            for seller in part.get("sellers") or []:
+                company = (seller.get("company") or {}).get("name", "?")
+                for o in seller.get("offers") or []:
+                    breaks = [(int(b["quantity"]), float(b["price"])) for b in o.get("prices") or []
+                              if b.get("currency", "USD") == "USD" and b.get("price") is not None]
+                    out.append(Offer(f"octopart:{company}", mpn, o.get("sku") or "", int(o.get("inventoryLevel") or 0),
+                                     _price_at(breaks, qty), life, url=o.get("clickUrl") or ""))
+        return out
+
+
 def _lifecycle(s: str) -> str:
     s = s.lower()
-    if "not for new" in s or "nrnd" in s:
+    if "not for new" in s or "not recommended for new" in s or "nrnd" in s:
         return "nrnd"
     if "obsolete" in s or "discontinued" in s:
         return "obsolete"
@@ -178,4 +225,4 @@ def _lifecycle(s: str) -> str:
     return "active" if s else ""
 
 
-PROVIDERS: dict[str, type[Provider]] = {"lcsc": Lcsc, "digikey": DigiKey, "mouser": Mouser}
+PROVIDERS: dict[str, type[Provider]] = {"lcsc": Lcsc, "digikey": DigiKey, "mouser": Mouser, "octopart": Octopart}

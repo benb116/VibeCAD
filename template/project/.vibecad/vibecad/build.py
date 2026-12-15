@@ -218,6 +218,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("orders", help="orders and shipments from docs/orders/index.csv: status table and spend")
     sub.add_parser("rules", help="write src/electrical/<project>.kicad_dru and docs/vendors/capabilities.md from .vibecad/capabilities/*.toml")
     sub.add_parser("bom-refresh", help="look up stock, price and lifecycle at the configured distributors (needs network; keys per docs/vendors/sourcing.md)")
+    ps = sub.add_parser("part-search", help="look one MPN up at the configured distributors, or those named with --provider (e.g. octopart); needs keys per docs/vendors/sourcing.md")
+    ps.add_argument("mpn")
+    ps.add_argument("--qty", type=int, default=1)
+    ps.add_argument("--provider", action="append", help="lcsc | digikey | mouser | octopart (repeatable); default: sourcing.distributors")
     pi = sub.add_parser("part-import", help="import symbol, footprint and 3D model into src/electrical/lib by LCSC number")
     pi.add_argument("lcsc_id")
     sub.add_parser("mcp", help="same as `agents` (kept for older notes)")
@@ -301,6 +305,15 @@ def main(argv: list[str] | None = None) -> int:
                 findings = [Finding("rules", str(ex))]
         elif a.cmd == "bom-refresh":
             findings = bom_mod.refresh(root, cfg)
+        elif a.cmd == "part-search":
+            names = a.provider or cfg.sourcing.distributors
+            unknown = [n for n in names if n not in bom_mod.PROVIDERS]
+            if unknown:
+                findings = [Finding("part-search", f"no lookup for {', '.join(unknown)} (lookups: {', '.join(bom_mod.PROVIDERS)})")]
+            else:
+                offers, findings = bom_mod.search(a.mpn, a.qty, bom_mod.make_providers(names))
+                if offers:
+                    print(bom_mod.search_table(offers, a.qty))
         elif a.cmd == "part-import":
             for line in library.import_lcsc(root, a.lcsc_id):
                 print(line)

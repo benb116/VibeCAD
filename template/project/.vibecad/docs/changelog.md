@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Octopart (Nexar) as a part-search source. New distributor `octopart` (`sourcing.distributors`, and a choice at `copier copy`) with an `Octopart` lookup in `.vibecad/vibecad/sourcing/providers.py`: one query returns each authorized seller's offer (`octopart:<seller>`) in the same shape as DigiKey and Mouser. New `./vibecad part-search MPN [--qty N] [--provider NAME]` prints the offers for one MPN without a BOM. Keys `NEXAR_CLIENT_ID` and `NEXAR_CLIENT_SECRET` (the existing `nexar` MCP server uses the same ones); without them the provider is skipped with a warning. The `part-selection` skill now starts with Octopart when it is set up and confirms at the seller. The `bom-refresh` and Release workflows pass the two secrets through. Tested with mocked API responses only; it has not been run against the live Nexar API. `NRND` is also recognised from "Not Recommended for New Designs". **Action needed**: none; `copier update` brings it. Add the two secrets if you use it.
+
 ## v0.2.10
 
 - Fix: a release now attaches the hand-assembly `ibom.html` (as `<project>-<tag>-hand-assembly-ibom.html`). `release package` only collected `.zip`, `.csv` and `MANIFEST.json` from each fab profile, so the interactive BOM was built but dropped. **Action needed**: none; `copier update` brings it. A release already published without it can be fixed by re-running the Release workflow on its tag.

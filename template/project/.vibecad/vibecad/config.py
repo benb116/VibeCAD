@@ -14,7 +14,7 @@ ASSEMBLY = {"hand", "jlcpcb-pcba", "pcbway-assembly"}
 # Presets that fill in the firmware contract (install/test/build/artifacts). "custom": the project says what to run.
 TOOLCHAINS = {"platformio", "avr-gcc", "make", "custom", "none"}
 LEGACY_TOOLCHAINS = {"zephyr": "custom", "esp-idf": "custom"}  # names from v0.2.2: no preset, so the project's own commands
-DISTRIBUTORS = {"digikey", "mouser", "lcsc", "adafruit", "amazon", "mcmaster", "misumi"}
+DISTRIBUTORS = {"digikey", "mouser", "octopart", "lcsc", "adafruit", "amazon", "mcmaster", "misumi"}
 LINK_ONLY = {"adafruit", "amazon", "mcmaster", "misumi"}  # no stock/price lookup (see docs/vendors/sourcing.md): a BOM list to order from by hand
 MCP_SERVERS = {"pcbparts", "partuno", "nexar"}
 PRINT_SERVICES = {"jlc3dp", "craftcloud", "home-fdm"}

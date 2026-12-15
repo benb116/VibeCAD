@@ -52,7 +52,7 @@ Needs change as the design grows: add a board or firmware later and run `.vibeca
   unless the release guarantees hold (docs/change-and-release.md in the VibeCAD repo). `fab.yml` builds the fab
   packages when a PR gets the `fab` label (or by hand). `bom-refresh.yml` refreshes stock, price and lifecycle
   weekly and keeps one "BOM health" issue current. Add the distributor keys as repository secrets
-  (`DIGIKEY_CLIENT_ID`, `DIGIKEY_CLIENT_SECRET`, `MOUSER_API_KEY`; see `docs/vendors/sourcing.md`): without them the release's
+  (`DIGIKEY_CLIENT_ID`, `DIGIKEY_CLIENT_SECRET`, `MOUSER_API_KEY`, `NEXAR_CLIENT_ID`, `NEXAR_CLIENT_SECRET`; see `docs/vendors/sourcing.md`): without them the release's
   stock rule fails, since a part that could not be checked is not known to be in stock. Releases need the repository
   to allow Actions to create releases (Settings > Actions > General > Workflow permissions: read and write).
 - **Session start:** a hook (`.claude/settings.json`, `.codex/config.toml`) runs `./vibecad status --brief`, so the agent sees what is unreleased and what

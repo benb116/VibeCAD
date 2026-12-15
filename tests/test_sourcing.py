@@ -4,7 +4,7 @@ import subprocess
 import pytest
 from vibecad import config
 from vibecad.sourcing import bom, library, mcp
-from vibecad.sourcing.providers import DigiKey, Lcsc, Mouser, SourcingError
+from vibecad.sourcing.providers import DigiKey, Lcsc, Mouser, Octopart, SourcingError
 
 BOM = "Refs,Value,Footprint,Qty,MPN\n\"R1,R2\",10k,0603,2,RC0603FR-0710KL\nU1,MCU,QFN,1,\nC1,1u,0402,1,GRM155\n"
 
@@ -69,6 +69,48 @@ def test_digikey_and_mouser_parse(monkeypatch):
           "AvailabilityInStock": "1,234", "PriceBreaks": [{"Quantity": 1, "Price": "$0.99"}], "LifecycleStatus": ""}]}}}
     o = Mouser(fake_http(mo), env={"MOUSER_API_KEY": "k"}).lookup("ABC", 1)[0]
     assert (o.stock, o.unit_price_usd) == (1234, 0.99)
+
+
+NEXAR = {"identity.nexar.com": {"access_token": "t"}, "graphql": {"data": {"supSearchMpn": {"results": [
+    {"part": {"mpn": "ABC", "specs": [{"attribute": {"shortname": "lifecyclestatus"}, "displayValue": "Not Recommended for New Designs"}],
+              "sellers": [{"company": {"name": "Digi-Key"}, "offers": [{"sku": "ABC-ND", "inventoryLevel": 500, "clickUrl": "https://x/dk",
+                           "prices": [{"quantity": 1, "price": 1.0, "currency": "USD"}, {"quantity": 10, "price": 0.5, "currency": "USD"},
+                                      {"quantity": 10, "price": 0.4, "currency": "EUR"}]}]},
+                          {"company": {"name": "Avnet"}, "offers": [{"sku": "A-1", "inventoryLevel": 0, "prices": []}]}]}},
+    {"part": {"mpn": "ABC-X", "sellers": [{"company": {"name": "Other"}, "offers": [{"sku": "Z", "inventoryLevel": 9, "prices": []}]}]}},
+]}}}}
+
+
+def test_octopart_parses_offers_per_seller():
+    env = {"NEXAR_CLIENT_ID": "a", "NEXAR_CLIENT_SECRET": "b"}
+    o = Octopart(fake_http(NEXAR), env=env).lookup("abc", 20)
+    assert [(x.distributor, x.spn, x.stock, x.unit_price_usd, x.lifecycle) for x in o] == [
+        ("octopart:Digi-Key", "ABC-ND", 500, 0.5, "nrnd"), ("octopart:Avnet", "A-1", 0, None, "nrnd")]  # fuzzy ABC-X and EUR ignored
+
+
+def test_octopart_without_keys_is_skipped_not_failed():
+    from vibecad.sourcing.providers import MissingCredentials
+    with pytest.raises(MissingCredentials):
+        Octopart(fake_http({}), env={}).lookup("ABC", 1)
+    offers, findings = bom.search("ABC", 1, [Octopart(fake_http({}), env={})])
+    assert offers == [] and "skipping octopart" in str(findings[0]) and findings[0].severity == "warning"
+
+
+def test_octopart_errors_are_sourcing_errors():
+    env = {"NEXAR_CLIENT_ID": "a", "NEXAR_CLIENT_SECRET": "b"}
+    with pytest.raises(SourcingError, match="no access token"):
+        Octopart(fake_http({"identity.nexar.com": {}}), env=env).lookup("ABC", 1)
+    with pytest.raises(SourcingError, match="boom"):
+        Octopart(fake_http({"identity.nexar.com": {"access_token": "t"}, "graphql": {"errors": [{"message": "boom"}]}}), env=env).lookup("ABC", 1)
+
+
+def test_part_search_table_and_config():
+    env = {"NEXAR_CLIENT_ID": "a", "NEXAR_CLIENT_SECRET": "b"}
+    offers, findings = bom.search("ABC", 20, [Octopart(fake_http(NEXAR), env=env)])
+    table = bom.search_table(offers, 20)
+    assert findings == [] and "octopart:Digi-Key" in table and table.index("Digi-Key") < table.index("Avnet")  # priced first
+    assert "octopart" in config.DISTRIBUTORS and "octopart" not in config.LINK_ONLY
+    assert [p.name for p in bom.make_providers(["octopart"], env={})] == ["octopart"]
 
 
 def test_refresh_flags(tmp_path):

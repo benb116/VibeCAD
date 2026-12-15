@@ -9,6 +9,7 @@ Research and checks only. Nothing here buys parts.
 | Search, stock, price and alternates while designing | MCP servers listed in `.mcp.json` and `.codex/config.toml` (`sourcing.mcp` in `project.toml`) | none for `pcbparts` |
 | Is every BOM line buyable, in stock, in budget | `./vibecad bom-refresh` writes `build/sourcing/bom-status.md` | per distributor, below |
 | Does every BOM line have an MPN | `./vibecad check bom` (offline; set `require_mpn = true` to make it fail CI) | none |
+| One MPN across distributors, any time | `./vibecad part-search MPN [--qty N] [--provider octopart]` prints offers (stock, price at the quantity, lifecycle, link) | per provider, below |
 | Symbol, footprint, 3D model for an LCSC part | `./vibecad part-import C2040` | none |
 
 All of it is pluggable: `sourcing.distributors` picks the lookups, `sourcing.mcp` picks the MCP servers. Run `./vibecad agents` after changing `sourcing.mcp`.
@@ -31,10 +32,12 @@ Keys are read from your environment and never committed. In Claude Code on the w
 | --- | --- | --- |
 | DigiKey | `DIGIKEY_CLIENT_ID`, `DIGIKEY_CLIENT_SECRET` | an organization and production app at [developer.digikey.com](https://developer.digikey.com), with the Product Information API |
 | Mouser | `MOUSER_API_KEY` | [Mouser API hub](https://www.mouser.com/api-hub/), Search API |
-| Nexar | `NEXAR_CLIENT_ID`, `NEXAR_CLIENT_SECRET` | [nexar.com](https://nexar.com) |
+| Octopart (Nexar API) | `NEXAR_CLIENT_ID`, `NEXAR_CLIENT_SECRET` | [nexar.com](https://nexar.com): create an app with the Supply scope. The free plan has a query limit; check the current one before running `bom-refresh` on a long BOM |
 | LCSC / JLCPCB | none; `bom-refresh` uses the community [jlcsearch](https://docs.tscircuit.com/web-apis/jlcsearch-api) API (`JLCSEARCH_URL` points it at your own mirror) | |
 
-Without a key `bom-refresh` skips that distributor with a warning. `.github/workflows/bom-refresh.yml` runs it weekly with these as repository secrets (`DIGIKEY_CLIENT_ID`, `DIGIKEY_CLIENT_SECRET`, `MOUSER_API_KEY`) and keeps a "BOM health" issue current; the release workflow uses them for the stock rule, where a skipped distributor counts as a failure.
+**Octopart as the first search.** Add `octopart` to `sourcing.distributors` (or pass `--provider octopart`) and it reports each seller's offer as `octopart:<seller>` (Avnet, DigiKey, Mouser, Farnell and others, authorized sellers only), so one query compares them. Use it to find candidates, then confirm the choice at the seller (`--provider digikey`, `mouser`). Octopart overlaps DigiKey and Mouser: with all three configured a line shows the same stock twice and the cost estimate takes the cheapest, so for `bom-refresh` prefer the direct lookups plus `lcsc`, and use Octopart for search. It does not cover LCSC/JLCPCB assembly stock. The lookup was written from Nexar's public documentation and has been tested against mocked responses only, not the live API: check the first real result by hand. Octopart also has a web BOM upload tool, not wired in here.
+
+Without a key `bom-refresh` skips that distributor with a warning. `.github/workflows/bom-refresh.yml` runs it weekly with these as repository secrets (`DIGIKEY_CLIENT_ID`, `DIGIKEY_CLIENT_SECRET`, `MOUSER_API_KEY`, `NEXAR_CLIENT_ID`, `NEXAR_CLIENT_SECRET`) and keeps a "BOM health" issue current; the release workflow uses them for the stock rule, where a skipped distributor counts as a failure.
 
 ## Library import
 
