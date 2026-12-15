@@ -1,12 +1,21 @@
-# Publishes a release when a version tag is pushed (v1.0.0-proto.2, v1.0.0, ...).
+# Publishes a release when a version tag is pushed (v1.0.0-proto.2, v1.0.0, ...), or when run by hand.
 #
 # Rebuilds everything from the tagged commit and refuses to publish unless every release guarantee
 # holds (docs/change-and-release.md): checks pass, fab packages build, the hardware is marked with
 # the tag, documentation outputs are fresh, every part has an MPN and is in stock, and the commit is
 # on main or a release/N.x branch. A rule can be waived for one release by a decision record.
+# Pre-release stages (-proto, -evt, -dvt, -pvt) publish as GitHub pre-releases.
 #
-# Pre-release stages (-proto, -evt, -dvt, -pvt) publish as GitHub pre-releases. Run it by hand
-# (Actions > Release > Run workflow) with "publish" off to see what would block a tag.
+# By hand (Actions > Release > Run workflow, on main or a release/N.x branch) it asks what you are
+# releasing and works out the tag itself with the release skill's rules (./vibecad release-next):
+#   stage  auto repeats the current stage (evt.2 -> evt.3); or pick proto, evt, dvt, pvt or release
+#   bump   auto continues the version in progress, or starts a new one: major = form, fit or function
+#          changed, minor = an interchangeable improvement, patch = a production fix (on a release/N.x
+#          branch auto means patch, otherwise minor)
+#   tag    optional: an exact tag instead (an existing tag is re-checked and re-published)
+#   publish  off (default) is the rehearsal: it shows the tag it would create, what is unreleased and
+#          whether the guarantees hold, and changes nothing. Run again with publish on to confirm: it
+#          creates the tag on the branch's head and publishes.
 
 name: Release
 
@@ -15,16 +24,27 @@ on:
     tags: ["v[0-9]+.[0-9]+.[0-9]+", "v[0-9]+.[0-9]+.[0-9]+-*"]
   workflow_dispatch:
     inputs:
+      stage:
+        description: "Stage of this build (auto: same stage as the latest tag)"
+        type: choice
+        options: [auto, proto, evt, dvt, pvt, release]
+        default: auto
+      bump:
+        description: "Start a new version: major (not interchangeable), minor (improvement), patch (fix). auto continues the version in progress"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
       tag:
-        description: Existing tag to check (and publish, if "publish" is on)
-        required: true
+        description: "Optional exact tag (e.g. v1.0.0-evt.1) instead of working it out"
+        required: false
+        type: string
       publish:
-        description: Publish the release, not just check it
+        description: "Tag and publish. Off: only check, and show the tag it would create"
         type: boolean
         default: false
 
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -36,25 +56,64 @@ defaults:
     shell: bash
 
 jobs:
+  # Decides the tag and the commit it is built from. A pushed tag is its own answer; a manual run
+  # asks `./vibecad release-next`, which needs no installed tools. Its reasoning is the run summary.
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.p.outputs.tag }}
+      ref: ${{ steps.p.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - id: p
+        env:
+          STAGE: ${{ inputs.stage }}
+          BUMP: ${{ inputs.bump }}
+          TAG_INPUT: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "ref=$GITHUB_REF" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          ./vibecad release-next --stage "${STAGE:-auto}" --bump "${BUMP:-auto}" --tag "${TAG_INPUT:-}" \
+            2>> "$GITHUB_STEP_SUMMARY" | tee -a "$GITHUB_OUTPUT"
+          tag=$(sed -n 's/^tag=//p' "$GITHUB_OUTPUT" | tail -1)
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "ref=refs/tags/$tag" >> "$GITHUB_OUTPUT"   # an existing tag is checked out as it is
+          else
+            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo
+            if [ "${{ inputs.publish }}" = true ]; then echo "Publishing \`$tag\` after the guarantees hold."
+            else echo "Rehearsal only (publish is off). Run again with publish on to create \`$tag\`."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # Picks where the job runs: KiCad's own image for a project with a board, the plain runner otherwise
   # (decided from what is in src/electrical/, so adding a board later needs no workflow change).
   env:
     runs-on: ubuntu-24.04
+    needs: plan
     outputs:
       container: ${{ steps.e.outputs.container }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ needs.plan.outputs.ref }}
       - id: e
         run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
 
   release:
     runs-on: ubuntu-24.04
-    needs: env
+    needs: [plan, env]
     container: ${{ fromJSON(needs.env.outputs.container) }}
     env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+      TAG: ${{ needs.plan.outputs.tag }}
       # Distributor lookups for the stock guarantee (see docs/vendors/sourcing.md). Without them the
       # stock rule fails, since a part that could not be checked is not known to be in stock.
       DIGIKEY_CLIENT_ID: ${{ secrets.DIGIKEY_CLIENT_ID }}
@@ -66,7 +125,7 @@ jobs:
         run: command -v git >/dev/null || (apt-get update -q && apt-get install -y -q git ca-certificates)
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ needs.plan.outputs.ref }}
           fetch-depth: 0
           fetch-tags: true
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -81,13 +140,13 @@ jobs:
           name: release-${{ env.TAG }}
           path: build/release/${{ env.TAG }}
 
-  # the KiCad image has no gh: the release is created from a plain runner
+# the KiCad image has no gh: the release is created from a plain runner
   publish:
-    needs: release
+    needs: [plan, release]
     if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-24.04
     env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+      TAG: ${{ needs.plan.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -99,7 +158,9 @@ jobs:
         run: |
           set -euo pipefail
           dir="build/release/$TAG"
-          flags=(--verify-tag --title "$TAG" --notes-file "$dir/RELEASE-NOTES.md")
+          flags=(--title "$TAG" --notes-file "$dir/RELEASE-NOTES.md")
+          # a pushed tag exists; a manual run creates it on the commit that was checked
+          if [ "$GITHUB_EVENT_NAME" = push ]; then flags+=(--verify-tag); else flags+=(--target "$GITHUB_SHA"); fi
           case "$TAG" in *-*) flags+=(--prerelease) ;; esac
           assets=$(find "$dir" -maxdepth 1 -type f ! -name RELEASE-NOTES.md | sort)
           if gh release view "$TAG" >/dev/null 2>&1; then

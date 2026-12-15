@@ -130,9 +130,63 @@ def light_main(argv: list[str], root: Path) -> int:
         for k, v in changes.run(root, a.base, a.all).items():
             print(f"{k}={'true' if v else 'false'}")
         return 0
+    if argv[0] == "release-next":  # the next version tag to release, for the Release workflow's manual run
+        return release_next(root, argv[1:])
     if argv[0] == "setup":
         os.execv(str(root / ".vibecad" / "setup"), [str(root / ".vibecad" / "setup"), *argv[1:]])
     return 2
+
+
+def release_next(root: Path, argv: list[str]) -> int:
+    """Print `tag=vX.Y.Z[-stage.N]` (stdout, for $GITHUB_OUTPUT) and the reasoning plus what is unreleased (stderr, markdown)."""
+    import argparse
+    import subprocess
+
+    from . import versions
+
+    ap = argparse.ArgumentParser(prog="vibecad release-next", description="suggest the next version tag (the release skill's rules)")
+    ap.add_argument("--stage", default="auto")
+    ap.add_argument("--bump", default="auto")
+    ap.add_argument("--tag", default="", help="use this exact tag instead of the suggestion (checked)")
+    a = ap.parse_args(argv)
+
+    def git(*args: str) -> str:
+        r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else ""
+
+    tags = git("tag", "--merged", "HEAD").split()
+    branch = git("rev-parse", "--abbrev-ref", "HEAD")
+    env_branch = os.environ.get("GITHUB_REF_NAME", "")
+    patch_line = bool(re.match(r"^release/\d+\.x$", branch if branch not in ("", "HEAD") else env_branch))
+    try:
+        if a.tag.strip():
+            v = versions.parse(a.tag.strip())
+            vs = versions.sort_tags(tags)
+            if v.tag in git("tag", "--list").split():
+                why = [f"{v.tag} is an existing tag: it is checked and (with publish on) its release is re-published"]
+            elif vs and not vs[-1] < v:
+                raise versions.VersionError(f"{v.tag} is not newer than {vs[-1].tag}")
+            else:
+                why = [f"{v.tag} typed in by hand"]
+        else:
+            v, why = versions.suggest(tags, a.stage, a.bump, patch_line)
+    except versions.VersionError as e:
+        print(f"::error::{e}")
+        print(e, file=sys.stderr)
+        return 1
+    last = versions.sort_tags(tags)[-1].tag if tags and versions.sort_tags(tags) else ""
+    since = git("log", "--no-merges", "--format=- %s (%h)", f"{last}..HEAD" if last else "HEAD").splitlines()
+    decisions = git("diff", "--name-only", f"{last}..HEAD", "--", "docs/decisions").splitlines() if last else []
+    out = [f"## Release plan: `{v.tag}`", "", *[f"- {w}" for w in why],
+           f"- hardware marking to expect: `{v.short}` (silkscreen or title block revision)", "",
+           f"**Unreleased since {last or 'the start'}:** {len(since)} commit(s)", *since[:30]]
+    if len(since) > 30:
+        out.append(f"- ... and {len(since) - 30} more")
+    if decisions:
+        out += ["", "**Decisions touched:** " + ", ".join(Path(d).stem for d in decisions)]
+    print("\n".join(out), file=sys.stderr)
+    print(f"tag={v.tag}")
+    return 0
 
 
 def _cli(argv: list[str]) -> int:

@@ -26,6 +26,40 @@ def commit(cwd, msg):
     git(cwd, "commit", "-q", "-m", msg)
 
 
+# ---------------------------------------------------------------- release-next (the workflow's manual run)
+
+@pytest.mark.parametrize("tags,stage,bump,patch_line,want", [
+    ([], "auto", "auto", False, "v1.0.0-proto.1"),
+    ([], "release", "auto", False, "v1.0.0"),
+    (["v1.0.0-proto.1"], "auto", "auto", False, "v1.0.0-proto.2"),
+    (["v1.0.0-proto.2"], "evt", "auto", False, "v1.0.0-evt.1"),
+    (["v1.0.0-evt.2"], "auto", "auto", False, "v1.0.0-evt.3"),
+    (["v1.0.0-evt.2"], "release", "auto", False, "v1.0.0"),
+    (["v1.0.0-proto.1", "v1.0.0-pvt.1"], "pvt", "auto", False, "v1.0.0-pvt.2"),
+    (["v1.0.0"], "auto", "auto", False, "v1.1.0-proto.1"),
+    (["v1.0.0"], "auto", "major", False, "v2.0.0-proto.1"),
+    (["v1.0.0"], "auto", "patch", False, "v1.0.1"),
+    (["v1.0.0"], "auto", "auto", True, "v1.0.1"),
+    (["v1.0.0"], "evt", "minor", False, "v1.1.0-evt.1"),
+    (["v1.0.0", "v1.1.0-evt.2"], "auto", "major", False, "v2.0.0-proto.1"),
+    (["v1.0.0", "v1.1.0-proto.1"], "auto", "minor", False, "v1.1.0-proto.2"),
+    (["v1.0.0-proto.1"], "auto", "minor", False, "v1.1.0-proto.1"),
+    (["fw-v9.9.9", "v1.0.0-proto.1"], "auto", "auto", False, "v1.0.0-proto.2"),
+])
+def test_release_next(tags, stage, bump, patch_line, want):
+    assert versions.suggest(tags, stage, bump, patch_line)[0].tag == want
+
+
+@pytest.mark.parametrize("tags,stage,bump", [
+    (["v1.0.0-dvt.1"], "evt", "auto"),            # no going back
+    (["v1.0.0"], "beta", "auto"),
+    (["v1.0.0"], "auto", "huge"),
+])
+def test_release_next_refuses(tags, stage, bump):
+    with pytest.raises(versions.VersionError):
+        versions.suggest(tags, stage, bump)
+
+
 # ---------------------------------------------------------------- versions
 
 def test_stage_order_is_not_alphabetical():
@@ -67,6 +101,17 @@ def proj(tmp_path):
     d.write_text(d.read_text().replace("status: accepted", "status: accepted").rstrip() + "\n- 2026-12-11: clarified.\n")
     commit(dst, "Merge pull request #5 from x/y\n\nClarify the standoff decision")
     return dst
+
+
+def test_release_next_command(proj):
+    r = sh(proj, "release-next")
+    assert r.returncode == 0 and r.stdout.strip() == "tag=v1.0.0-proto.2", r.stderr
+    assert "Thicker walls (#4)" in r.stderr and "`1.0 PROTO2`" in r.stderr and "0002-board-on-standoffs" in r.stderr
+    assert sh(proj, "release-next", "--stage", "evt").stdout.strip() == "tag=v1.0.0-evt.1"
+    assert sh(proj, "release-next", "--bump", "major").stdout.strip() == "tag=v2.0.0-proto.1"
+    assert sh(proj, "release-next", "--tag", "v1.0.0-proto.1").returncode == 0   # existing tag: re-publish
+    assert sh(proj, "release-next", "--tag", "v0.9.0").returncode == 1
+    assert sh(proj, "release-next", "--bump", "patch").stdout.strip() == "tag=v1.0.1"
 
 
 def test_notes_and_changelog(proj):
@@ -181,6 +226,7 @@ def test_session_hook_and_workflows_are_in_the_template(proj):
         assert ("ci-env" in text or wf == "template-update") and "[[" not in text
     rel = (proj / ".github/workflows/release.yml").read_text()
     assert "release package" in rel and "--prerelease" in rel and "--verify-tag" in rel
+    assert "release-next" in rel and "workflow_dispatch" in rel and "publish:" in rel and "--target" in rel
     for s in ("release", "status", "design-review", "pr-walkthrough"):
         assert (proj / f".claude/skills/{s}/SKILL.md").read_text().startswith("---\nname: " + s)
 

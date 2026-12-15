@@ -13,7 +13,7 @@ if len(sys.argv) > 1 and sys.argv[1] in ("publish-preview", "cleanup-preview"):
     from vibecad import previews  # noqa: E402
 
     sys.exit(previews.main(sys.argv[1:]))
-if len(sys.argv) > 1 and sys.argv[1] in ("setup", "ci-env", "changes"):
+if len(sys.argv) > 1 and sys.argv[1] in ("setup", "ci-env", "changes", "release-next"):
     # Run before anything is installed: standard library only.
     from vibecad import env as _env  # noqa: E402
 
