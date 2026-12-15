@@ -10,7 +10,7 @@ pytestmark = pytest.mark.skipif(not shutil.which("kicad-cli"), reason="kicad-cli
 
 
 def test_kicad_exports_on_example(tmp_path):
-    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
     overlay_example(dst)
     for step in ("schematic-pdf", "board-step", "renders"):
         r = subprocess.run([sys.executable, "./vibecad", "electrical", "--only", step], cwd=dst, capture_output=True, text=True)
@@ -23,7 +23,7 @@ def test_kicad_exports_on_example(tmp_path):
 def test_fab_profiles_on_example(tmp_path):
     import zipfile
 
-    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
     overlay_example(dst)
     r = subprocess.run([sys.executable, "./vibecad", "fab", "--for", "jlcpcb", "--for", "jlcpcb-pcba", "--for", "digikey-bom"],
                        cwd=dst, capture_output=True, text=True)

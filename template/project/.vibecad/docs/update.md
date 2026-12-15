@@ -74,5 +74,5 @@ Do not push empty commits or close and reopen the PR to retrigger. Pull the bot 
 - **The template itself is wrong or confusing:** tell Claude "send template feedback"; the `template-feedback` skill drafts an issue on benb116/VibeCAD for you to approve.
 - **You resolved something badly:** nothing is merged yet. `git switch main && git branch -D template-update-<version>` and start over.
 - **Update after a long gap:** do it in one go; Copier handles several versions at once. If the diff is too large to review, step through intermediate tags (`--vcs-ref` each in turn, one PR per step).
-- **Changing a choice** (board house, print service): `copier update -d board_house=pcbway`, plus a decision record saying why.
+- **Changing a choice** (print service, distributors): `copier update -d print_service=jlc3dp`, plus a decision record saying why. The board house is a `project.toml` value (`[electrical] board_house`), not a question: edit it there and run `./vibecad rules`.
 - **Project from a template that predates `.copier-answers.yml`:** not updatable; re-create answers by `copier copy` into a scratch folder and diff by hand.

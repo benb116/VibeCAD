@@ -18,9 +18,9 @@ def test_renders_and_loads(tmp_path, name):
     cfg = config.load(dst)
     d = ANSWER_SETS[name]
     assert cfg.project.name == "Widget"
-    assert cfg.electrical.board_house == d.get("board_house", "jlcpcb")
+    assert cfg.electrical.board_house == (d["add_board"] if isinstance(d.get("add_board"), str) else "jlcpcb")
     assert cfg.firmware.toolchain == d.get("firmware_toolchain", "platformio")
-    has_pcb = d.get("has_pcb", True)
+    has_pcb = bool(d.get("add_board"))
     for f in ("AGENTS.md", "CLAUDE.md", ".claude/skills/release/SKILL.md", ".vibecad/skills/release/SKILL.md", ".vibecad/docs/agents.md", "README.md",
               ".copier-answers.yml", ".github/workflows/build.yml", "src/system.toml", "vibecad", "docs/orders.toml", "docs/architecture.md",
               ".vibecad/docs/update.md", ".vibecad/docs/changelog.md", "src/mechanical/README.md", "src/firmware/README.md"):
@@ -81,7 +81,7 @@ def test_blank_firmware_is_not_a_build_failure(tmp_path):
 
 
 def test_no_pcb_project_builds_and_checks_without_kicad(tmp_path):
-    dst = render(tmp_path / "p", ANSWER_SETS["no-pcb"])
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     assert not (dst / "src" / "electrical").exists()
     from vibecad import outputs
     assert not any(o.needs == "electrical" for o in outputs.load(dst))
@@ -104,7 +104,7 @@ def test_orders_lint(tmp_path):
 
 
 def test_add_board_later(tmp_path):
-    dst = render(tmp_path / "p", ANSWER_SETS["no-pcb"])
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     r = sh(dst, "add-board")
     assert r.returncode == 0, r.stdout + r.stderr
     assert (dst / "src/electrical/widget.kicad_pcb").exists()
@@ -114,6 +114,18 @@ def test_add_board_later(tmp_path):
     r = sh(dst, "add-board")
     assert r.returncode != 0
     assert sh(dst, "check", "kicad-params").returncode == 0
+
+
+def test_add_board_takes_a_house(tmp_path):
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    assert config.load(dst).electrical.tool == "none" and not (dst / "src/electrical").exists()
+    r = sh(dst, "add-board", "--house", "acme")
+    assert r.returncode != 0 and "unknown board house" in (r.stdout + r.stderr) and not (dst / "src/electrical").exists()
+    r = sh(dst, "add-board", "--house", "oshpark")
+    assert r.returncode == 0, r.stdout + r.stderr
+    cfg = config.load(dst)
+    assert cfg.electrical.tool == "kicad" and cfg.electrical.board_house == "oshpark"
+    assert (dst / "src/electrical/README.md").exists()
 
 
 def test_agent_files_are_generated_and_in_step(tmp_path):
@@ -197,7 +209,7 @@ def test_unknown_harness_is_a_clear_error(tmp_path):
 def test_ci_command_runs_the_same_steps_locally(tmp_path):
     """`./vibecad ci` = what the Build workflow runs. Without KiCad it stops with the usual clear message; with
     --base and nothing changed, it only runs the checks."""
-    dst = render(tmp_path / "p", {**ANSWER_SETS["no-pcb"]})
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     from conftest import git_init
     git_init(dst)
     r = sh(dst, "ci", "--base", "HEAD")
@@ -236,7 +248,7 @@ def test_layout_resolves_old_and_new(tmp_path):
 def test_ci_env_picks_the_container_from_the_project(tmp_path, has_pcb):
     """CI runs a board project in KiCad's image and anything else on the plain runner; it needs only the standard library."""
     import json
-    dst = render(tmp_path / "p", {"project_name": "Widget", "has_pcb": has_pcb})
+    dst = render(tmp_path / "p", {"project_name": "Widget", "add_board": has_pcb})
     r = subprocess.run(["python3", "-S", "./vibecad", "ci-env"], cwd=dst, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     out = dict(l.split("=", 1) for l in r.stdout.splitlines())
@@ -253,7 +265,7 @@ def test_ci_env_picks_the_container_from_the_project(tmp_path, has_pcb):
 def test_build_workflow_has_a_job_per_discipline(tmp_path):
     """The Build workflow splits by discipline: only electrical (and the final build job) use KiCad's image, firmware runs on a plain runner."""
     import yaml
-    dst = render(tmp_path / "p", {"project_name": "Widget", "has_pcb": True})
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
     jobs = yaml.safe_load((dst / ".github/workflows/build.yml").read_text())["jobs"]
     assert {"env", "changes", "electrical", "mechanical", "firmware", "build", "checks"} <= set(jobs)
     assert "container" in jobs["electrical"] and "container" not in jobs["mechanical"] and "container" not in jobs["firmware"]
@@ -263,7 +275,7 @@ def test_build_workflow_has_a_job_per_discipline(tmp_path):
 
 def test_changes_runs_before_install_and_docs_merge_takes_the_jobs_entries(tmp_path):
     import json
-    dst = render(tmp_path / "p", {"project_name": "Widget", "has_pcb": False})
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     r = subprocess.run(["python3", "-S", "./vibecad", "changes", "--all"], cwd=dst, capture_output=True, text=True)
     assert r.returncode == 0 and "firmware=true" in r.stdout, r.stderr
     import sys

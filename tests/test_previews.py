@@ -54,7 +54,7 @@ def files(bare):
 
 def test_publish_comment_and_cleanup(env):
     tmp, bare, site = env
-    root = render(tmp / "p", ANSWER_SETS["defaults"])
+    root = render(tmp / "p", ANSWER_SETS["board"])
     r = vc(root, "publish-preview", "--site", str(site), "--pr", "7", "--sha", "abcdef123456")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "https://owner.github.io/Repo/pr/7/" in r.stdout
@@ -77,7 +77,7 @@ def test_publish_comment_and_cleanup(env):
 
 def test_second_push_updates_the_same_comment_and_busts_caches(env, monkeypatch):
     tmp, bare, site = env
-    root = render(tmp / "p", ANSWER_SETS["defaults"])
+    root = render(tmp / "p", ANSWER_SETS["board"])
     r = vc(root, "publish-preview", "--site", str(site), "--pr", "7", "--sha", "aaaaaaa1111")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "pr/7/index.html?v=aaaaaaa)" in (tmp / "gh.log.body").read_text()
@@ -96,7 +96,7 @@ def test_second_push_updates_the_same_comment_and_busts_caches(env, monkeypatch)
 
 def test_publish_needs_a_site(env):
     tmp, bare, site = env
-    root = render(tmp / "p", ANSWER_SETS["defaults"])
+    root = render(tmp / "p", ANSWER_SETS["board"])
     (site / "index.html").unlink(); (site / "summary.md").unlink()
     r = vc(root, "publish-preview", "--site", str(site))
     assert r.returncode != 0 and "empty" in r.stderr

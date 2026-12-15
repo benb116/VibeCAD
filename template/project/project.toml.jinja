@@ -13,8 +13,8 @@ harnesses = [[ agent_harnesses | tojson ]]    # claude | codex | gemini | other:
 backend = "build123d"           # build123d (default) | freecad | hybrid
 
 [electrical]
-tool = "[[ 'kicad' if has_pcb else 'none' ]]"             # kicad | none (no custom board: src/electrical/ is absent)
-board_house = "[[ board_house ]]"
+tool = "none"                   # none until the design needs a custom board: `./vibecad add-board` adds src/electrical/ and sets kicad
+board_house = "jlcpcb"          # starting PCB fab house (rules follow it): jlcpcb | pcbway | oshpark; `add-board --house H` sets it
 assembly = "hand"               # hand | jlcpcb-pcba | pcbway-assembly
 
 [firmware]

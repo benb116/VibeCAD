@@ -17,7 +17,7 @@ def sh(cwd, *args):
 
 @pytest.fixture()
 def proj(tmp_path):
-    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "firmware_toolchain": "none"})
+    dst = render(tmp_path / "p", {**ANSWER_SETS["board"], "firmware_toolchain": "none"})
     overlay_example(dst)
     return dst
 

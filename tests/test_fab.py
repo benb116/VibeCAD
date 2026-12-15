@@ -40,7 +40,7 @@ else:
 
 @pytest.fixture()
 def proj(tmp_path, monkeypatch):
-    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "firmware_toolchain": "none"})
+    dst = render(tmp_path / "p", {**ANSWER_SETS["board"], "firmware_toolchain": "none"})
     overlay_example(dst)
     (dst / "src" / "electrical" / "widget.kicad_sch").write_text("(kicad_sch)")
     bindir = tmp_path / "bin"

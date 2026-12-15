@@ -29,7 +29,7 @@ def test_repo_workflows_reference_existing_paths():
 
 
 def test_rendered_workflows_reference_existing_paths(tmp_path):
-    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
     for wf in (dst / ".github" / "workflows").glob("*.yml"):
         # output files (build/, generated/, docs/*.md written by the run) are not checked: only template-owned roots
         text = "\n".join(l for l in wf.read_text().splitlines() if ".vibecad/" in l or ".github/" in l or "src/" in l)

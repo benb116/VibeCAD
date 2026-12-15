@@ -6,10 +6,10 @@ What a new mechatronic project looks like when it's created from the VibeCAD tem
 
 Use [Copier](https://copier.readthedocs.io/) rather than a plain GitHub template repository:
 
-- `copier copy gh:benb116/VibeCAD my-project` asks a few questions (name, board house, which coding agents you use, distributors, print service, firmware toolchain; CAD backend and workshop tools default in `project.toml` and are edited there) and writes a project with only the pieces those answers need.
+- `copier copy gh:benb116/VibeCAD my-project` asks a few questions (name, which coding agents you use, distributors, print service, firmware toolchain; CAD backend and workshop tools default in `project.toml` and are edited there) and writes a project with only the pieces those answers need.
 - The answers are saved in `.copier-answers.yml`, so `copier update` later pulls template improvements (new checks, better workflows, new skills) into an existing project as a reviewable diff. A GitHub template repo is a one-time copy with no way back.
 - **Restart** a project (a new major revision, or a fresh start after a learning project) by running `copier copy` into a new repo and carrying over only the source you want, or by `copier recopy` in place.
-- Changing a choice later (switching board house, adding FreeCAD) is `copier update` with a new answer, plus a decision record saying why.
+- Changing a choice later (switching print service, adding FreeCAD) is `copier update` with a new answer or an edit to `project.toml`, plus a decision record saying why.
 
 A Claude skill (`/new-project`) wraps this: it runs the kickoff conversation, answers the questions, and writes the first requirements and decisions.
 
@@ -78,7 +78,7 @@ my-widget/
       purchased/            vendor STEP files (screws, connectors, motors), with source URLs
       checks/               fit, clearance, interference, min wall, mass budget (and any scripts of your own, see below)
       generated/            committed renders of each part and assembly (tool output, rebuilt by CI's bot)
-    electrical/
+    electrical/             absent until the design needs a custom board: `./vibecad add-board [--house H]` creates it from the scaffold
       README.md             how the electronics work and meet the others
       <name>.kicad_pro/.kicad_sch/.kicad_pcb    source of truth
       <name>.kicad_dru      design rules of the chosen board house's class (generated from .vibecad/capabilities)

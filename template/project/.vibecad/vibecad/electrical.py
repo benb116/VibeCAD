@@ -5,7 +5,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import env, layout
+from . import config, env, layout
 from . import kicad_reports
 from .report import Finding
 
@@ -49,11 +49,13 @@ def project_files(root: Path) -> tuple[Path, Path]:
     return sch, pcb
 
 
-def add_board(root: Path) -> list[str]:
+def add_board(root: Path, house: str | None = None) -> list[str]:
     """Add the blank KiCad project (from .vibecad/scaffold/electrical) and switch `[electrical] tool` to kicad."""
     import re
     import shutil
 
+    if house is not None and house not in config.BOARD_HOUSES:
+        raise SystemExit(f"unknown board house {house!r}; one of: {', '.join(sorted(config.BOARD_HOUSES))}")
     src, dst = layout.HOME / "scaffold" / "electrical", layout.electrical(root)
     if dst.exists():
         raise SystemExit("src/electrical/ already exists; nothing to add")
@@ -63,6 +65,8 @@ def add_board(root: Path) -> list[str]:
     pt = root / "project.toml"
     text = pt.read_text()
     new = re.sub(r'(?m)^(tool\s*=\s*)"none"', r'\1"kicad"', text, count=1)
+    if house:
+        new = re.sub(r'(?m)^(board_house\s*=\s*)"[^"]*"', rf'\1"{house}"', new, count=1)
     pt.write_text(new)
     lines = [f"added {dst.relative_to(root)}/ and set [electrical] tool = \"kicad\" in project.toml"]
     from . import boardsync

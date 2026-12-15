@@ -22,18 +22,6 @@ project_slug:
   default: "[[ project_name | lower | regex_replace('[^a-z0-9]+', '-') | trim('-') ]]"
   when: false
 
-has_pcb:
-  type: bool
-  help: Create a blank KiCad board and schematic now? Say no if you have not decided (no empty board is made; /new-project or `tools/build add-board` adds one later)
-  default: "[[ false if _copier_operation == 'copy' else true ]]"
-
-board_house:
-  type: str
-  help: Starting PCB fabrication house (rules follow it; change later in project.toml, or list several in [fab] packages)
-  choices: [jlcpcb, pcbway, oshpark]
-  default: jlcpcb
-  when: "[[ has_pcb ]]"
-
 agent_harnesses:
   type: str
   multiselect: true
@@ -60,9 +48,46 @@ firmware_toolchain:
   choices: [platformio, avr-gcc, make, custom, none]
   default: platformio
 
+# Projects made before v0.2.7 have the answers has_pcb and board_house, which no longer exist, and the template no longer
+# contains src/electrical/ (add-board creates it). A plain update would delete the board and write `tool = "none"` and
+# `board_house = "jlcpcb"` over the project's own values, so the two commands below put the project's src/electrical/
+# and those two project.toml values back.
+_migrations:
+  - version: v0.2.7
+    when: "[[ _stage == 'before' ]]"
+    command:
+      - python3
+      - -c
+      - |
+        import json, pathlib, re, shutil
+        keep = pathlib.Path(".vibecad-update-keep")
+        shutil.rmtree(keep, ignore_errors=True)
+        keep.mkdir()
+        t = pathlib.Path("project.toml").read_text()
+        vals = {k: m.group(1) for k in ("tool", "board_house") if (m := re.search(r'(?m)^' + k + r'\s*=\s*"([^"]*)"', t))}
+        (keep / "project.json").write_text(json.dumps(vals))
+        if pathlib.Path("src/electrical").is_dir():
+            shutil.copytree("src/electrical", keep / "electrical")
+  - version: v0.2.7
+    when: "[[ _stage == 'after' ]]"
+    command:
+      - python3
+      - -c
+      - |
+        import json, pathlib, re, shutil
+        keep = pathlib.Path(".vibecad-update-keep")
+        if (keep / "project.json").exists():
+            p = pathlib.Path("project.toml")
+            t = p.read_text()
+            for k, v in json.loads((keep / "project.json").read_text()).items():
+                t = re.sub(r'(?m)^(' + k + r'\s*=\s*)"[^"]*"', lambda m: m.group(1) + '"' + v + '"', t, count=1)
+            p.write_text(t)
+            if (keep / "electrical").is_dir():
+                shutil.rmtree("src/electrical", ignore_errors=True)
+                shutil.copytree(keep / "electrical", "src/electrical")
+            shutil.rmtree(keep)
+
 _tasks:
-  - command: "rm -rf src/electrical"
-    when: "[[ not has_pcb and _copier_operation == 'copy' ]]"
   # Writes the files of the chosen agent harnesses (skills, hooks, MCP servers) from .vibecad/skills and project.toml.
   # Needs Python 3.11+; if it cannot run here, run `./vibecad agents` in the project.
   - command: "'[[ _copier_python ]]' vibecad agents || echo 'Could not run ./vibecad agents: run it in the project.'"

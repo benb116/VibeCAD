@@ -11,21 +11,20 @@ TOOLS = REPO / "template" / "project" / ".vibecad"
 sys.path.insert(0, str(TOOLS))
 
 ANSWER_SETS = {
-    "defaults": {"project_name": "Widget", "has_pcb": True},
+    "defaults": {"project_name": "Widget"},
     "pcbway-mouser-none": {
-        "has_pcb": True,
         "project_name": "Widget",
-        "has_pcb": True,
-        "board_house": "pcbway",
+        "add_board": "pcbway",
         "distributors": ["mouser"],
         "print_service": "jlc3dp",
         "firmware_toolchain": "none",
     },
-    "no-pcb": {"project_name": "Widget", "has_pcb": False, "firmware_toolchain": "none"},
+    "no-firmware": {"project_name": "Widget", "firmware_toolchain": "none"},
+    # "add_board" is not a copier answer: render() runs `./vibecad add-board` (with that house, or the default for True) afterwards
+    "board": {"project_name": "Widget", "add_board": True},
     "oshpark-avr": {
         "project_name": "Widget",
-        "has_pcb": True,
-        "board_house": "oshpark",
+        "add_board": "oshpark",
         "distributors": ["digikey", "mouser", "lcsc"],
         "print_service": "craftcloud",
         "firmware_toolchain": "avr-gcc",
@@ -57,11 +56,16 @@ def render(dst: Path, data: dict) -> Path:
 
     from copier import run_copy
 
-    key = json.dumps([data, os.environ.get("PYTHONPATH"), os.environ.get("VIBECAD_NO_VENV")], sort_keys=True, default=str)
+    data = dict(data)
+    add_board = data.pop("add_board", False)
+    key = json.dumps(add_board) + json.dumps([data, os.environ.get("PYTHONPATH"), os.environ.get("VIBECAD_NO_VENV")], sort_keys=True, default=str)
     if key not in _RENDERED:
         pristine = Path(tempfile.mkdtemp(prefix="vibecad-render-")) / "p"
         run_copy(str(REPO), str(pristine), data=data, defaults=True, unsafe=True,
                  vcs_ref="HEAD", quiet=True)
+        if add_board:
+            cmd = [sys.executable, "./vibecad", "add-board"] + (["--house", add_board] if isinstance(add_board, str) else [])
+            subprocess.run(cmd, cwd=pristine, check=True, capture_output=True)
         _RENDERED[key] = pristine
     shutil.copytree(_RENDERED[key], dst, symlinks=True, dirs_exist_ok=True)
     return dst

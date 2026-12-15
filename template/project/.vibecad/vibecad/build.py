@@ -202,7 +202,8 @@ def main(argv: list[str] | None = None) -> int:
     ci.add_argument("--diff", action="store_true", help="with --base: also build the visual diff and viewer into build/site/")
     bs = sub.add_parser("board-sync", help="write the board outline, mounting holes and thickness from src/system.toml and board_outline.py into the .kicad_pcb ([board] outline_source = \"mechanical\")")
     bs.add_argument("--check", action="store_true", help="only report whether the board is in sync (nothing is written)")
-    sub.add_parser("add-board", help="add the blank KiCad project (src/electrical/) to a project that started without a custom board")
+    ab = sub.add_parser("add-board", help="add the blank KiCad project (src/electrical/) once the design needs a custom board")
+    ab.add_argument("--house", help="PCB fab house to start with (sets [electrical] board_house): jlcpcb | pcbway | oshpark")
     sub.add_parser("orders", help="orders and shipments from docs/orders.toml: status table and spend")
     sub.add_parser("rules", help="write src/electrical/<project>.kicad_dru and docs/vendors/capabilities.md from .vibecad/capabilities/*.toml")
     sub.add_parser("bom-refresh", help="look up stock, price and lifecycle at the configured distributors (needs network; keys per docs/vendors/sourcing.md)")
@@ -296,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
             for line in done:
                 print(line)
         elif a.cmd == "add-board":
-            for line in electrical.add_board(root):
+            for line in electrical.add_board(root, a.house):
                 print(line)
         elif a.cmd == "orders":
             print(orders.table(root, cfg))
