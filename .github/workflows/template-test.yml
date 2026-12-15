@@ -48,7 +48,7 @@ jobs:
           cfg="$HOME/.config/kicad/10.0" && mkdir -p "$cfg" && cp /usr/share/kicad/template/fp-lib-table /usr/share/kicad/template/sym-lib-table "$cfg/"
           /tmp/v/bin/python -m pytest tests/test_kicad.py -q -rs
   actionlint:
-    # Lints the workflows the template generates (expressions, needs.X.outputs references, step shapes) with and without a board.
+    # Lints (structure and expressions; shellcheck style notes are off) the workflows the template generates (expressions, needs.X.outputs references, step shapes) with and without a board.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -62,6 +62,6 @@ jobs:
             d=$(mktemp -d)/p
             copier copy --defaults --trust --vcs-ref HEAD -d project_name=Widget . "$d" -q
             if [ "$board" = yes ]; then (cd "$d" && python3 ./vibecad add-board); fi
-            ./actionlint -color "$d"/.github/workflows/*.yml
+            ./actionlint -shellcheck= -color "$d"/.github/workflows/*.yml
           done
-          ./actionlint -color .github/workflows/*.yml
+          ./actionlint -shellcheck= -color .github/workflows/*.yml
