@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import agents, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, fab, firmware, fit, mechanical, orders, outputs, projectchecks, release, release_rules, requirements, review
+from . import agents, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, mechanical, orders, outputs, projectchecks, release, release_rules, requirements, review
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
@@ -66,6 +66,15 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
 
 def run_evidence(root: Path, cfg, name: str) -> list[Finding]:
     """One piece of evidence named in docs/requirements.md; RuntimeError if it cannot run here."""
+    if env.reuse_build() and name in ("erc", "drc", "firmware"):  # CI's final job: the discipline jobs already ran them
+        if name == "firmware":
+            if firmware.marker(root).exists():
+                return []
+            raise RuntimeError("firmware was not built in this run (no firmware changes), so there is no result to read")
+        rep = root / "build" / "electrical" / f"{name}.json"
+        if not rep.exists():
+            raise RuntimeError(f"no {name.upper()} report from this run")
+        return kicad_reports.check_file(name, rep, root)
     if name in ("erc", "drc"):
         try:
             return [f for f in electrical.run(root, [name])]
@@ -135,7 +144,9 @@ def cmd_ci(root: Path, cfg, base: str | None, diff: bool) -> list[Finding]:
         mechanical.render_all(root, parts, asms)
         findings += f + fit.check(root, asms)
     if domains["firmware"]:
-        findings += firmware.run(root, cfg)
+        fw = firmware.run(root, cfg)
+        firmware.record(root, fw)
+        findings += fw
     findings += cmd_docs(root, False, False)
     findings += run_checks(root, all_checks(root, cfg, changes.changed_files(root, base)))
     if diff and base:
@@ -267,6 +278,7 @@ def main(argv: list[str] | None = None) -> int:
                 findings += fit.check(root, asms)
         elif a.cmd == "firmware":
             findings = firmware.run(root, cfg)
+            firmware.record(root, findings)
         elif a.cmd == "decisions":
             print(f"wrote {decisions.write_index(root).relative_to(root)}")
             findings = decisions.lint(root)

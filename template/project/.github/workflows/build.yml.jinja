@@ -12,9 +12,10 @@
 #   mechanical  plain runner, after electrical (it fits the parts to the board STEP): build, fit checks, renders
 #   firmware    plain runner, in parallel with the others: host tests, target build, and the project's own
 #               `[firmware] install` (a device pack, a compiler), which has curl and unzip there
-#   build       publishes: merges the jobs' outputs, regenerates the rest, preview, bot commit, check of that
-#               commit. It runs in the KiCad image too (the requirements' ERC/DRC evidence and the pin check need
-#               kicad-cli), so that image is pulled twice per run.
+#   build       plain runner, publishes: unpacks what the jobs left (generated files, ERC/DRC reports, netlist,
+#               firmware result, built parts), regenerates the rest, makes the preview and does the bot commit.
+#               It runs no KiCad and no firmware toolchain: `VIBECAD_REUSE_BUILD=1` makes the requirements report
+#               and the pin check read the jobs' results.
 # The jobs hand their generated files over as artifacts. Each runs `./vibecad docs --domain D --adopt`, which records
 # in the output manifest that it built its outputs, so `build` only regenerates the small rest.
 
@@ -46,13 +47,29 @@ jobs:
     outputs:
       container: ${{ steps.e.outputs.container }}
       kicad: ${{ steps.e.outputs.kicad }}
+      bot: ${{ steps.bot.outputs.bot }}
     steps:
       - uses: actions/checkout@v5
       - id: e
         run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
+      # A run on the bot's own "Regenerate outputs for" commit (started when the bot pushes with an App token or
+      # PAT) would repeat every check. The run that made the commit already checked that tree and posted the
+      # `checks` status on it, so every job below is skipped.
+      - id: bot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          msg=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq '.author.login + " " + (.commit.message | split("\n")[0])' || true)
+          case "$msg" in
+            *"[bot] Regenerate outputs for "*) echo "bot=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "bot=false" >> "$GITHUB_OUTPUT" ;;
+          esac
 
   # What changed decides which of the discipline jobs below run.
   changes:
+    needs: env
+    if: needs.env.outputs.bot != 'true'
     runs-on: ubuntu-24.04
     outputs:
       kicad: ${{ steps.c.outputs.kicad }}
@@ -75,7 +92,8 @@ jobs:
 
   electrical:
     needs: [env, changes]
-    if: needs.env.outputs.kicad == 'true' && needs.changes.outputs.kicad == 'true'
+    # Always with a board: the requirements' ERC/DRC evidence and the pin check read its reports.
+    if: needs.env.outputs.kicad == 'true' && needs.env.outputs.bot != 'true'
     runs-on: ubuntu-24.04
     container: ${{ fromJSON(needs.env.outputs.container) }}
     steps:
@@ -121,11 +139,11 @@ jobs:
         run: ./vibecad setup --yes --domain mechanical
       - name: Mechanical (build, fit checks, renders)
         run: |
-          mkdir -p src/mechanical/generated
+          mkdir -p src/mechanical/generated build/mechanical build/.cache/mechanical
           ./vibecad mechanical --render
           ./vibecad docs --domain mechanical --adopt
           mkdir -p build/ci && cp .github/outputs-manifest.json build/ci/manifest-mechanical.json
-          tar -cf build/ci/mechanical.tar src/mechanical/generated
+          tar -cf build/ci/mechanical.tar src/mechanical/generated build/mechanical build/.cache/mechanical
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -147,14 +165,20 @@ jobs:
       - name: Install the tools
         run: ./vibecad setup --yes --system-deps --domain firmware
       - name: Firmware
-        run: ./vibecad firmware
+        run: |
+          ./vibecad firmware
+          mkdir -p build/ci && tar -cf build/ci/firmware.tar build/firmware
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ci-firmware
+          path: build/ci/
+          if-no-files-found: ignore
 
   build:
     # Publishes the run: merges what the jobs above generated, regenerates the rest, the preview, the bot commit.
     needs: [env, changes, electrical, mechanical, firmware]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.env.outputs.bot != 'true' }}
     runs-on: ubuntu-24.04
-    container: ${{ fromJSON(needs.env.outputs.container) }}
     permissions:
       contents: write   # the bot commit (read-only for forks, which are dry runs anyway)
     outputs:
@@ -163,12 +187,11 @@ jobs:
     env:
       # Same-repo PRs commit the regenerated outputs to the PR branch. Anything else is a dry run.
       DRY_RUN: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+      # No KiCad or firmware toolchain here: the requirements report and the pin check read the jobs' results.
+      VIBECAD_REUSE_BUILD: "1"
       # The preview (visual diff and viewer) is a review aid: same-repo PRs and pushes to main.
       PREVIEW: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     steps:
-      - name: Git for the checkout, in a bare container
-        if: needs.env.outputs.container != 'null'
-        run: command -v git >/dev/null || (apt-get update -q && apt-get install -y -q git ca-certificates)
       # Optional: push the bot commit with an App token (vars.BOT_APP_ID + secrets.BOT_APP_PRIVATE_KEY)
       # or a PAT (secrets.BOT_TOKEN), so GitHub starts the follow-up runs without approval.
       # With neither, the workflow's own token is used (follow-up runs wait for approval).
@@ -183,14 +206,11 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           token: ${{ steps.app.outputs.token || secrets.BOT_TOKEN || github.token }}
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Free runner disk (the Android SDK, mounted by `ci-env`)
-        if: needs.env.outputs.container != 'null'
-        run: rm -rf /free/android/* || true
+      # Only the core Python tools: no KiCad, no firmware toolchain, no firmware install command.
       - name: Install the tools
-        run: ./vibecad setup --yes${{ needs.env.outputs.container != 'null' && ' --system-deps' || '' }}
+        run: ./vibecad setup --yes --domain mechanical
 
-      - name: What the electrical and mechanical jobs generated
+      - name: What the discipline jobs generated
         uses: actions/download-artifact@v7
         with:
           pattern: ci-*

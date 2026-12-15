@@ -10,7 +10,7 @@ from . import kicad_reports
 from .report import Finding
 
 NAME = "electrical"
-STEPS = ("erc", "drc", "schematic-pdf", "bom", "board-step", "renders")
+STEPS = ("erc", "drc", "netlist", "schematic-pdf", "bom", "board-step", "renders")
 BOM_FIELDS = "Reference,Value,Footprint,${QUANTITY},MPN"
 BOM_LABELS = "Refs,Value,Footprint,Qty,MPN"
 BOM_GROUP = "Value,Footprint,MPN"
@@ -98,6 +98,8 @@ def run(root: Path, only: list[str] | None = None) -> list[Finding]:
         _run([*exe, "pcb", "drc", "--format", "json", "--severity-all", "--schematic-parity",
               "-o", str(rep / "drc.json"), str(pcb)], True)
         findings += kicad_reports.check_file("drc", rep / "drc.json", root)
+    if "netlist" in only:  # for the pin check in a job that has no KiCad (CI's final job)
+        _run([*exe, "sch", "export", "netlist", "--format", "kicadxml", "-o", str(rep / "netlist.xml"), str(sch)])
     if "schematic-pdf" in only:
         _run([*exe, "sch", "export", "pdf", "-o", str(gen / "schematic.pdf"), str(sch)])
     if "bom" in only:

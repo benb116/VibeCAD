@@ -35,7 +35,7 @@ def test_renders_and_loads(tmp_path, name):
     assert "${{ github.ref }}" in wf and "[[" not in wf
     import yaml
     jobs = yaml.safe_load(wf)["jobs"]
-    assert jobs["build"]["container"] == "${{ fromJSON(needs.env.outputs.container) }}" and "env" in jobs
+    assert jobs["electrical"]["container"] == "${{ fromJSON(needs.env.outputs.container) }}" and "env" in jobs
     assert "[[" not in (dst / "AGENTS.md").read_text()
     assert (dst / "CLAUDE.md").read_text().startswith("@AGENTS.md")
     assert cfg.agents.harnesses == d.get("agent_harnesses", ["claude"])
@@ -269,7 +269,7 @@ def test_build_workflow_has_a_job_per_discipline(tmp_path):
     dst = render(tmp_path / "p", ANSWER_SETS["board"])
     jobs = yaml.safe_load((dst / ".github/workflows/build.yml").read_text())["jobs"]
     assert {"env", "changes", "electrical", "mechanical", "firmware", "build", "checks"} <= set(jobs)
-    assert "container" in jobs["electrical"] and "container" not in jobs["mechanical"] and "container" not in jobs["firmware"]
+    assert "container" in jobs["electrical"] and not any("container" in jobs[j] for j in ("mechanical", "firmware", "build"))
     assert "--domain firmware" in str(jobs["firmware"]["steps"]) and "--domain electrical" in str(jobs["electrical"]["steps"])
     assert set(jobs["checks"]["needs"]) >= {"electrical", "mechanical", "firmware", "build"}
 
@@ -369,3 +369,27 @@ def test_standard_hardware_library_works_with_the_pinned_build123d():
     screw = SocketHeadCapScrew(size="M3-0.5", length=8, fastener_type="iso4762")
     nut = HexNut(size="M3-0.5", fastener_type="iso4032")
     assert screw.is_valid and nut.is_valid and screw.volume > nut.volume > 0
+
+
+def test_reuse_build_reads_the_jobs_results(tmp_path, monkeypatch):
+    """The final CI job has no KiCad or firmware toolchain: with VIBECAD_REUSE_BUILD=1 evidence comes from build/."""
+    import json, sys
+    dst = render(tmp_path / "p", {"project_name": "Widget", "has_pcb": False})
+    sys.path.insert(0, str(dst / ".vibecad"))
+    from vibecad import build, config, firmware
+    from vibecad.report import Finding
+    monkeypatch.setenv("VIBECAD_REUSE_BUILD", "1")
+    cfg = config.load(dst)
+    try:
+        build.run_evidence(dst, cfg, "firmware")
+        raise AssertionError("expected RuntimeError")
+    except RuntimeError:
+        pass
+    firmware.record(dst, [])
+    assert build.run_evidence(dst, cfg, "firmware") == []
+    firmware.record(dst, [Finding("firmware", "boom")])
+    assert not firmware.marker(dst).exists()
+    rep = dst / "build" / "electrical"
+    rep.mkdir(parents=True)
+    (rep / "erc.json").write_text(json.dumps({"sheets": []}))
+    assert isinstance(build.run_evidence(dst, cfg, "erc"), list)

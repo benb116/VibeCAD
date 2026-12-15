@@ -89,6 +89,11 @@ def project_features(root: Path) -> dict[str, bool]:
     }
 
 
+def reuse_build() -> bool:
+    """CI's final job sets VIBECAD_REUSE_BUILD=1: it has no KiCad or firmware toolchain and reads what the discipline jobs left in build/."""
+    return os.environ.get("VIBECAD_REUSE_BUILD") == "1"
+
+
 def venv_python(root: Path) -> Path:
     return root / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 

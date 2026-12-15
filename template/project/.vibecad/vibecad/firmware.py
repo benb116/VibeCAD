@@ -63,6 +63,19 @@ PRESETS = {
 }
 
 
+def marker(root: Path) -> Path:
+    return root / "build" / "firmware" / "passed"
+
+
+def record(root: Path, findings: list[Finding]) -> None:
+    """Leave (or remove) a marker that this build passed, for a CI job that cannot run the toolchain (`env.reuse_build`)."""
+    m = marker(root)
+    m.unlink(missing_ok=True)
+    if not any(f.severity == "error" for f in findings):
+        m.parent.mkdir(parents=True, exist_ok=True)
+        m.write_text(git_describe(root) + "\n")
+
+
 def commands(cfg: Config) -> dict:
     """The effective test, build and artifacts: the toolchain's preset, overridden by what project.toml sets."""
     fw = cfg.firmware

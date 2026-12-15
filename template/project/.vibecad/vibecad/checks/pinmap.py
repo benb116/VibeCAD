@@ -72,6 +72,9 @@ def parse_pcb_pads(text: str) -> list[Node]:
 
 def load_nodes(root: Path) -> tuple[list[Node], list[Finding]]:
     el = layout.electrical(root)
+    saved = root / "build" / "electrical" / "netlist.xml"
+    if env.reuse_build() and saved.exists():  # exported by this run's electrical job
+        return parse_netlist_xml(saved.read_text()), []
     for sch in sorted(el.glob("*.kicad_sch")):
         cli = env.find_kicad_cli()
         if not cli:
