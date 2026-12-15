@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+## v0.2.6
+
 - Changed: the Build workflow has one job per discipline instead of one big job in the KiCad image. `electrical` runs in KiCad's image (only when the project has a board), `mechanical` on a plain runner after it (it needs the board STEP), `firmware` on a plain runner in parallel, and a final `build` job merges their outputs, regenerates the rest, makes the preview and does the bot commit (still in the KiCad image, because the requirements' ERC/DRC evidence and the pin check use `kicad-cli`). A firmware `[firmware] install` that needs `curl` (a device pack download) now works: it runs on a runner that has it, and `.vibecad/setup` installs `curl` and `unzip` itself in a bare image when an install command is set. New: `./vibecad setup --domain electrical|mechanical|firmware` (only what one job needs), `./vibecad docs --domain D --adopt` and `docs --merge` (how jobs record the outputs they built), and `./vibecad changes` now runs before the tools are installed. **Action needed**: `copier update` brings the workflow; if you edited `.github/workflows/build.yml`, re-apply your edits to the new jobs.
 
 ## v0.2.5
