@@ -1,6 +1,6 @@
 ---
 name: schematic-layout
-description: Edit the KiCad schematic or board, run ERC/DRC and explain findings. Use for any change under src/electrical/.
+description: How to edit the KiCad schematic and board files safely, keep them in step with src/system.toml, run ERC/DRC and explain findings. Use when changing anything under src/electrical/. Good layout practice is pcb-layout-rules, supply and budget design is power-design, part choice is part-selection.
 ---
 
 # Schematic and layout (KiCad 10)
@@ -8,6 +8,8 @@ description: Edit the KiCad schematic or board, run ERC/DRC and explain findings
 A project has no `src/electrical/` until the design decides it needs a custom board. If it is missing and the design calls for one, confirm with the engineer, then run `./vibecad add-board [--house H]` before editing anything.
 
 The `.kicad_sch` and `.kicad_pcb` files are the **source of truth** for the board. Edit them directly (or with a KiCad MCP server, `kiutils`, or KiCad's IPC API if the project has chosen one; see `docs/next-steps.md`). A wrong edit to these verbose S-expression files is easy to miss, so every edit is verified.
+
+Design guidance is in other skills: `power-design` before changing supply, rails or loads, `pcb-layout-rules` when placing or routing (fab limits, decoupling, return paths, silkscreen), `part-selection` for every part.
 
 **Rules**
 - Keep UUIDs unique, keep existing structure and formatting, and make the smallest edit that does the job.

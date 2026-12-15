@@ -4,6 +4,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Skills: `mechanical-design` and `schematic-layout` are now the tooling skills (how to edit and verify), with design rules moved to the new skills they point to; descriptions of `part-selection`, `design-review`, `pr-walkthrough`, `status`, `release`, `bench-results`, `trade-study` and `decision-record` say which neighbouring skill to use instead. **Action needed**: none.
 - New skill `fab-handoff`: packages, inspection, quote and order log for board, assembly, print and distributor orders. **Action needed**: none; `copier update` brings it and `./vibecad agents` copies it to the chosen agents.
 - New skill `fasteners-and-joints`: choosing and sizing screws, inserts, snaps, press fits, magnets and adhesive. **Action needed**: none; `copier update` brings it and `./vibecad agents` copies it to the chosen agents.
 - New skill `fits-and-tolerances`: clearances, tolerance stacks and `fit.toml` rules between mating parts. **Action needed**: none; `copier update` brings it and `./vibecad agents` copies it to the chosen agents.

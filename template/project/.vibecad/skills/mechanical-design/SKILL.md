@@ -1,9 +1,15 @@
 ---
 name: mechanical-design
-description: Author or change a mechanical part or assembly in build123d, run the fit checks, render, and keep the design-intent note. Use for any change under src/mechanical/.
+description: How to model and verify mechanical parts and assemblies in build123d - part file layout, design-intent note, named features, assemblies, board outline, fit.toml, renders. Use when editing src/mechanical/. What makes a part good is in dfm-print, fits-and-tolerances and fasteners-and-joints; bought hardware is part-selection.
 ---
 
 # Mechanical design (build123d)
+
+This skill is the **tooling**: how a part is written, checked and rendered. Design rules live in their own skills; use them while shaping a part:
+- `dfm-print`: walls, features, orientation and supports for the chosen print process (`./vibecad check printability`).
+- `fits-and-tolerances`: clearances, stacks and `fit.toml` rules between mating parts.
+- `fasteners-and-joints`: screws, inserts, snaps and other joints.
+- `part-selection` (Mechanical parts): any bought part.
 
 **Layout.** One file per part in `src/mechanical/parts/<name>.py`, assemblies in `src/mechanical/assemblies/<name>.py`, fit rules in `src/mechanical/checks/fit.toml`, vendor STEP files in `src/mechanical/purchased/`. Any bought part (screws, magnets, bearings, standoffs, extrusions, enclosures, stock) is chosen with the **`part-selection` skill** (its Mechanical parts section), from the suppliers in `project.toml` `sourcing.distributors`: use it before putting a hardware size or part into a design, and when researching options. For a bought part with no CAD (often Amazon), model it from the listed dimensions and record the ASIN, seller and where the dimensions came from.
 
@@ -38,4 +44,4 @@ Keep the size and length in `src/system.toml`, and check the dimensions against 
 3. Look at the renders (the engineer can keep `./vibecad watch` running to see each change in the 3D viewer). Fix failures rather than loosening `fit.toml`.
 4. Update the intent note, any affected decision, and run `./vibecad check`.
 
-Printability limits for the chosen print service are in `docs/vendors/`; follow them (minimum wall, hole tolerances).
+Name printed walls `<name>_wall_mm` in `src/system.toml` so `./vibecad check printability` sees them; the rest of the print rules are in `dfm-print`.
