@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+## v0.2.8
+
 - Fix (#18): the staleness hash of a committed output (`.github/outputs-manifest.json`) no longer includes `__pycache__` or `.pyc` files that a glob such as `src/mechanical/**` picked up, so it depends only on source inputs and no longer differs between machines. **Action needed**: the stored hashes change once; run `./vibecad docs` and commit `.github/outputs-manifest.json`.
 - Watch: while a build runs, `./vibecad watch` now shows its progress, both on the blank "Building…" page of the first start and in the viewer's Updates panel: step N of M, what it is doing, seconds elapsed and the latest output lines. `diff` prints `diff: [n/m] …` step lines for this. Fix: Ctrl-C stops the watcher cleanly (it stopped with a traceback, and a build in progress now stops with it). Nothing to do.
 
