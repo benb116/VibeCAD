@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 
@@ -259,6 +260,37 @@ def test_build_workflow_has_a_job_per_discipline(tmp_path):
     assert "container" in jobs["electrical"] and "container" not in jobs["mechanical"] and "container" not in jobs["firmware"]
     assert "--domain firmware" in str(jobs["firmware"]["steps"]) and "--domain electrical" in str(jobs["electrical"]["steps"])
     assert set(jobs["checks"]["needs"]) >= {"electrical", "mechanical", "firmware", "build"}
+
+
+def test_workflows_only_read_declared_job_outputs(tmp_path):
+    """An undeclared `needs.<job>.outputs.<name>` is an empty string, not an error: the job behind the `if` is just skipped."""
+    import re
+
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    for w in (dst / ".github/workflows").glob("*.yml"):
+        text = w.read_text()
+        jobs = yaml.safe_load(text)["jobs"]
+        for job, output in re.findall(r"needs\.([\w-]+)\.outputs\.([\w-]+)", text):
+            assert output in jobs[job].get("outputs", {}), f"{w.name}: {job} does not declare the output {output!r}"
+
+
+@pytest.mark.parametrize("domain", ["mechanical", "firmware"])
+def test_doctor_checks_only_the_jobs_domain(tmp_path, domain):
+    """A CI job installs only its domain's tools, so doctor (the last step of setup) must not require the others'."""
+    dst = render(tmp_path / "p", ANSWER_SETS["oshpark-avr"])   # a board and avr-gcc firmware
+    bare = tmp_path / "bin"   # no kicad-cli, avr-gcc or make on PATH
+    bare.mkdir()
+    env = {**os.environ, "PATH": str(bare), "KICAD_CLI": "", "VIBECAD_NO_VENV": "1"}
+    code = "import runpy,sys; from vibecad import env; env.kicad_status=lambda: ('missing', 'none'); sys.argv=sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+    env["PYTHONPATH"] = str(dst / ".vibecad")
+    def doctor(*args):
+        return subprocess.run([sys.executable, "-c", code, str(dst / ".vibecad/doctor"), *args], cwd=dst, env=env, capture_output=True, text=True)
+    assert doctor().returncode == 1
+    r = doctor("--domain", domain)
+    assert "kicad    not checked" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == (1 if domain == "firmware" else 0), r.stdout + r.stderr
+    assert doctor("--domain", "electrical").returncode == 1
 
 
 def test_changes_runs_before_install_and_docs_merge_takes_the_jobs_entries(tmp_path):

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""What is installed, what this project needs, and the command to fix what is missing."""
+"""What is installed, what this project needs, and the command to fix what is missing.
+
+`--domain NAME` (repeatable) checks only what that CI job needs, as `.vibecad/setup --domain` installs it.
+"""
+import argparse
 import sys
 from pathlib import Path
 
@@ -8,6 +12,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from vibecad import env  # noqa: E402
 
 env.reexec_in_venv(root)
+ap = argparse.ArgumentParser(description=__doc__)
+ap.add_argument("--domain", action="append", choices=["electrical", "mechanical", "firmware"])
+domains = ap.parse_args().domain
+want_kicad = not domains or "electrical" in domains
+want_fw = not domains or "firmware" in domains
 bad = 0
 print(f"python   {sys.version.split()[0]} ({sys.prefix})")
 try:
@@ -18,12 +27,16 @@ except ImportError as e:
     bad = 1
 feat = env.project_features(root)
 status, msg = env.kicad_status()
-if feat["kicad"]:
+if not want_kicad:
+    print("kicad    not checked (another domain)")
+elif feat["kicad"]:
     print(f"kicad    {status.upper()}: {msg}" + ("" if status == "ok" else "  -> .vibecad/setup --add kicad (or set KICAD_CLI)"))
     bad |= status in ("missing", "error")
 else:
     print(f"kicad    not needed (no board); {msg}")
-if feat["firmware"]:
+if not want_fw:
+    print("firmware not checked (another domain)")
+elif feat["firmware"]:
     import shutil
     ok = shutil.which("pio") or (root / ".venv/bin/pio").exists()
     print(f"firmware {'ok' if ok else 'MISSING: .vibecad/setup --add firmware'}")
@@ -37,6 +50,6 @@ else:
     print("firmware not needed")
 import tomllib
 _t = root / "project.toml"
-if _t.exists() and tomllib.loads(_t.read_text()).get("firmware", {}).get("install"):
+if want_fw and _t.exists() and tomllib.loads(_t.read_text()).get("firmware", {}).get("install"):
     print("firmware install command set in project.toml: .vibecad/setup runs it (not checked here)")
 sys.exit(1 if bad else 0)
