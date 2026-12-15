@@ -36,7 +36,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-from . import layout
+from . import ecaddiff, layout
 from . import render as rnd  # noqa: E402
 from . import review as review_mod  # noqa: E402
 
@@ -464,6 +464,7 @@ class Result:
     notes: list[str] = field(default_factory=list)   # problems with that file
     picked: bool = False                  # the images are the author's picks, not the automatic ones
     touched: dict = field(default_factory=dict)      # scene -> named features whose geometry the change overlaps
+    ecad: list = field(default_factory=list)         # semantic board/schematic changes (ecaddiff.py)
 
 
 def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, tool: Path | None = None,
@@ -489,6 +490,9 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, too
     res = Result()
     res.params = params_changes(root, base_ref)
     res.bom = bom_changes(root, base_ref)
+    ecad_base: dict[str, bytes] = {}
+    if want & {"viewer", "report"} and layout.electrical(root).is_dir():
+        res.ecad, ecad_base = ecaddiff.compute(root, base_ref, layout.electrical(root))
 
     # Mechanical: build now and at the base, compare scene by scene.
     head_scenes: dict[str, dict] = {}
@@ -555,7 +559,8 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, too
     if "viewer" in want:
         step("Writing the viewer")
         viewer.build_site(root, out, head_scenes=head_scenes, base_scenes=base_scenes,
-                          changes=res.scenes, base_label=base_sha, features=features, touched=touched)
+                          changes=res.scenes, base_label=base_sha, features=features, touched=touched,
+                          ecad=ecad_view(root, base_ref, res.ecad, ecad_base))
 
     if "report" in want:
         (out / "summary.md").write_text(summary(res, base_sha, url_base))
@@ -569,6 +574,7 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, too
             "walkthrough": res.walkthrough,
             "picked_views": res.picked,
             "touched_features": res.touched,
+            "electrical": res.ecad,
             "params": [{"key": k, "before": a, "after": b} for k, a, b in res.params],
             "bom": [{"line": k, "before": a, "after": b} for k, a, b in res.bom],
         }, indent=2, default=str))
@@ -616,6 +622,69 @@ def _schematic_candidate(root: Path, base_ref: str, only_page: int | None = None
         if share > 0.0002 and (best is None or share > best[0]):
             best = (share, i, before, after, max(len(a), len(b)))
     return best
+
+
+def _png(img: np.ndarray) -> bytes:
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.fromarray(img).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def live_renders(root: Path, log=print) -> tuple[bytes, bytes] | None:
+    """(board top PNG, schematic PDF) rendered now from the working tree, when its KiCad files have uncommitted edits:
+    the committed renders are the bot's and lag behind them (`./vibecad watch`). None when the files are
+    committed (the committed renders are right and keep the base and head renders from the same KiCad) or when
+    kicad-cli is missing or fails."""
+    from . import electrical
+
+    ed = layout.electrical(root)
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", str(ed.relative_to(root))], cwd=root,
+                           capture_output=True, text=True).stdout
+    if not any(line[3:].strip().strip('"').endswith((".kicad_pcb", ".kicad_sch")) for line in dirty.splitlines()):
+        return None
+    try:
+        sch, pcb = electrical.project_files(root)
+        exe = electrical.kicad_cli()
+        tmp = root / "build" / "diff-live"
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        run = lambda *a: subprocess.run([*exe, *a], capture_output=True, text=True, check=True)  # noqa: E731
+        run("pcb", "render", "--side", "top", "--quality", "basic", "--width", "1000", "--height", "1000",
+            "-o", str(tmp / "board_top.png"), str(pcb))
+        run("sch", "export", "pdf", "-o", str(tmp / "schematic.pdf"), str(sch))
+        return (tmp / "board_top.png").read_bytes(), (tmp / "schematic.pdf").read_bytes()
+    except (Exception, SystemExit) as e:  # noqa: BLE001  a missing or failing kicad-cli must not break the diff
+        log(f"diff: could not render the uncommitted KiCad files ({e}); using the committed renders")
+        return None
+
+
+def ecad_view(root: Path, base_ref: str, changes: list, base_files: dict[str, bytes]) -> dict | None:
+    """What the viewer's Changes mode for Board and Schematic needs: the base's KiCad files (shown with KiCanvas
+    as "Before"), the semantic changes, and the pixel diffs of the committed renders at full size (name -> PNG)."""
+    images: dict[str, bytes] = {}
+    live = live_renders(root) if changes else None
+    old_png, old_pdf = show(root, base_ref, PCB_IMAGE), show(root, base_ref, SCHEMATIC_PDF)
+    f_png, f_pdf = root / PCB_IMAGE[0], root / SCHEMATIC_PDF[0]
+    new_png = live[0] if live else f_png.read_bytes() if f_png.exists() else None
+    new_pdf = live[1] if live else f_pdf.read_bytes() if f_pdf.exists() else None
+    if old_png and new_png:
+        before, after = _rgb(old_png), _rgb(new_png)
+        third, share = pixel_diff(before, after, "render")
+        if share > 0:
+            images["diff-board.png"] = _png(third)
+    if old_pdf and new_pdf:
+        b, a = pdf_pages(old_pdf, 2.0), pdf_pages(new_pdf, 2.0)
+        blank = np.full((10, 10, 3), 255, dtype=np.uint8)
+        for i in range(max(len(a), len(b))):
+            before, after = (b[i] if i < len(b) else blank), (a[i] if i < len(a) else blank)
+            third, share = pixel_diff(before, after, "ink")
+            if share > 0.0002:
+                images[f"diff-sheet-{i + 1}.png"] = _png(third)
+    if not (changes or images):
+        return None                      # nothing changed on the electrical side: no Before / Changes controls
+    return {"changes": changes, "base_files": base_files, "images": images}
 
 
 def _picked(root: Path, base_ref: str, loaded, scenes: list[SceneChange], pcb, notes: list[str]) -> list:
@@ -682,7 +751,7 @@ def summary(res: Result, base_sha: str, url_base: str) -> str:
         lines += ["**What changed and why**", "", res.walkthrough, ""]
     if res.notes:
         lines += ["> " + n for n in res.notes] + [""]
-    if not (res.images or res.scenes or res.params or res.bom):
+    if not (res.images or res.scenes or res.params or res.bom or res.ecad):
         return ("### Visual diff\n\nNo visible change to the parts, board, schematic, parameters or BOM "
                 f"since `{base_sha}`.\n")
     # Large sections (pictures, tables, lists) are collapsed so the comment opens short; the viewer link
@@ -703,6 +772,9 @@ def summary(res: Result, base_sha: str, url_base: str) -> str:
     if res.touched:
         body = [f"- `{scene}`: " + ", ".join(f"`{n}`" for n in names) for scene, names in sorted(res.touched.items())]
         lines += collapsed(f"Named features touched ({sum(len(v) for v in res.touched.values())})", body)
+    if res.ecad:
+        body = [f"- **{c['domain']}** `{c['file']}`: {c['text']}" for c in res.ecad]
+        lines += collapsed(f"Board and schematic ({len(res.ecad)} changed)", body)
     if res.params:
         body = ["| Key | Before | After |", "| --- | --- | --- |"]
         body += [f"| `{k}` | {_fmt(a)} | {_fmt(b)} |" for k, a, b in res.params]
@@ -712,6 +784,11 @@ def summary(res: Result, base_sha: str, url_base: str) -> str:
         body += [f"| {k} | {a} | {b} |" for k, a, b in res.bom]
         lines += collapsed(f"BOM ({len(res.bom)} lines changed)", body)
     # Open on a scene where a named feature changed when there is one, else on the first changed scene.
+    if res.ecad and not res.scenes:
+        tab = "board" if any(c["domain"] == "board" for c in res.ecad) else "schematic"
+        lines += [f"[Open the board and schematic viewer]({url_base}index.html#tab={tab}&emode=diff) to compare before and after "
+                  f"(base `{base_sha}`).", ""]
+        return "\n".join(lines)
     first = next((sc.name for sc in res.scenes if sc.name in res.touched), res.scenes[0].name if res.scenes else "")
     link = f"{url_base}index.html" + (f"#scene={first}&mode=diff" if first else "")
     if first in res.touched:

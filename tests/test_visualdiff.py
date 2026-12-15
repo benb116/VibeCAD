@@ -545,3 +545,67 @@ def test_the_base_build_is_cached_by_commit(proj):
     r = sh(proj, "diff", "--base", "HEAD")
     assert "No visible change" in (proj / "build/site/summary.md").read_text()
     assert len(list((proj / "build/.cache/diff-base").glob("*/ok"))) == 2
+
+
+def test_board_change_gets_a_before_side_and_a_semantic_list_in_the_viewer(proj):
+    pcb = proj / "src/electrical/widget.kicad_pcb"
+    assert pcb.exists()
+    pcb.write_text(pcb.read_text().replace("(at 103.5 103.5)", "(at 104.5 103.5)", 1))
+    r = sh(proj, "diff", "--base", "HEAD")
+    assert r.returncode == 0, r.stdout + r.stderr
+    site = proj / "build/site"
+    md = (site / "summary.md").read_text()
+    assert "<summary>Board and schematic (1 changed)" in md and "H1 moved 1.00 mm" in md
+    el = json.loads((site / "manifest.json").read_text())["electrical"]
+    assert el["base"]["board"] == "electrical/base/widget.kicad_pcb" and (site / el["base"]["board"]).exists()
+    assert el["diff"]["changes"][0]["ref"] == "H1"
+    assert json.loads((site / "diff.json").read_text())["electrical"][0]["kind"] == "moved"
+
+
+def test_board_tab_before_after_and_changes_in_a_browser(proj):
+    pw = pytest.importorskip("playwright.sync_api")
+    pcb = proj / "src/electrical/widget.kicad_pcb"
+    pcb.write_text(pcb.read_text().replace("(at 103.5 103.5)", "(at 104.5 103.5)", 1))
+    assert sh(proj, "diff", "--base", "HEAD").returncode == 0
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a, **k):
+            pass
+
+    srv = Server(("127.0.0.1", 0), functools.partial(Quiet, directory=str(proj / "build/site")))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        with pw.sync_playwright() as p:
+            b = launch_chromium(p)
+            page = b.new_page()
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"http://127.0.0.1:{srv.server_address[1]}/index.html#tab=board")
+            page.wait_for_selector("#elist .ech")
+            assert "H1 moved 1.00 mm" in page.inner_text("#elist") and "emode=diff" in page.url
+            for mode, src in (("head", "electrical/widget.kicad_pcb"), ("base", "electrical/base/widget.kicad_pcb")):
+                page.click(f"#emode button[data-emode={mode}]")
+                assert page.get_attribute("kicanvas-source", "src") == src and f"emode={mode}" in page.url or mode == "head"
+            assert not errors
+            b.close()
+    finally:
+        srv.shutdown()
+
+
+def test_uncommitted_kicad_edits_are_rendered_live_for_the_changes_image(proj, monkeypatch, tmp_path):
+    """`vibecad watch` builds from the working tree: the committed renders lag, so the pixel diff renders them."""
+    sys.path.insert(0, str(proj / ".vibecad"))
+    from vibecad import electrical, visualdiff
+
+    fake = tmp_path / "kicad-cli"
+    fake.write_text('#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done\nprintf x > "$out"\n')
+    fake.chmod(0o755)
+    monkeypatch.setattr(electrical, "kicad_cli", lambda: [str(fake)])
+    monkeypatch.setattr(electrical, "project_files", lambda root: (root / "a.kicad_sch", root / "a.kicad_pcb"))
+    assert visualdiff.live_renders(proj) is None                      # committed: the committed renders are right
+    pcb = proj / "src/electrical/widget.kicad_pcb"
+    pcb.write_text(pcb.read_text().replace("(at 103.5 103.5)", "(at 104.5 103.5)", 1))
+    assert visualdiff.live_renders(proj) == (b"x", b"x")              # uncommitted: rendered now
+    monkeypatch.setattr(electrical, "kicad_cli", lambda: ["/nonexistent/kicad-cli"])
+    logged = []
+    assert visualdiff.live_renders(proj, log=logged.append) is None and "could not render" in logged[0]

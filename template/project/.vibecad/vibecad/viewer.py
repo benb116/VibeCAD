@@ -64,6 +64,24 @@ def _copy_electrical(root: Path, out: Path) -> dict:
             "schematic": [f"electrical/{f.name}" for f in schs]}
 
 
+def _write_ecad_diff(out: Path, ecad: dict, base_label: str, head: dict) -> dict:
+    """The Before side (the base's KiCad files), the pixel diffs and the semantic list, for the Changes mode."""
+    dest = out / "electrical"
+    base = ecad.get("base_files", {})
+    for name, data in base.items():
+        (dest / "base").mkdir(exist_ok=True)
+        (dest / "base" / name).write_bytes(data)
+    for name, data in ecad.get("images", {}).items():
+        (dest / name).write_bytes(data)
+    root_sch = head["schematic"][0].rsplit("/", 1)[-1] if head.get("schematic") else None   # the head's root sheet
+    schs = sorted((n for n in base if n.endswith(".kicad_sch")), key=lambda n: n != root_sch)
+    pcb = next((n for n in sorted(base) if n.endswith(".kicad_pcb")), None)
+    return {"base": {"board": f"electrical/base/{pcb}" if pcb else None,
+                     "schematic": [f"electrical/base/{n}" for n in schs]},
+            "diff": {"label": base_label, "changes": ecad.get("changes", []),
+                     "images": sorted(ecad.get("images", {}))}}
+
+
 def _models_hash(models: Path) -> str:
     """Short content hash of every model, so the page can cache-bust model URLs (Pages caches for minutes)."""
     h = hashlib.sha256()
@@ -75,7 +93,7 @@ def _models_hash(models: Path) -> str:
 
 def build_site(root: Path, out: Path, head_scenes: dict, base_scenes: dict | None = None,
                changes: list | None = None, base_label: str = "", features: dict | None = None,
-               touched: dict | None = None) -> dict:
+               touched: dict | None = None, ecad: dict | None = None) -> dict:
     """Write the viewer page, manifest and models into out. Returns the manifest."""
     out.mkdir(parents=True, exist_ok=True)
     models = out / "models"
@@ -112,7 +130,10 @@ def build_site(root: Path, out: Path, head_scenes: dict, base_scenes: dict | Non
                                  "removed_mm3": round(n.removed_vol, 1), "moved_mm": round(n.moved_mm, 3)}
                                 for n in sc.nodes]
         scenes.append(entry)
-    manifest = {"base": base_label, "scenes": scenes, "electrical": _copy_electrical(root, out),
+    electrical = _copy_electrical(root, out)
+    if ecad and electrical:
+        electrical.update(_write_ecad_diff(out, ecad, base_label, electrical))
+    manifest = {"base": base_label, "scenes": scenes, "electrical": electrical,
                 "build": _models_hash(models)}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
     for name in ("index.html", "viewer.css"):

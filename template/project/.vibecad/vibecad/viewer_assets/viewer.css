@@ -28,3 +28,7 @@ button.feat { text-align:left; margin-bottom:4px; } button.feat .tch { color:var
 #parts .row .pname { cursor: pointer; flex: 1; }
 #parts .row.sel { background: rgba(245,158,11,.25); outline: 1px solid #f59e0b; border-radius: 4px; }
 #watcherror { position:fixed; right:12px; bottom:12px; max-width:60vw; max-height:40vh; overflow:auto; background:#7f1d1d; color:#fff; padding:10px; font-size:12px; z-index:20; white-space:pre-wrap; }
+body:not(.ecad) aside .onlyecad { display:none; } aside .onlyecad[hidden] { display:none; }
+#ediff { position:absolute; inset:0; overflow:auto; padding:12px; background:var(--bg); } #ediff img { display:block; max-width:100%; margin:0 0 14px; border:1px solid var(--line); background:#fff; }
+#elist .ech { padding:3px 0; border-bottom:1px solid var(--line); font-size:13px; }
+#elist .ech.added { color:var(--add); } #elist .ech.removed { color:var(--del); }
