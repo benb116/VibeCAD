@@ -73,6 +73,7 @@ def test_evaluate_statuses(tmp_path):
     assert md.index("R1") < md.index("R4")                       # failures first
     assert "2 pass, 1 fail, 2 manual, 2 open" in md
     assert "| mass | 4.0 g | 10 g | +6.0 g | pass |" in md
+    assert "<details open><summary>Requirement table" in md      # a failure keeps the table open
 
 
 def test_budget_over_and_unknown(tmp_path):
@@ -123,7 +124,7 @@ def test_example_end_to_end(proj):
         assert f"| {rid} |" in md
     assert "| R1 | The board seats on its standoffs inside the enclosure. | pass |" in md
     assert "| R5 |" in md and "| manual |" in md
-    assert "**Budgets**" in md
+    assert "<summary>Budgets</summary>" in md and md.count("<details") == md.count("</details>")
     # a heavier part fails R3 and the command
     f = proj / "docs/budget.toml"
     f.write_text(f.read_text().replace("target_g = 25", "target_g = 5"))

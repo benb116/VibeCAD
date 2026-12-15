@@ -149,7 +149,7 @@ def markdown(budgets: dict[str, Budget]) -> list[str]:
     rows = [(k, b) for k, b in budgets.items() if b.target is not None or b.total is not None]
     if not rows:
         return []
-    out = ["**Budgets**", "", "| Budget | Estimate | Target | Margin | |", "| --- | --- | --- | --- | --- |"]
+    out = [f"<details{' open' if any(b.status == 'fail' for _, b in rows) else ''}><summary>Budgets</summary>", "", "| Budget | Estimate | Target | Margin | |", "| --- | --- | --- | --- | --- |"]
     icon = {"pass": "pass", "fail": "FAIL", "unknown": "not computed"}
     for k, b in rows:
         est = "-" if b.total is None else f"{b.total:.1f} {b.unit}"
@@ -159,5 +159,5 @@ def markdown(budgets: dict[str, Budget]) -> list[str]:
     for k, b in rows:
         if b.note:
             out.append(f"\n<sub>{k}: {b.note}</sub>")
-    out.append("")
+    out += ["", "</details>", ""]
     return out

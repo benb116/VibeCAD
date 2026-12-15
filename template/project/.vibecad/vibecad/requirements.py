@@ -136,10 +136,12 @@ def markdown(results: list[Result], budgets: dict[str, budget_mod.Budget]) -> st
     lines = ["### Requirements", "",
              f"{n['pass']} pass, {n['fail']} fail, {n['manual']} manual, {n['open']} open (of {len(results)}).", ""]
     if results:
-        lines += ["| ID | Requirement | Status | Evidence |", "| --- | --- | --- | --- |"]
+        # collapsed unless something fails; the counts above stay visible
+        lines += [f"<details{' open' if n['fail'] else ''}><summary>Requirement table</summary>", "",
+                  "| ID | Requirement | Status | Evidence |", "| --- | --- | --- | --- |"]
         label = {"pass": "pass", "fail": "**FAIL**", "manual": "manual", "open": "open"}
         for r in sorted(results, key=lambda r: ("fail", "open", "manual", "pass").index(r.status)):
             lines.append(f"| {r.req.id} | {r.req.text} | {label[r.status]} | {'; '.join(r.details) or '-'} |")
-        lines.append("")
+        lines += ["", "</details>", ""]
     lines += budget_mod.markdown(budgets)
     return "\n".join(lines)

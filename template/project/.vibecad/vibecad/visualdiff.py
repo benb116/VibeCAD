@@ -671,6 +671,11 @@ def _overlap(a, b, tol: float = 1e-6) -> bool:
             and a.min.Z <= b.max.Z + tol and b.min.Z <= a.max.Z + tol)
 
 
+def collapsed(title: str, body: list[str], open_: bool = False) -> list[str]:
+    """A <details> block for the PR comment; blank lines keep the markdown inside it rendering."""
+    return [f"<details{' open' if open_ else ''}><summary>{title}</summary>", "", *body, "", "</details>", ""]
+
+
 def summary(res: Result, base_sha: str, url_base: str) -> str:
     lines = ["### Visual diff", ""]
     if res.walkthrough:
@@ -680,28 +685,32 @@ def summary(res: Result, base_sha: str, url_base: str) -> str:
     if not (res.images or res.scenes or res.params or res.bom):
         return ("### Visual diff\n\nNo visible change to the parts, board, schematic, parameters or BOM "
                 f"since `{base_sha}`.\n")
-    for im in res.images:
-        lines += [f"![{im['caption']}]({url_base}{im['file']})", f"<sub>{im['caption']}</sub>", ""]
+    # Large sections (pictures, tables, lists) are collapsed so the comment opens short; the viewer link
+    # and the one-line counts in each summary stay visible.
+    if res.images:
+        body = []
+        for im in res.images:
+            body += [f"![{im['caption']}]({url_base}{im['file']})", f"<sub>{im['caption']}</sub>", ""]
+        lines += collapsed(f"Pictures ({len(res.images)})", body[:-1])
     if res.scenes:
-        lines += ["**Parts**", "", "| Part | Change | Added | Removed |", "| --- | --- | --- | --- |"]
+        body = ["| Part | Change | Added | Removed |", "| --- | --- | --- | --- |"]
         for s in res.scenes:
             for n in s.nodes:
                 what = f"moved {n.moved_mm:.2f} mm" if n.kind == "moved" else n.kind
-                lines.append(f"| {s.name}{'' if s.name == n.name else ' / ' + n.name} | {what} | "
-                             f"{n.added_vol:.0f} mm³ | {n.removed_vol:.0f} mm³ |")
-        lines.append("")
+                body.append(f"| {s.name}{'' if s.name == n.name else ' / ' + n.name} | {what} | "
+                            f"{n.added_vol:.0f} mm³ | {n.removed_vol:.0f} mm³ |")
+        lines += collapsed(f"Parts ({len(body) - 2} changed)", body)
     if res.touched:
-        lines += ["**Named features touched**", ""]
-        lines += [f"- `{scene}`: " + ", ".join(f"`{n}`" for n in names) for scene, names in sorted(res.touched.items())]
-        lines.append("")
+        body = [f"- `{scene}`: " + ", ".join(f"`{n}`" for n in names) for scene, names in sorted(res.touched.items())]
+        lines += collapsed(f"Named features touched ({sum(len(v) for v in res.touched.values())})", body)
     if res.params:
-        lines += ["**Parameters**", "", "| Key | Before | After |", "| --- | --- | --- |"]
-        lines += [f"| `{k}` | {_fmt(a)} | {_fmt(b)} |" for k, a, b in res.params]
-        lines.append("")
+        body = ["| Key | Before | After |", "| --- | --- | --- |"]
+        body += [f"| `{k}` | {_fmt(a)} | {_fmt(b)} |" for k, a, b in res.params]
+        lines += collapsed(f"Parameters ({len(res.params)} changed)", body)
     if res.bom:
-        lines += ["**BOM**", "", "| Line (value, footprint, MPN) | Before | After |", "| --- | --- | --- |"]
-        lines += [f"| {k} | {a} | {b} |" for k, a, b in res.bom]
-        lines.append("")
+        body = ["| Line (value, footprint, MPN) | Before | After |", "| --- | --- | --- |"]
+        body += [f"| {k} | {a} | {b} |" for k, a, b in res.bom]
+        lines += collapsed(f"BOM ({len(res.bom)} lines changed)", body)
     # Open on a scene where a named feature changed when there is one, else on the first changed scene.
     first = next((sc.name for sc in res.scenes if sc.name in res.touched), res.scenes[0].name if res.scenes else "")
     link = f"{url_base}index.html" + (f"#scene={first}&mode=diff" if first else "")
