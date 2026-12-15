@@ -14,7 +14,7 @@ ASSEMBLY = {"hand", "jlcpcb-pcba", "pcbway-assembly"}
 # Presets that fill in the firmware contract (install/test/build/artifacts). "custom": the project says what to run.
 TOOLCHAINS = {"platformio", "avr-gcc", "make", "custom", "none"}
 LEGACY_TOOLCHAINS = {"zephyr": "custom", "esp-idf": "custom"}  # names from v0.2.2: no preset, so the project's own commands
-DISTRIBUTORS = {"digikey", "mouser", "lcsc", "adafruit", "amazon", "mcmaster", "misumi"}
+DISTRIBUTORS = {"digikey", "mouser", "octopart", "lcsc", "adafruit", "amazon", "mcmaster", "misumi"}
 LINK_ONLY = {"adafruit", "amazon", "mcmaster", "misumi"}  # no stock/price lookup (see docs/vendors/sourcing.md): a BOM list to order from by hand
 MCP_SERVERS = {"pcbparts", "partuno", "nexar"}
 PRINT_SERVICES = {"jlc3dp", "craftcloud", "home-fdm"}
@@ -93,6 +93,15 @@ class Fab(_Model):
     packages: Annotated[list[str], _each("fab package", FAB_PACKAGES)] = []
 
 
+class Quote(_Model):
+    """Order details `./vibecad quote` cannot read from the design (it takes the rest from the board and the capability data)."""
+    quantity: int | None = Field(default=None, ge=1)  # boards or units to order; default: [sourcing] build_quantity
+    finish: str | None = None  # surface finish; default: the first the board house offers
+    copper_oz: float | None = None  # outer copper weight; default: the first the board house offers
+    spares_pct: float = Field(default=0, ge=0)  # extra parts to buy in the distributor carts, in percent of each line (rounded up)
+    solder_mask: str = "green"  # colour to enter on the board house's form
+
+
 class Workshop(_Model):
     soldering: Annotated[list[str], _each("soldering tool", SOLDERING)] = ["iron"]
     stencil: bool = False
@@ -115,7 +124,7 @@ class Agents(_Model):
 
 # Check ids a project's own checks must not reuse: the built-ins `./vibecad check` runs, plus the other evidence names
 # docs/requirements.md accepts (see requirements.py).
-BUILTIN_CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "features", "review", "release-rules", "requirements", "budget", "orders", "agents")
+BUILTIN_CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "solderability", "features", "review", "release-rules", "requirements", "budget", "orders", "agents")
 RESERVED_CHECK_NAMES = {*BUILTIN_CHECKS, "fit", "erc", "drc", "firmware", "manual", "none", "tbd"}
 
 
@@ -154,6 +163,7 @@ class Config(_Model):
     firmware: Firmware = Firmware()
     sourcing: Sourcing = Sourcing()
     fab: Fab = Fab()
+    quote: Quote = Quote()
     workshop: Workshop = Workshop()
     workflow: Workflow = Workflow()
     agents: Agents = Agents()

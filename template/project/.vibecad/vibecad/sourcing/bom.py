@@ -44,6 +44,30 @@ def make_providers(names: list[str], **kw) -> list[Provider]:
     return [PROVIDERS[n](**kw) for n in names if n in PROVIDERS]
 
 
+def search(mpn: str, qty: int, providers: list[Provider]) -> tuple[list[Offer], list[Finding]]:
+    """Look one MPN up at each provider (no BOM needed). A provider without keys or that fails is a warning."""
+    offers: list[Offer] = []
+    findings: list[Finding] = []
+    for p in providers:
+        try:
+            offers += p.lookup(mpn, qty)
+        except MissingCredentials as e:
+            findings.append(Finding("part-search", f"skipping {p.name}: {e}", "warning"))
+        except SourcingError as e:
+            findings.append(Finding("part-search", f"{p.name}: lookup failed: {e}", "warning"))
+    if not offers and not findings:
+        findings.append(Finding("part-search", f"{mpn}: no offers found; check the MPN", "warning"))
+    return offers, findings
+
+
+def search_table(offers: list[Offer], qty: int) -> str:
+    out = [f"| Distributor | Part no. | Stock | Unit price at {qty} | Lifecycle | Link |", "| --- | --- | ---: | ---: | --- | --- |"]
+    for o in sorted(offers, key=lambda o: (o.unit_price_usd is None, o.unit_price_usd or 0)):
+        price = f"${o.unit_price_usd:.4f}" if o.unit_price_usd is not None else "?"
+        out.append(f"| {o.distributor} | {o.spn} | {o.stock} | {price} | {o.lifecycle or '?'} | {o.url} |")
+    return "\n".join(out)
+
+
 def refresh(root: Path, cfg: Config, providers: list[Provider] | None = None) -> list[Finding]:
     """Online: query each configured distributor for each MPN; write build/sourcing/bom-status.{json,md}."""
     providers = providers if providers is not None else make_providers(cfg.sourcing.distributors)

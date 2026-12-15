@@ -50,6 +50,14 @@ mcp = ["pcbparts"]               # supplier MCP servers in .mcp.json and .codex/
 # Examples: ["jlcpcb-pcba", "digikey-bom", "jlc3dp"] or ["oshpark", "mouser-bom"].
 packages = []
 
+[quote]
+# Order details `./vibecad quote` cannot read from the design. All optional.
+# quantity = 5                  # units to order; default: [sourcing] build_quantity
+# finish = "ENIG"               # board surface finish; default: the first the board house offers
+# copper_oz = 1                 # outer copper weight; default: the first the board house offers
+# spares_pct = 10               # extra parts in the distributor BOM uploads, percent of each line
+# solder_mask = "green"
+
 [workshop]
 soldering = ["iron"]            # iron | hot-air | hot-plate | reflow-oven
 stencil = false

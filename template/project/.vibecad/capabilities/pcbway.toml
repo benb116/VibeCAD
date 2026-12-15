@@ -5,6 +5,9 @@ source = "https://www.pcbway.com/capabilities.html"
 as_of = "2026-12-11"
 # Standard process values, conservative. Not compared line by line with the live page (see jlcpcb.toml).
 verified = false
+# Indicative prices (price_*, [assembly]) feed `./vibecad quote` only. They are rough figures from the vendor's public
+# price pages for small orders, USD, shipping and tax excluded, NOT compared with a live quote: always take the vendor's
+# instant quote as the price. Prices move; change them here when you see a real quote.
 
 [[class]]
 name = "standard-2layer"
@@ -24,6 +27,10 @@ min_board_mm = [5, 5]
 max_board_mm = [500, 1100]
 thickness_mm = [0.6, 0.8, 1.0, 1.2, 1.6, 2.0]
 finishes = ["HASL", "lead-free HASL", "ENIG", "OSP"]
+price_per_cm2_usd = 0.01
+price_min_order_usd = 5
+min_qty = 5
+qty_step = 5
 
 [[class]]
 name = "standard-4layer"
@@ -43,3 +50,13 @@ min_board_mm = [5, 5]
 max_board_mm = [500, 1100]
 thickness_mm = [0.8, 1.0, 1.2, 1.6, 2.0]
 finishes = ["HASL", "lead-free HASL", "ENIG", "OSP"]
+price_per_cm2_usd = 0.03
+price_min_order_usd = 25
+min_qty = 5
+qty_step = 5
+
+[assembly]
+setup_usd = 30
+stencil_usd = 7
+per_placement_usd = 0.002
+per_unique_part_usd = 0

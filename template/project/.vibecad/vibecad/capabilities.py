@@ -48,11 +48,26 @@ class BoardClass(_M):
     max_board_mm: tuple[float, float]
     thickness_mm: list[float]
     finishes: list[str]
+    # Indicative price, for `./vibecad quote` only (never a quote): bare board, per board, in USD, shipping and tax excluded.
+    price_per_cm2_usd: float | None = None
+    price_min_order_usd: float = 0.0
+    min_qty: int = 1
+    qty_step: int = 1
+
+
+class Assembly(_M):
+    """What the board house charges to place parts (indicative; `./vibecad quote`)."""
+    setup_usd: float = 0.0
+    stencil_usd: float = 0.0
+    per_placement_usd: float = 0.0
+    per_unique_part_usd: float = 0.0  # e.g. an "extended part" fee, applied to every unique part as an upper bound
 
 
 class Process(_M):
     name: str
     description: str = ""
+    price_per_cm3_usd: float | None = None  # indicative, `./vibecad quote`: material volume of the part
+    price_min_order_usd: float = 0.0
     min_wall_mm: float
     min_feature_mm: float
     hole_tolerance_mm: float
@@ -68,6 +83,7 @@ class Capability(_M):
     as_of: str
     verified: bool = False
     classes: list[BoardClass] = Field(default=[], alias="class")
+    assembly: Assembly | None = None
     process: list[Process] = []
 
 
@@ -239,8 +255,16 @@ def check_board(root: Path, cfg: Config) -> list[Finding]:
     try:
         cap = load(cfg.electrical.board_house)
         c = board_class(cap, copper_layers(pcbs[0]), cfg.electrical.house_class)
-        info = pcb.read_board(pcbs[0])
-    except (CapabilityError, ValueError) as e:
+    except CapabilityError as e:
+        return [Finding(NAME, str(e))]
+    return check_board_against(pcbs[0], cap, c)
+
+
+def check_board_against(pcb_file: Path, cap: Capability, c: BoardClass) -> list[Finding]:
+    """Size and thickness of a board against one house's class (`./vibecad quote` uses it for any house)."""
+    try:
+        info = pcb.read_board(pcb_file)
+    except ValueError as e:
         return [Finding(NAME, str(e))]
     out: list[Finding] = []
     w, h = sorted((info.width, info.height))

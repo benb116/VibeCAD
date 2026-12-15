@@ -1,0 +1,18 @@
+title = "Octopart BOM upload"
+vendor = "Octopart"
+kind = "bom"
+# Octopart is a search engine, not a seller: its BOM tool matches each line to offers from all sellers, so this is the
+# file to upload to compare stock and price across distributors before picking one. The column names follow Octopart's
+# BOM tool (MPN, Manufacturer, Quantity, Reference); NOT verified against the live tool: map the columns in its upload dialog if it asks.
+upload = "Upload bom.csv to Octopart's BOM tool (octopart.com/bom-tool) to compare offers from all sellers. Map the columns if asked."
+
+[[steps]]
+type = "bom"
+group_by = ["Value", "Footprint", "MPN"]
+columns = [
+  { header = "MPN", field = "MPN", required = true },
+  { header = "Manufacturer", field = "Manufacturer" },
+  { header = "Quantity", field = "${QUANTITY}" },
+  { header = "Description", field = "Value" },
+  { header = "Reference", field = "Reference" },
+]

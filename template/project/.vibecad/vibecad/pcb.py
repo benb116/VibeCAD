@@ -144,3 +144,41 @@ def read_board(path: Path) -> BoardInfo:
                     d = float(drill[1]) if drill else 0.0
                     info.holes.append(Hole(px - x0, py - y0, d))
     return info
+
+
+@dataclass
+class Pad:
+    number: str
+    kind: str  # smd | thru_hole | np_thru_hole | connect
+    x: float  # footprint-local, mm
+    y: float
+    w: float
+    h: float
+
+
+@dataclass
+class FootprintPads:
+    ref: str
+    name: str  # library nickname stripped: "R_0402_1005Metric"
+    side: str  # F.Cu | B.Cu
+    attrs: set[str]  # the footprint's (attr ...) flags: smd, through_hole, dnp, board_only, exclude_from_bom, ...
+    pads: list[Pad]
+
+
+def read_footprint_pads(path: Path) -> list[FootprintPads]:
+    """Every footprint with its pads in footprint-local coordinates (enough for pitch and pad counts)."""
+    out: list[FootprintPads] = []
+    for fp in _kids(parse_sexpr(Path(path).read_text()), "footprint"):
+        name = fp[1] if len(fp) > 1 and isinstance(fp[1], str) else ""
+        props = {p[1]: p[2] for p in _kids(fp, "property") if len(p) > 2}
+        layer = _kid(fp, "layer")
+        attr = _kid(fp, "attr")
+        pads = []
+        for p in _kids(fp, "pad"):
+            if len(p) < 3:
+                continue
+            at, size = _xy(p, "at") or (0.0, 0.0), _xy(p, "size") or (0.0, 0.0)
+            pads.append(Pad(str(p[1]), str(p[2]), at[0], at[1], size[0], size[1]))
+        out.append(FootprintPads(props.get("Reference", "?"), name.split(":", 1)[-1], layer[1] if layer and len(layer) > 1 else "F.Cu",
+                                 {a for a in (attr[1:] if attr else []) if isinstance(a, str)}, pads))
+    return out

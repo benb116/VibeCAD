@@ -119,6 +119,8 @@ jobs:
       DIGIKEY_CLIENT_ID: ${{ secrets.DIGIKEY_CLIENT_ID }}
       DIGIKEY_CLIENT_SECRET: ${{ secrets.DIGIKEY_CLIENT_SECRET }}
       MOUSER_API_KEY: ${{ secrets.MOUSER_API_KEY }}
+      NEXAR_CLIENT_ID: ${{ secrets.NEXAR_CLIENT_ID }}
+      NEXAR_CLIENT_SECRET: ${{ secrets.NEXAR_CLIENT_SECRET }}
     steps:
       - name: Git for the checkout, in a bare container
         if: needs.env.outputs.container != 'null'

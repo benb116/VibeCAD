@@ -6,6 +6,9 @@ as_of = "2026-12-11"
 # A generic 0.4 mm nozzle printer. Edit these to match yours (and your test prints): they feed the
 # wall and build-volume checks. Three perimeters of 0.4 mm make the 1.2 mm wall.
 verified = false
+# Indicative prices (price_*) feed `./vibecad quote` only. They are rough figures from the vendor's public
+# price pages for small orders (per cm3 of part volume), USD, shipping and tax excluded, NOT compared with a live quote: always take the vendor's
+# instant quote as the price. Prices move; change them here when you see a real quote.
 
 [[process]]
 name = "fdm"
@@ -14,3 +17,5 @@ min_wall_mm = 1.2
 min_feature_mm = 0.8
 hole_tolerance_mm = 0.25     # printed holes come out this much small; size mating holes up by it
 build_volume_mm = [220, 220, 250]
+price_per_cm3_usd = 0.02
+price_min_order_usd = 0

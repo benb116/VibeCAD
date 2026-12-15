@@ -7,6 +7,9 @@ as_of = "2026-12-11"
 # table distinguishes "standard" from "advanced". Not yet compared line by line with the live page:
 # set verified = true (and as_of) once somebody has, and tighten the numbers if you want to use the advanced process.
 verified = false
+# Indicative prices (price_*, [assembly]) feed `./vibecad quote` only. They are rough figures from the vendor's public
+# price pages for small orders, USD, shipping and tax excluded, NOT compared with a live quote: always take the vendor's
+# instant quote as the price. Prices move; change them here when you see a real quote.
 
 [[class]]
 name = "standard-2layer"
@@ -26,6 +29,10 @@ min_board_mm = [3, 3]
 max_board_mm = [400, 500]
 thickness_mm = [0.6, 0.8, 1.0, 1.2, 1.6, 2.0]
 finishes = ["HASL", "lead-free HASL", "ENIG"]
+price_per_cm2_usd = 0.004
+price_min_order_usd = 2
+min_qty = 5
+qty_step = 5
 
 [[class]]
 name = "standard-4layer"
@@ -45,3 +52,13 @@ min_board_mm = [3, 3]
 max_board_mm = [400, 500]
 thickness_mm = [0.8, 1.0, 1.2, 1.6, 2.0]
 finishes = ["HASL", "lead-free HASL", "ENIG"]
+price_per_cm2_usd = 0.014
+price_min_order_usd = 7
+min_qty = 5
+qty_step = 5
+
+[assembly]
+setup_usd = 8
+stencil_usd = 1.5
+per_placement_usd = 0.002
+per_unique_part_usd = 3   # extended-part fee, counted for every unique part (an upper bound; basic parts are free)

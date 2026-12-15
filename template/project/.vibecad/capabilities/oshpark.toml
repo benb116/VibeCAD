@@ -6,6 +6,9 @@ as_of = "2026-12-11"
 # OSH Park publishes one set of design rules per service (2 layer, 4 layer) in mils; converted here.
 # Not compared line by line with the live page (see jlcpcb.toml).
 verified = false
+# Indicative prices (price_*, [assembly]) feed `./vibecad quote` only. They are rough figures from the vendor's public
+# price pages for small orders, USD, shipping and tax excluded, NOT compared with a live quote: always take the vendor's
+# instant quote as the price. Prices move; change them here when you see a real quote.
 
 [[class]]
 name = "2layer"
@@ -25,6 +28,10 @@ min_board_mm = [5, 5]
 max_board_mm = [500, 500]
 thickness_mm = [1.6]
 finishes = ["ENIG"]
+price_per_cm2_usd = 0.26
+price_min_order_usd = 5
+min_qty = 3
+qty_step = 3
 
 [[class]]
 name = "4layer"
@@ -44,3 +51,7 @@ min_board_mm = [5, 5]
 max_board_mm = [500, 500]
 thickness_mm = [1.6]
 finishes = ["ENIG"]
+price_per_cm2_usd = 0.52
+price_min_order_usd = 10
+min_qty = 3
+qty_step = 3
