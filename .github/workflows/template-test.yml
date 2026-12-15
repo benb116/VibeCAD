@@ -47,3 +47,21 @@ jobs:
           python3 -m venv /tmp/v && /tmp/v/bin/pip install -q -r requirements-dev.txt
           cfg="$HOME/.config/kicad/10.0" && mkdir -p "$cfg" && cp /usr/share/kicad/template/fp-lib-table /usr/share/kicad/template/sym-lib-table "$cfg/"
           /tmp/v/bin/python -m pytest tests/test_kicad.py -q -rs
+  actionlint:
+    # Lints the workflows the template generates (expressions, needs.X.outputs references, step shapes) with and without a board.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install copier==9.19.1
+      - run: bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+      - run: |
+          for board in no yes; do
+            d=$(mktemp -d)/p
+            copier copy --defaults --trust --vcs-ref HEAD -d project_name=Widget . "$d" -q
+            if [ "$board" = yes ]; then (cd "$d" && python3 ./vibecad add-board); fi
+            ./actionlint -color "$d"/.github/workflows/*.yml
+          done
+          ./actionlint -color .github/workflows/*.yml

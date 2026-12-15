@@ -393,3 +393,54 @@ def test_reuse_build_reads_the_jobs_results(tmp_path, monkeypatch):
     rep.mkdir(parents=True)
     (rep / "erc.json").write_text(json.dumps({"sheets": []}))
     assert isinstance(build.run_evidence(dst, cfg, "erc"), list)
+
+
+def test_update_from_before_add_board_keeps_the_projects_board(tmp_path):
+    """v0.2.7 removed has_pcb/board_house and the template's src/electrical/. A plain `copier update` of an older project would
+    delete its board and reset `tool`/`board_house`; the _migrations in copier.yml must put them back."""
+    import shutil
+    import re
+    from conftest import REPO
+    from copier import run_copy, run_update
+
+    def git(*a, cwd):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True, capture_output=True)
+
+    old_ref = subprocess.run(["git", "log", "-1", "--format=%H", "8252d52^"], cwd=REPO, capture_output=True, text=True)
+    if old_ref.returncode != 0 or not old_ref.stdout.strip():
+        pytest.skip("history before v0.2.7 is not available (shallow clone)")
+    # A scratch template repo: the pre-v0.2.7 template tagged v0.2.6, then the current one tagged v0.2.8.
+    tpl = tmp_path / "tpl"
+    tpl.mkdir()
+    git("init", "-q", "-b", "main", cwd=tpl)
+
+    def load(ref):
+        for p in tpl.iterdir():
+            if p.name != ".git":
+                shutil.rmtree(p) if p.is_dir() else p.unlink()
+        subprocess.run(f"git archive {ref} | tar -x -C {tpl}", shell=True, cwd=REPO, check=True)
+        git("add", "-A", cwd=tpl)
+
+    load(old_ref.stdout.strip())
+    git("commit", "-q", "-m", "old", cwd=tpl)
+    git("tag", "v0.2.6", cwd=tpl)
+    proj = tmp_path / "proj"
+    run_copy(str(tpl), str(proj), data={"project_name": "Widget", "has_pcb": True, "board_house": "oshpark"},
+             defaults=True, unsafe=True, vcs_ref="v0.2.6", quiet=True)
+    pcb = proj / "src/electrical/widget.kicad_pcb"
+    assert pcb.exists()
+    pcb.write_text(pcb.read_text() + "\n; my layout\n")
+    git("init", "-q", "-b", "main", cwd=proj)
+    git("add", "-A", cwd=proj)
+    git("commit", "-q", "-m", "init", cwd=proj)
+
+    load("HEAD")
+    git("commit", "-q", "-m", "new", cwd=tpl)
+    git("tag", "v0.2.8", cwd=tpl)
+    run_update(str(proj), defaults=True, unsafe=True, overwrite=True, vcs_ref="v0.2.8", quiet=True, skip_answered=True)
+
+    assert pcb.exists() and "; my layout" in pcb.read_text()
+    assert (proj / "src/electrical/widget.kicad_sch").exists()
+    cfg = config.load(proj)
+    assert cfg.electrical.tool == "kicad" and cfg.electrical.board_house == "oshpark"
+    assert not (proj / ".vibecad-update-keep").exists()
