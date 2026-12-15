@@ -311,6 +311,8 @@ def test_build_workflow_has_a_job_per_discipline(tmp_path):
     assert "container" in jobs["electrical"] and not any("container" in jobs[j] for j in ("mechanical", "firmware", "build"))
     assert "--domain firmware" in str(jobs["firmware"]["steps"]) and "--domain electrical" in str(jobs["electrical"]["steps"])
     assert set(jobs["checks"]["needs"]) >= {"electrical", "mechanical", "firmware", "build"}
+    # the final job needs the Python tools only (build123d for the diff/viewer/budget), not the mechanical job's domain
+    assert "--domain core" in str(jobs["build"]["steps"]) and "--domain mechanical" not in str(jobs["build"]["steps"])
 
 
 def test_workflows_only_read_declared_job_outputs(tmp_path):
@@ -326,7 +328,7 @@ def test_workflows_only_read_declared_job_outputs(tmp_path):
             assert output in jobs[job].get("outputs", {}), f"{w.name}: {job} does not declare the output {output!r}"
 
 
-@pytest.mark.parametrize("domain", ["mechanical", "firmware"])
+@pytest.mark.parametrize("domain", ["core", "mechanical", "firmware"])
 def test_doctor_checks_only_the_jobs_domain(tmp_path, domain):
     """A CI job installs only its domain's tools, so doctor (the last step of setup) must not require the others'."""
     dst = render(tmp_path / "p", ANSWER_SETS["oshpark-avr"])   # a board and avr-gcc firmware

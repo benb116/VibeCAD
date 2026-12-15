@@ -204,9 +204,10 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           token: ${{ steps.app.outputs.token || secrets.BOT_TOKEN || github.token }}
-      # Only the core Python tools: no KiCad, no firmware toolchain, no firmware install command.
+      # Only the core Python tools (build123d included: the diff, viewer and mass budget read the built STEP files
+      # and parts): no KiCad, no firmware toolchain, no firmware install command.
       - name: Install the tools
-        run: ./vibecad setup --yes --domain mechanical
+        run: ./vibecad setup --yes --domain core
 
       - name: What the discipline jobs generated
         uses: actions/download-artifact@v7
