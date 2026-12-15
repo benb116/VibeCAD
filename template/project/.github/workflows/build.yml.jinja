@@ -45,6 +45,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       container: ${{ steps.e.outputs.container }}
+      kicad: ${{ steps.e.outputs.kicad }}
     steps:
       - uses: actions/checkout@v5
       - id: e
