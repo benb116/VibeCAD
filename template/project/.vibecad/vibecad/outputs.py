@@ -47,6 +47,9 @@ def expand(root: Path, patterns: list[str]) -> list[Path]:
     for pat in patterns:
         for m in glob.glob(str(root / pat), recursive=True):
             p = Path(m)
+            # untracked bytecode caches depend on mtime and Python version: never an input
+            if "__pycache__" in p.parts or p.suffix in (".pyc", ".pyo"):
+                continue
             # outputs live in src/<discipline>/generated/: a `src/mechanical/**` input must not include them
             if p.is_file() and ("generated" in pat or "generated" not in p.relative_to(root).parts):
                 files.add(p)

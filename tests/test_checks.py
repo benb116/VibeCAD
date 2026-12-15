@@ -142,3 +142,19 @@ def test_accepted_needs_reason_and_flags_unused():
 def test_erc_sheets():
     rep = {"sheets": [{"violations": [{"type": "pin_not_connected", "description": "Pin", "severity": "error", "items": []}]}]}
     assert len(kicad_reports.apply("erc", rep, [])) == 1
+
+
+def test_hash_ignores_bytecode_caches(tmp_path):
+    """#18: git-ignored __pycache__/*.pyc under a `src/mechanical/**` input must not change the staleness hash."""
+    p = project(tmp_path)
+    (p / "src" / "mechanical").mkdir(parents=True, exist_ok=True)
+    (p / "src" / "mechanical" / "a.py").write_text("x = 1\n")
+    (p / ".github").mkdir(exist_ok=True)
+    (p / ".github" / "outputs.toml").write_text(
+        '[[output]]\npath = "generated/x.txt"\nkind = "docs"\ninputs = ["src/mechanical/**"]\nrun = "true"\n')
+    out = outputs.load(p)[0]
+    before = outputs.inputs_hash(p, out)
+    cache = p / "src" / "mechanical" / "__pycache__"
+    cache.mkdir()
+    (cache / "a.cpython-312.pyc").write_bytes(b"\0\1\2")
+    assert outputs.inputs_hash(p, out) == before
