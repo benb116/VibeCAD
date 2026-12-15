@@ -4,24 +4,28 @@
 #   .vibecad/setup --add firmware  also install an optional layer now (firmware = PlatformIO | avr = avr-gcc | kicad)
 #   .vibecad/setup --no-kicad      skip KiCad even if the project has a board
 #   .vibecad/setup --system-deps   also apt-install python3-venv, git and a compiler (CI containers)
+#   .vibecad/setup --domain NAME   only what one CI job needs: electrical (KiCad), mechanical or firmware (repeatable;
+#                                  the Python tools are always installed; default: everything the project needs)
 #   .vibecad/setup --yes           no prompts (CI, cloud)
 # Core tools need only Python and uv. KiCad is installed only when the project has a board and no
 # usable KiCad exists already (a local install is always used: $KICAD_CLI, PATH, macOS app, Flatpak).
 set -euo pipefail
 cd "$(dirname "$0")/.."  # the project root (this file is .vibecad/setup)
 root=$PWD
-add=(); yes=0; nokicad=0; sysdeps=0
+add=(); domains=(); yes=0; nokicad=0; sysdeps=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --add) add+=("$2"); shift ;;
+    --domain) domains+=("$2"); shift ;;
     --yes|-y) yes=1 ;;
     --system-deps) sysdeps=1 ;;
     --no-kicad) nokicad=1 ;;
-    -h|--help) sed -n 2,10p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,12p "$0"; exit 0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac; shift
 done
 export PYTHONDONTWRITEBYTECODE=1
+want() { [ ${#domains[@]} = 0 ] || [[ " ${domains[*]} " == *" $1 "* ]]; }  # does this run cover the domain?
 feat() { (cd .vibecad && python3 -m vibecad.env "$@"); }
 
 # 0. system packages a bare Linux image lacks (CI containers): python venv/pip, git, a C compiler for firmware host tests
@@ -29,7 +33,7 @@ if [ $sysdeps = 1 ] && command -v apt-get >/dev/null; then
   sudo=""; [ "$(id -u)" = 0 ] || sudo="sudo"
   export DEBIAN_FRONTEND=noninteractive
   $sudo apt-get update -q && $sudo apt-get install -y -q --no-install-recommends \
-    python3-venv python3-pip git build-essential ca-certificates
+    python3-venv python3-pip git build-essential ca-certificates curl unzip
 fi
 
 # 1. uv, then a project .venv with Python 3.12
@@ -44,16 +48,22 @@ uv pip install -q --python .venv/bin/python --no-deps -r .vibecad/requirements-n
 
 # 2. optional layers
 need_fw=0; need_avr=0; need_kicad=0
-[ "$(feat need firmware)" = yes ] && need_fw=1
-[ "$(feat need avr)" = yes ] && need_avr=1
-[ "$(feat need kicad)" = yes ] && need_kicad=1
+want firmware && [ "$(feat need firmware)" = yes ] && need_fw=1
+want firmware && [ "$(feat need avr)" = yes ] && need_avr=1
+want electrical && [ "$(feat need kicad)" = yes ] && need_kicad=1
 for a in "${add[@]:-}"; do
   case "$a" in firmware) need_fw=1 ;; avr) need_avr=1 ;; kicad) need_kicad=1; nokicad=0 ;; "") ;; *) echo "unknown layer $a" >&2; exit 2 ;; esac
 done
 [ $need_fw = 1 ] && uv pip install -q --python .venv/bin/python -r .vibecad/requirements-firmware.txt
 # firmware `install` from project.toml (a device pack, a compiler...): the project's own command, run from src/firmware/
-fw_install="$(feat firmware-install)"
-if [ -n "$fw_install" ]; then echo "firmware install: $fw_install"; (cd src/firmware && bash -c "$fw_install"); fi
+fw_install=""; want firmware && fw_install="$(feat firmware-install)"
+if [ -n "$fw_install" ]; then
+  # Install commands download things (a device pack): a bare image such as KiCad's ships without curl and unzip.
+  if ! { command -v curl && command -v unzip; } >/dev/null && command -v apt-get >/dev/null; then
+    sudo=""; [ "$(id -u)" = 0 ] || sudo="sudo"
+    $sudo apt-get update -q && DEBIAN_FRONTEND=noninteractive $sudo apt-get install -y -q --no-install-recommends curl unzip ca-certificates
+  fi
+  echo "firmware install: $fw_install"; (cd src/firmware && bash -c "$fw_install"); fi
 # avr-gcc firmware needs no Python layer (so no PlatformIO): the system compiler, avr-libc and make.
 if [ $need_avr = 1 ] && ! { command -v avr-gcc && command -v avr-objcopy && command -v make; } >/dev/null; then
   case "$(uname -s)" in

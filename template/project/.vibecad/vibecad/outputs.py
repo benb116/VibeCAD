@@ -97,3 +97,24 @@ def refresh(root: Path, outs: list[Output]) -> None:
     for o in outs:
         m[o.path] = inputs_hash(root, o)
     write_manifest(root, m)
+
+
+def domain(o: Output) -> str:
+    """Which CI job builds this output: `electrical`, `mechanical`, or `other` (small, built where the commit is made)."""
+    w = o.run.split()
+    return w[1] if len(w) > 1 and w[0] == "./vibecad" and w[1] in ("electrical", "mechanical") else "other"
+
+
+def merge_manifests(root: Path, fragments: list[Path]) -> list[str]:
+    """Fold per-job manifests into the committed one: from each fragment take the entries it changed.
+
+    Each CI job refreshes (`docs --domain D --adopt`) only its own outputs, so fragments never overlap.
+    """
+    base = read_manifest(root)
+    merged = dict(base)
+    for f in fragments:
+        for k, v in json.loads(f.read_text()).items():
+            if v != base.get(k):
+                merged[k] = v
+    write_manifest(root, merged)
+    return sorted(k for k in merged if merged[k] != base.get(k))
