@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from conftest import ANSWER_SETS, git_init, launch_chromium, overlay_example, render
@@ -493,6 +494,38 @@ def test_watch_rebuilds_and_the_page_follows(proj):
     finally:
         w.terminate()
         w.wait(timeout=30)
+
+
+def test_watch_reports_progress_from_the_build_output(tmp_path):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "template/project/.vibecad"))
+    from vibecad import watch
+
+    site = tmp_path / "site"
+    site.mkdir()
+    state = watch.State(site)
+    code = "print('diff: [2/6] Building the mechanical parts'); print('mechanical: lid built')"
+    rc, out = watch.run_reporting([sys.executable, "-c", code], tmp_path, state)
+    assert rc == 0 and "lid built" in out
+    saved = json.loads((site / "build.json").read_text())
+    assert (saved["step"], saved["steps"], saved["label"]) == (2, 6, "Building the mechanical parts")
+    assert saved["log"][-1] == "mechanical: lid built"
+    assert "build.json" in watch.PLACEHOLDER and "s.label" in watch.PLACEHOLDER
+
+
+def test_watch_stops_cleanly_on_ctrl_c(proj):
+    import signal
+    with socket.socket() as sk:
+        sk.bind(("127.0.0.1", 0))
+        port = sk.getsockname()[1]
+    w = subprocess.Popen([*BUILD, "watch", "--port", str(port)], cwd=proj, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    site = proj / "build/watch/site"
+    end = time.time() + 60
+    while time.time() < end and not (site / "build.json").exists():
+        time.sleep(0.2)
+    time.sleep(2)  # mid-build
+    w.send_signal(signal.SIGINT)
+    out, _ = w.communicate(timeout=20)
+    assert w.returncode == 0 and "Traceback" not in out, out
 
 
 def test_the_base_build_is_cached_by_commit(proj):

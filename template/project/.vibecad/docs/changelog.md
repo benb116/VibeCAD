@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Watch: while a build runs, `./vibecad watch` now shows its progress, both on the blank "Building…" page of the first start and in the viewer's Updates panel: step N of M, what it is doing, seconds elapsed and the latest output lines. `diff` prints `diff: [n/m] …` step lines for this. Fix: Ctrl-C stops the watcher cleanly (it stopped with a traceback, and a build in progress now stops with it). Nothing to do.
+
 ## v0.2.7
 
 - Fix (v0.2.6 split Build workflow): the `mechanical` and `firmware` jobs failed in "Install the tools" on a project with a board, because `.vibecad/setup --domain` ended with a doctor check of every tool the project needs. `.vibecad/doctor` now takes `--domain` and checks only that. The `electrical` job was always skipped, because the `env` job did not declare its `kicad` output. **Action needed**: `copier update` brings the workflow; if you edited `.github/workflows/build.yml`, check that the `env` job has the `kicad` output.

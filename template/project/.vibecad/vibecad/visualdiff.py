@@ -472,7 +472,15 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, too
     from . import mechanical, viewer
 
     want = set(only or OUTPUTS)
+    steps = 4 + ("images" in want) + ("viewer" in want)
+    n = 0
 
+    def step(text: str) -> None:  # `./vibecad watch` shows the latest of these while it builds
+        nonlocal n
+        n += 1
+        log(f"diff: [{n}/{steps}] {text}")
+
+    step("Comparing parameters and BOM")
     base_sha = git(root, "rev-parse", "--short", base_ref).strip()
     out.mkdir(parents=True, exist_ok=True)
     if "images" in want:
@@ -486,9 +494,14 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, too
     head_scenes: dict[str, dict] = {}
     base_scenes: dict[str, dict] = {}
     if (layout.mechanical(root)).is_dir():
-        _, _, findings = mechanical.build_all(root, log=lambda *_: None)
+        step("Building the mechanical parts")
+        _, _, findings = mechanical.build_all(root, log=log)
         head_scenes = load_scenes(root)
+    else:
+        n += 1
+    step(f"Building the base ({base_sha}) parts, or loading them from the cache")
     base_scenes = base_scenes_of(root, base_ref, tool or root)
+    step("Comparing the models")
     res.scenes = diff_scenes(base_scenes, head_scenes)
     picks: list = []
     if want & {"images", "report"}:
@@ -518,6 +531,7 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, too
                 picks.append(("mech", s, None, ""))
         picks = picks[:MAX_IMAGES]
     if "images" in want:
+        step("Rendering the comparison images")
         for i, (kind, item, view_opt, why) in enumerate(picks, 1):
             name = f"diff-{i}.png"
             if kind == "mech":
@@ -539,6 +553,7 @@ def run(root: Path, base_ref: str, out: Path, url_base: str = "", log=print, too
     touched = touched_features(res.scenes, features)
     res.touched = touched
     if "viewer" in want:
+        step("Writing the viewer")
         viewer.build_site(root, out, head_scenes=head_scenes, base_scenes=base_scenes,
                           changes=res.scenes, base_label=base_sha, features=features, touched=touched)
 

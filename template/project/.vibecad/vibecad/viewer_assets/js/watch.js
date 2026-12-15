@@ -22,7 +22,7 @@ export function restoreView() {
 export function watchBuilds() {
   const panel = document.createElement("section"); panel.id = "watch";
   panel.innerHTML = `<h2>Updates</h2><label class="row"><input type="checkbox" id="auto" checked> Auto-update</label>
-    <div class="seg"><button id="rebuild" hidden>Rebuild</button></div><div class="mut" id="watchstate"></div>`;
+    <div class="seg"><button id="rebuild" hidden>Rebuild</button></div><div class="mut" id="watchstate"></div><pre class="mut" id="watchlog" hidden></pre>`;
   $("scene").closest("section").before(panel);
   const banner = document.createElement("pre"); banner.id = "watcherror";
   banner.hidden = true; document.body.append(banner);
@@ -35,7 +35,9 @@ export function watchBuilds() {
     catch (e) { $("watchstate").textContent = "Watcher not running"; return; }
     if (s.id !== state.manifest.watch) { saveView(); location.reload(); return; }
     $("auto").checked = s.auto; $("rebuild").hidden = s.auto;
-    $("watchstate").textContent = s.building ? "Rebuilding…" : s.pending && !s.auto ? "Changes not built yet" : "Up to date";
+    const secs = s.started ? Math.round(Date.now() / 1000 - s.started) : 0;
+    $("watchstate").textContent = s.building ? `Rebuilding…${s.steps ? ` step ${s.step} of ${s.steps}: ${s.label}` : ""} (${secs}s)` : s.pending && !s.auto ? "Changes not built yet" : "Up to date";
+    $("watchlog").hidden = !s.building || !(s.log || []).length; $("watchlog").textContent = (s.log || []).slice(-5).join("\n");
     banner.hidden = !s.message; banner.textContent = s.message;
   }, 1000);
 }
