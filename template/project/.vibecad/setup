@@ -32,8 +32,10 @@ feat() { (cd .vibecad && python3 -m vibecad.env "$@"); }
 if [ $sysdeps = 1 ] && command -v apt-get >/dev/null; then
   sudo=""; [ "$(id -u)" = 0 ] || sudo="sudo"
   export DEBIAN_FRONTEND=noninteractive
-  $sudo apt-get update -q && $sudo apt-get install -y -q --no-install-recommends \
-    python3-venv python3-pip git build-essential ca-certificates curl unzip
+  pkgs="python3-venv python3-pip git ca-certificates"
+  # the compiler (firmware host tests) and download tools (install commands) only where firmware is built
+  want firmware && pkgs="$pkgs build-essential curl unzip"
+  $sudo apt-get update -q && $sudo apt-get install -y -q --no-install-recommends $pkgs
 fi
 
 # 1. uv, then a project .venv with Python 3.12
