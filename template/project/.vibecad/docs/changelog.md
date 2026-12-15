@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+## v0.2.10
+
 - Fix: a release now attaches the hand-assembly `ibom.html` (as `<project>-<tag>-hand-assembly-ibom.html`). `release package` only collected `.zip`, `.csv` and `MANIFEST.json` from each fab profile, so the interactive BOM was built but dropped. **Action needed**: none; `copier update` brings it. A release already published without it can be fixed by re-running the Release workflow on its tag.
 
 ## v0.2.9
