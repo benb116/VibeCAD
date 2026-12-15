@@ -87,6 +87,37 @@ _migrations:
                 shutil.copytree(keep / "electrical", "src/electrical")
             shutil.rmtree(keep)
 
+  # v0.2.9: docs/orders.toml became docs/orders/index.csv. Keep the old file before copier removes it, convert it after.
+  - version: v0.2.9
+    when: "[[ _stage == 'before' ]]"
+    command:
+      - python3
+      - -c
+      - |
+        import pathlib, shutil
+        src = pathlib.Path("docs/orders.toml")
+        if src.exists():
+            keep = pathlib.Path(".vibecad-update-keep")
+            keep.mkdir(exist_ok=True)
+            shutil.copy(src, keep / "orders.toml")
+  - version: v0.2.9
+    when: "[[ _stage == 'after' ]]"
+    command:
+      - python3
+      - -c
+      - |
+        import pathlib, shutil, sys
+        keep = pathlib.Path(".vibecad-update-keep")
+        old = keep / "orders.toml"
+        if old.exists():
+            sys.path.insert(0, ".vibecad")
+            from vibecad import orders
+            orders.migrate_legacy(old, pathlib.Path("."))
+            pathlib.Path("docs/orders.toml").unlink(missing_ok=True)
+            old.unlink()
+            if not any(keep.iterdir()):
+                shutil.rmtree(keep)
+
 _tasks:
   # Writes the files of the chosen agent harnesses (skills, hooks, MCP servers) from .vibecad/skills and project.toml.
   # Needs Python 3.11+; if it cannot run here, run `./vibecad agents` in the project.
