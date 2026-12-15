@@ -35,6 +35,7 @@ export const state = {
   manifest: null,
   current: null,                              // the scene (part or assembly) on show
   tab: "3d",
+  emode: "head",                              // Board and Schematic tabs: head (after), base (before) or diff
   mode: "head",                               // head (after), base (before) or diff
   axis: "",                                   // section axis; "" is off
   box: new THREE.Box3(),                      // bounds of the model
@@ -52,5 +53,5 @@ export function nameOf(o) { let n = o; while (n.parent && n.parent.type !== "Sce
 export function hash() {
   const { current, mode, tab, featureSel } = state;
   const view = current ? `scene=${current.name}&mode=${mode}&` : "";               // none without mechanical models
-  history.replaceState(null, "", `#${view}tab=${tab}` + (featureSel ? `&feature=${featureSel}` : ""));
+  history.replaceState(null, "", `#${view}tab=${tab}` + (tab !== "3d" && state.emode !== "head" ? `&emode=${state.emode}` : "") + (featureSel ? `&feature=${featureSel}` : ""));
 }
