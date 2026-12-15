@@ -184,7 +184,7 @@ Status values: **done** (built and on main), **in progress** (someone is working
 | 20 | Remaining skills | done | Includes template update, firmware and pin map check, bench, trade study and iBOM. |
 | 21 | Anchored comments, full diff viewer | ready | |
 | 22 | `vibecad` package, Actions, plugin | waiting | Waits for a second project. |
-| 23 | Hand-solderability and workshop-aware checks | ready | Release rules and waivers are already built. |
+| 23 | Hand-solderability and workshop-aware checks | partly done | `check solderability` is built (package classes against `[workshop]`; waived in `checks.toml`). Not built: feeding it to the iBOM, a workshop-aware printability check (printers, build volume), `[workshop]` equipment checks. Release rules and waivers are already built. |
 | 24 | FreeCAD bridge | waiting | Waits for the first part that needs it. |
 | 25 | Quote prep, McMaster/Misumi, datasheet digests | waiting | Waits for the dogfood project to need them. |
 | 26 | Drawings, assembly instructions, harnesses | waiting | Same. |
