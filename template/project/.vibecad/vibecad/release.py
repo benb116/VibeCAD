@@ -240,7 +240,7 @@ def package(root: Path, cfg: Config, tag: str, res: Result | None = None, ref: s
         man = prof_dir / "MANIFEST.json"
         if man.exists():
             add(man, f"{prof_dir.name}-MANIFEST.json")
-        for c in sorted(prof_dir.glob("*.csv")):
+        for c in sorted([*prof_dir.glob("*.csv"), *prof_dir.glob("*.html")]):   # .html: the hand-assembly iBOM
             add(c, f"{prof_dir.name}-{c.name}")
     for name in ("bom.csv", "schematic.pdf", "board.step"):
         add(layout.generated(root, "electrical") / name, name)

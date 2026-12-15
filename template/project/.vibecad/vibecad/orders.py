@@ -16,7 +16,6 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import re
-import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -220,25 +219,3 @@ def table(root: Path, cfg: Config) -> str:
     if open_:
         line += f". In transit: {', '.join(open_)}"
     return "\n".join([*rows, "", line + "."])
-
-
-def migrate_legacy(legacy_toml: Path, root: Path) -> int:
-    """Turn the entries of an old `docs/orders.toml` (copy at `legacy_toml`) into rows of docs/orders/index.csv.
-    Returns how many were written; an existing index.csv is left alone."""
-    f = root / INDEX
-    try:
-        entries = tomllib.loads(legacy_toml.read_text()).get("order", [])
-    except (OSError, tomllib.TOMLDecodeError):
-        return 0
-    if not entries or f.exists():
-        return 0
-    f.parent.mkdir(parents=True, exist_ok=True)
-    with f.open("w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=COLUMNS, extrasaction="ignore", lineterminator="\n")
-        w.writeheader()
-        for e in entries:
-            row = dict(e)
-            what, notes = e.get("what", ""), e.get("notes", "")
-            row["description"] = f"{what} ({notes})" if what and notes else what or notes
-            w.writerow(row)
-    return len(entries)

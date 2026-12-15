@@ -129,16 +129,16 @@ def test_orders_files_totals_and_orphans(tmp_path):
 
 def test_orders_legacy_file_warns_and_migrates(tmp_path):
     import pathlib
-    from vibecad import orders
+    from vibecad import orders, orders_legacy
     dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     old = tmp_path / "orders.toml"
     old.write_text('[[order]]\nid = "O1"\nvendor = "jlcpcb"\nstatus = "ordered"\nwhat = "5x board"\ntotal_usd = 18.4\nordered = "2026-01-15"\n'
                    '[[order]]\nid = "O2"\nvendor = "mcmaster"\nstatus = "planned"\nwhat = "screws"\nnotes = "later"\n')
-    assert orders.migrate_legacy(old, dst) == 2
+    assert orders_legacy.migrate_legacy(old, dst) == 2
     rows, findings = orders.load(dst)
     assert [(o.id, o.total_usd, o.description) for o in rows] == [("O1", 18.4, "5x board"), ("O2", None, "screws (later)")]
     assert not [f for f in findings if f.severity == "error"]
-    assert orders.migrate_legacy(old, dst) == 0   # never overwrites an index
+    assert orders_legacy.migrate_legacy(old, dst) == 0   # never overwrites an index
     (dst / "docs/orders.toml").write_text("# stub")
     assert "no longer read" in sh(dst, "check", "orders").stdout
 
@@ -500,12 +500,16 @@ def test_update_converts_orders_toml_to_index_csv(tmp_path):
     tpl.mkdir()
     git("init", "-q", "-b", "main", cwd=tpl)
 
+    old_ref = subprocess.run(["git", "log", "-1", "--format=%H", "1c06c0b^"], cwd=REPO, capture_output=True, text=True)
+    if old_ref.returncode != 0 or not old_ref.stdout.strip():
+        pytest.skip("history before the orders change is not available (shallow clone)")
+
     def load(from_git):
         for p in tpl.iterdir():
             if p.name != ".git":
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
         if from_git:   # the committed template: still has docs/orders.toml
-            subprocess.run(f"git archive HEAD | tar -x -C {tpl}", shell=True, cwd=REPO, check=True)
+            subprocess.run(f"git archive {old_ref.stdout.strip()} | tar -x -C {tpl}", shell=True, cwd=REPO, check=True)
         else:          # the working tree
             for n in ("copier.yml", "template", "migrations"):
                 s = REPO / n
@@ -513,9 +517,6 @@ def test_update_converts_orders_toml_to_index_csv(tmp_path):
         git("add", "-A", cwd=tpl)
 
     load(True)
-    if not (tpl / "template/project/docs/orders.toml").exists() and subprocess.run(
-            ["git", "cat-file", "-e", "HEAD:template/project/docs/orders.toml"], cwd=REPO).returncode != 0:
-        pytest.skip("HEAD already has the orders folder")
     git("commit", "-q", "-m", "old", cwd=tpl)
     git("tag", "v0.2.8", cwd=tpl)
     proj = tmp_path / "proj"

@@ -47,29 +47,14 @@ jobs:
     outputs:
       container: ${{ steps.e.outputs.container }}
       kicad: ${{ steps.e.outputs.kicad }}
-      bot: ${{ steps.bot.outputs.bot }}
     steps:
       - uses: actions/checkout@v5
       - id: e
         run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
-      # A run on the bot's own "Regenerate outputs for" commit (started when the bot pushes with an App token or
-      # PAT) would repeat every check. The run that made the commit already checked that tree and posted the
-      # `checks` status on it, so every job below is skipped.
-      - id: bot
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          msg=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq '.author.login + " " + (.commit.message | split("\n")[0])' || true)
-          case "$msg" in
-            *"[bot] Regenerate outputs for "*) echo "bot=true" >> "$GITHUB_OUTPUT" ;;
-            *) echo "bot=false" >> "$GITHUB_OUTPUT" ;;
-          esac
 
   # What changed decides which of the discipline jobs below run.
   changes:
     needs: env
-    if: needs.env.outputs.bot != 'true'
     runs-on: ubuntu-24.04
     outputs:
       kicad: ${{ steps.c.outputs.kicad }}
@@ -93,7 +78,7 @@ jobs:
   electrical:
     needs: [env, changes]
     # Always with a board: the requirements' ERC/DRC evidence and the pin check read its reports.
-    if: needs.env.outputs.kicad == 'true' && needs.env.outputs.bot != 'true'
+    if: needs.env.outputs.kicad == 'true'
     runs-on: ubuntu-24.04
     container: ${{ fromJSON(needs.env.outputs.container) }}
     steps:
@@ -175,7 +160,7 @@ jobs:
   build:
     # Publishes the run: merges what the jobs above generated, regenerates the rest, the preview, the bot commit.
     needs: [env, changes, electrical, mechanical, firmware]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.env.outputs.bot != 'true' }}
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write   # the bot commit (read-only for forks, which are dry runs anyway)
@@ -190,20 +175,15 @@ jobs:
       # The preview (visual diff and viewer) is a review aid: same-repo PRs and pushes to main.
       PREVIEW: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     steps:
-      # Optional: push the bot commit with an App token (vars.BOT_APP_ID + secrets.BOT_APP_PRIVATE_KEY)
-      # or a PAT (secrets.BOT_TOKEN), so GitHub starts the follow-up runs without approval.
-      # With neither, the workflow's own token is used (follow-up runs wait for approval).
-      - id: app
-        if: ${{ vars.BOT_APP_ID != '' && env.DRY_RUN == 'false' }}
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: ${{ vars.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+      # The bot commit is pushed with the workflow's own token on purpose: GitHub starts no run for a push made
+      # with it, so the commit does not repeat the checks or cancel this run (a push by an App or PAT would start
+      # a Build run on it, and this PR's concurrency group would cancel the run that is checking that very tree).
+      # The "checks" status on the bot commit is posted by this run instead (see the checks job).
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-          token: ${{ steps.app.outputs.token || secrets.BOT_TOKEN || github.token }}
+          token: ${{ github.token }}
       # Only the core Python tools (build123d included: the diff, viewer and mass budget read the built STEP files
       # and parts): no KiCad, no firmware toolchain, no firmware install command.
       - name: Install the tools
@@ -263,16 +243,15 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           SRC_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: ./vibecad bot
-      # GitHub starts no run for a push made with the workflow's own token, so the bot commit is
-      # checked here, in the same job, on the tree that was just pushed. The "checks" job below posts
-      # the result on that commit. (Skipped on dry runs, where nothing was pushed.)
+      # The bot commit starts no run of its own (see the checkout above), so it is checked here, in the same
+      # job, on the tree that was just pushed. The "checks" job below posts the result on that commit. (Skipped on dry runs, where nothing was pushed.)
       - name: Check the bot commit (stale outputs, ERC/DRC findings, fit, BOM, requirements)
         if: ${{ env.DRY_RUN == 'false' && steps.bot.outputs.sha != '' }}
         run: ./vibecad check
 
   checks:
     # The single required status check. Skipped jobs count as passing. If the bot pushed, its
-    # commit gets a "checks" status with this result: GitHub holds the run a bot push starts.
+    # commit gets a "checks" status with this result, since no run starts for that commit.
     needs: [changes, electrical, mechanical, firmware, build]
     if: always()
     runs-on: ubuntu-24.04
