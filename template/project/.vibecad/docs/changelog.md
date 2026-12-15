@@ -4,6 +4,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- New skill `fasteners-and-joints`: choosing and sizing screws, inserts, snaps, press fits, magnets and adhesive. **Action needed**: none; `copier update` brings it and `./vibecad agents` copies it to the chosen agents.
 - New skill `fits-and-tolerances`: clearances, tolerance stacks and `fit.toml` rules between mating parts. **Action needed**: none; `copier update` brings it and `./vibecad agents` copies it to the chosen agents.
 - New skill `power-design`: power budget by mode, supply and regulator choice, pulsed loads and reservoirs, battery life, how to make it a checkable requirement. **Action needed**: none; `copier update` brings it and `./vibecad agents` copies it to the chosen agents.
 - New skill `pcb-layout-rules`: board layout rules: fab class limits and `.kicad_dru`, placement, decoupling, return paths, vias, silk, thermal. **Action needed**: none; `copier update` brings it and `./vibecad agents` copies it to the chosen agents.
