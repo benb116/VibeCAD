@@ -1,6 +1,6 @@
 ---
 name: trade-study
-description: Compare design options against weighted criteria, write the study in docs/studies/, and turn the result into a decision record that keeps the rejected options. Use when a choice has several credible options and the reasons should be kept.
+description: Compare design options against weighted criteria, write the study in docs/studies/, and turn the result into a decision record that keeps the rejected options. Use when a choice has several credible options and the reasons should be kept. A small or obvious choice goes straight to decision-record.
 ---
 
 # Trade study

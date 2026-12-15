@@ -1,6 +1,6 @@
 ---
 name: pr-walkthrough
-description: Pick the 2-3 views that tell the story of a pull request and write its change walkthrough (.github/review.toml), which the PR comment shows with the visual diff. Use when opening or updating a PR that changes parts, the board or the schematic.
+description: Pick the 2-3 views that tell the story of a pull request and write its change walkthrough (.github/review.toml), which the PR comment shows with the visual diff. Use when opening or updating a PR that changes parts, the board or the schematic. Reviewing someone else's PR is design-review.
 ---
 
 # PR walkthrough

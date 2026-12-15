@@ -1,6 +1,6 @@
 ---
 name: part-selection
-description: Choose a bought part, electronic or mechanical (ICs, passives, connectors, modules, screws, nuts, magnets, bearings, standoffs, extrusions, enclosures, stock), from the project's chosen suppliers and record it with reasons. Use whenever a part must be picked, replaced or priced.
+description: Choose a bought part, electronic or mechanical (ICs, passives, connectors, modules, screws, nuts, magnets, bearings, standoffs, extrusions, enclosures, stock), from the project's chosen suppliers and record it with reasons. Use whenever a part must be picked or replaced. Building the order files and quotes is fab-handoff.
 ---
 
 # Part selection

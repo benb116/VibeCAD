@@ -1,6 +1,6 @@
 ---
 name: decision-record
-description: Create, modify or supersede a decision record in docs/decisions/. Use whenever a design choice is made, changed or reversed.
+description: Create, modify or supersede a decision record in docs/decisions/. Use whenever a design choice is made, changed or reversed; a hard choice with several options starts with trade-study.
 ---
 
 # Decision records

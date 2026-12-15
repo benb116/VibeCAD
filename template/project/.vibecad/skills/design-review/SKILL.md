@@ -1,6 +1,6 @@
 ---
 name: design-review
-description: Review a pull request against the requirements and decisions - read the visual diff comment, check named features, decisions, params and BOM, and report what needs a human look. Use when asked to review a PR or a design change.
+description: Review a pull request against the requirements and decisions - read the visual diff comment, check named features, decisions, params and BOM, and report what needs a human look. Use when asked to review a PR or a design change. Writing the PR story is pr-walkthrough, not this.
 ---
 
 # Design review

@@ -1,6 +1,6 @@
 ---
 name: bench-results
-description: Turn physical test results (measurements, photos, print fits, serial logs) into a bench note in docs/bench/ and propose updates to parameters, checks, requirements or decisions. Use when the engineer reports or pastes results from the bench.
+description: Turn physical test results (measurements, photos, print fits, serial logs) into a bench note in docs/bench/ and propose updates to parameters, checks, requirements or decisions. Use when the engineer reports or pastes results from the bench. Choosing between options is trade-study; recording the choice is decision-record.
 ---
 
 # Bench results

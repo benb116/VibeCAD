@@ -1,6 +1,6 @@
 ---
 name: status
-description: Report where the project stands on change and release management - last release per line, what's merged since, whether the next release would pass, open waivers. Use at the start of a session, before cutting a release, or when asked "what's unreleased" or "can we tag".
+description: Report where the project stands on change and release management - last release per line, what's merged since, whether the next release would pass, open waivers. Read-only: acting on it (tagging) is the release skill. Use at the start of a session, before cutting a release, or when asked "what's unreleased" or "can we tag".
 ---
 
 # Status
