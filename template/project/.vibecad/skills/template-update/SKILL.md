@@ -37,8 +37,8 @@ When unsure which side wins, ask the engineer one question with the two versions
 2. PR title the same. Body: the changelog entries, conflicts and how you resolved each, answers changed, anything the engineer must do by hand (new secrets, new branch-protection check names).
 3. Do not hand-edit `src/*/generated/` in the PR.
 
-**Verify CI.** The Build workflow's bot pushes a `Regenerate outputs for <sha>` commit to the PR branch. Pushes made with the workflow token do not start a normal run: GitHub holds the run for approval, and the `checks` status on the bot commit is posted by the original run instead. So:
-- Expect a bot commit after the first run, and a pending "approve and run" prompt on the Actions tab. That is normal; do not approve it just to make the status appear unless `checks` is missing from the bot commit.
+**Verify CI.** The Build workflow's bot pushes a `Regenerate outputs for <sha>` commit to the PR branch. It is pushed with the workflow token, which starts no run, so the original run checks that tree and posts the `checks` status on the bot commit itself. So:
+- Expect a bot commit after the first run and no further run for it. `checks` appears on it when the original run finishes.
 - The PR is ready when `checks` is green on the **head** commit (the bot's). If it is absent or red, open the first run, read the log, fix the cause on the branch.
 - Do not push empty commits or close and reopen the PR to retrigger.
 - Pull the bot commit (`git pull --rebase`) before pushing anything else to the branch.

@@ -8,7 +8,7 @@ The `Template update` workflow (`.github/workflows/template-update.yml`) runs on
 
 - **Conflicts** are committed as inline markers, listed in the PR body, and the PR is a draft. Tell Claude "update the template" (skill `template-update`, it picks up the existing branch) or follow the steps below, then mark the PR ready.
 - **One-time setting:** Settings > Actions > General > "Allow GitHub Actions to create pull requests".
-- **Token:** with `BOT_TOKEN` (or the App) CI runs on the PR. Without it the PR opens with the workflow's own token, says so in its body, and CI waits until you push a commit to the branch. An update that changes `.github/workflows/` can only be pushed with a token that may write workflow files (fine-grained PAT with Workflows read/write, classic PAT with `workflow`, or an App with Workflows permission); otherwise the run fails with a message saying so, and you update by hand.
+- **Token:** with `BOT_TOKEN` (or the App) CI runs on the update PR. Without it the PR opens with the workflow's own token, says so in its body, and CI waits until you push a commit to the branch. An update that changes `.github/workflows/` can only be pushed with a token that may write workflow files (fine-grained PAT with Workflows read/write, classic PAT with `workflow`, or an App with Workflows permission); otherwise the run fails with a message saying so, and you update by hand.
 - Nothing merges by itself. Close the PR to skip a version; the next run reopens one for the newest tag.
 
 ## When to update
@@ -53,17 +53,12 @@ Copier regenerates the old template version and the new one from your recorded a
 
 ## What CI does on an update PR
 
-On a PR from the same repo, the Build workflow regenerates `src/*/generated/` and pushes it as a `Regenerate outputs for <sha>` commit. GitHub does not start a normal run for a push made with the workflow's own token; it holds the run for approval. Two things follow:
+On a PR from the same repo, the Build workflow regenerates `src/*/generated/` and pushes it as a `Regenerate outputs for <sha>` commit, always with the workflow's own token. GitHub starts no run for a push made with that token, so the commit does not repeat the checks, and nothing waits for approval:
 
-- The same job runs `./vibecad check` on the bot commit right after pushing it, and the `checks` status for that commit is posted by this run, so the PR goes green with no approval and no token.
-- If you see "approve and run" on the Actions tab, you do not have to. Approve only if `checks` is missing on the head commit.
+- The same job runs `./vibecad check` on the bot commit right after pushing it, and posts the `checks` status on that commit, so the PR goes green with no approval and no token.
+- `BOT_TOKEN` and the App are not used for this commit (a push by them would start a run that cancels the one still checking the tree). They remain for the Template update PR (see above).
 
-To remove the approval step, give the bot a token that is not the workflow's own (the workflow uses the first it finds):
-
-1. **GitHub App (preferred):** create an App with Contents: read/write on this repository, install it there, then add the repository variable `BOT_APP_ID` and the secret `BOT_APP_PRIVATE_KEY` (the generated `.pem`).
-2. **Or a PAT:** a fine-grained token limited to this repository with Contents: read/write, saved as the secret `BOT_TOKEN`.
-
-If the repository has a ruleset that blocks the bot, add the App (or the PAT's owner) to its bypass list for PR branches only. Pushes by these identities start the Build and Fab runs normally.
+If a ruleset blocks the workflow token from pushing to PR branches, allow it there; do not swap in a PAT.
 
 Do not push empty commits or close and reopen the PR to retrigger. Pull the bot commit before you push your own changes to the branch.
 
