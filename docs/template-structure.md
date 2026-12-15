@@ -106,7 +106,7 @@ my-widget/
   .vibecad/                 template-owned: not edited by hand
     vibecad/                the Python package behind ./vibecad (checks, builds, release rules, visual diff, viewer)
     params.py               makes `import params` work in build123d parts
-    profiles/               fab export profiles per vendor, one TOML each (jlcpcb-pcba, pcbway, digikey-bom, jlc3dp, ...); `./vibecad fab --list`
+    profiles/               fab export profiles per vendor, one TOML each (jlcpcb-pcba, pcbway, digikey-bom, jlc3dp, octopart-bom, ...); `./vibecad fab --list`
     capabilities/           what each board house and print service can make (classes, minimums, source and date);
                             feeds `src/electrical/<name>.kicad_dru`, `docs/vendors/capabilities.md` and the board and printability checks
     scaffold/               the blank KiCad project that `./vibecad add-board` copies into src/electrical/
@@ -162,6 +162,8 @@ run = "./vibecad fab --for jlcpcb-pcba"
 ```
 
 **Documentation outputs** by default: renders and screenshots used in the docs, the schematic PDF, the BOM CSV, the board STEP (the mechanical build needs it), and the decisions index. Adding a screenshot to the documented set is one entry here.
+
+**Quote preparation**: `./vibecad quote` builds or reuses those packages and writes per vendor `build/quote/<profile>/QUOTE.md` (order form values, files, indicative price, upload checklist) plus distributor BOMs scaled to the quantity; no vendor is called and nothing is ordered.
 
 **Fabrication outputs** can always be built locally with `./vibecad fab`, the same command CI runs, to view the Gerbers, upload for a test quote or slice a part, without waiting for a release.
 

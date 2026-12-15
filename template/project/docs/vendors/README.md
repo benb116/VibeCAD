@@ -10,6 +10,8 @@ Guides for the chosen board house, print service and distributors: what to uploa
 ./vibecad fab --for jlcpcb-pcba --for digikey-bom
 ```
 
+**Getting a quote.** `./vibecad quote [--for <profile> ...] [--qty N] [--rebuild]` builds (or reuses, when built from this commit with nothing uncommitted) the same packages and prepares each order in `build/quote/<profile>/`: `QUOTE.md` and `quote.json` with the order form values (board: layers, size, thickness, copper, finish, quantity rounded to what the vendor sells; assembly: sides, placements, unique parts; print: process, part sizes and volumes), the files to upload, an indicative price and an upload checklist; for `*-bom` packages also `bom-x<N>.csv`, the distributor's own BOM columns scaled to the quantity plus `[quote] spares_pct`. `build/quote/README.md` summarises them. `octopart-bom` makes a BOM for Octopart's BOM tool, to compare offers from all sellers before choosing one. Prices come from the rough figures in `.vibecad/capabilities/*.toml` and the last `./vibecad bom-refresh`; shipping, tax and the vendors' real quotes are not included, so treat them as an order-of-magnitude check. Nothing is ordered or uploaded for you.
+
 Pick packages for the project in `project.toml`: `[fab] packages = ["jlcpcb-pcba", "digikey-bom", "jlc3dp"]`.
 
 | Profile | Produces |

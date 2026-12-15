@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import agents, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, mechanical, orders, outputs, projectchecks, release, release_rules, requirements, review
+from . import agents, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, mechanical, orders, outputs, projectchecks, quote, release, release_rules, requirements, review
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
@@ -205,6 +205,10 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--for", dest="profiles", action="append", metavar="PROFILE",
                    help="profile to build (repeatable); default: [fab] packages in project.toml, else implied by your choices")
     f.add_argument("--list", action="store_true", help="list available profiles")
+    q0 = sub.add_parser("quote", help="prepare quotes and orders: build the fab packages, then per vendor the order details, upload files, indicative price and checklist (build/quote/)")
+    q0.add_argument("--for", dest="profiles", action="append", metavar="PROFILE", help="package to quote (repeatable); default as for `fab`")
+    q0.add_argument("--qty", type=int, help="units to order (default: [quote] quantity, else [sourcing] build_quantity)")
+    q0.add_argument("--rebuild", action="store_true", help="always rebuild the fab packages (default: reuse ones built from this commit with nothing uncommitted)")
     c = sub.add_parser("check")
     c.add_argument("names", nargs="*")
     sub.add_parser("all")
@@ -297,6 +301,8 @@ def main(argv: list[str] | None = None) -> int:
                 fab.list_profiles(cfg)
             else:
                 findings = fab.run(root, cfg, a.profiles)
+        elif a.cmd == "quote":
+            findings = quote.run(root, cfg, a.profiles, a.qty, a.rebuild)
         elif a.cmd == "rules":
             try:
                 for p in capabilities.write(root, cfg):

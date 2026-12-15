@@ -93,6 +93,15 @@ class Fab(_Model):
     packages: Annotated[list[str], _each("fab package", FAB_PACKAGES)] = []
 
 
+class Quote(_Model):
+    """Order details `./vibecad quote` cannot read from the design (it takes the rest from the board and the capability data)."""
+    quantity: int | None = Field(default=None, ge=1)  # boards or units to order; default: [sourcing] build_quantity
+    finish: str | None = None  # surface finish; default: the first the board house offers
+    copper_oz: float | None = None  # outer copper weight; default: the first the board house offers
+    spares_pct: float = Field(default=0, ge=0)  # extra parts to buy in the distributor carts, in percent of each line (rounded up)
+    solder_mask: str = "green"  # colour to enter on the board house's form
+
+
 class Workshop(_Model):
     soldering: Annotated[list[str], _each("soldering tool", SOLDERING)] = ["iron"]
     stencil: bool = False
@@ -154,6 +163,7 @@ class Config(_Model):
     firmware: Firmware = Firmware()
     sourcing: Sourcing = Sourcing()
     fab: Fab = Fab()
+    quote: Quote = Quote()
     workshop: Workshop = Workshop()
     workflow: Workflow = Workflow()
     agents: Agents = Agents()

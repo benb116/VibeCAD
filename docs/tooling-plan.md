@@ -112,6 +112,7 @@ Research, not purchasing ([vision.md](vision.md#supplier-and-fab-integrations-mc
 | Part-selection skill (web) | Claude uses distributor parametric search pages and datasheets by hand, records MPNs and reasons. No API keys needed. | Now |
 | Distributor MCP servers | DigiKey, Mouser, LCSC/JLC parts, Nexar/Octopart: search, parametric filter, stock, price breaks, lifecycle, datasheets, alternates. Evaluate and wrap existing community servers first. | Next |
 | BOM refresh in CI | Stock, price and lifecycle refreshed on a schedule and at release; flags out-of-stock, EOL and over-budget parts; snapshot attached to the release. **Built** (`bom-refresh.yml`, the `stock` release rule). | Next |
+| Quote prep | `./vibecad quote`: order details, upload files, scaled distributor BOMs, indicative price, checklist per vendor. **Built**; instant-quote APIs and ordering are out of scope. | Next |
 | Distributor BOM uploads | DigiKey/Mouser/LCSC upload formats generated and checked (port `distributor_boms.py`). **Built** (profiles build them; `bomupload.py` checks them). | Next |
 | Library import | Given an MPN: symbol, footprint and 3D model into `electrical/lib/` (easyeda2kicad for LCSC, vendor/SnapEDA downloads otherwise), with a check that the footprint matches the datasheet's land pattern. | Next |
 | Fab capability data | Structured design rules per board house and print/machining service (layers, min trace and drill, materials, tolerances) as data files that feed checks and the vendor guides. **Built** (`tools/capabilities/*.toml`). | Next |

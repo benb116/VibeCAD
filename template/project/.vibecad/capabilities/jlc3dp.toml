@@ -5,6 +5,9 @@ source = "https://jlc3dp.com/"
 as_of = "2026-12-11"
 # Typical values per process, conservative. Not compared with the live material pages (see jlcpcb.toml).
 verified = false
+# Indicative prices (price_*) feed `./vibecad quote` only. They are rough figures from the vendor's public
+# price pages for small orders (per cm3 of part volume), USD, shipping and tax excluded, NOT compared with a live quote: always take the vendor's
+# instant quote as the price. Prices move; change them here when you see a real quote.
 
 [[process]]
 name = "mjf-nylon"
@@ -13,6 +16,8 @@ min_wall_mm = 0.8
 min_feature_mm = 0.5
 hole_tolerance_mm = 0.3
 build_volume_mm = [380, 284, 380]
+price_per_cm3_usd = 0.1
+price_min_order_usd = 2
 
 [[process]]
 name = "sla-resin"
@@ -21,6 +26,8 @@ min_wall_mm = 0.6
 min_feature_mm = 0.3
 hole_tolerance_mm = 0.15
 build_volume_mm = [400, 400, 300]
+price_per_cm3_usd = 0.12
+price_min_order_usd = 2
 
 [[process]]
 name = "fdm"
@@ -29,3 +36,5 @@ min_wall_mm = 1.2
 min_feature_mm = 0.8
 hole_tolerance_mm = 0.3
 build_volume_mm = [250, 250, 250]
+price_per_cm3_usd = 0.05
+price_min_order_usd = 2
