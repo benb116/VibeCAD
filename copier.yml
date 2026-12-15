@@ -106,13 +106,15 @@ _migrations:
       - python3
       - -c
       - |
-        import pathlib, shutil, sys
+        import pathlib, shutil
         keep = pathlib.Path(".vibecad-update-keep")
         old = keep / "orders.toml"
         if old.exists():
-            sys.path.insert(0, ".vibecad")
-            from vibecad import orders
-            orders.migrate_legacy(old, pathlib.Path("."))
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("orders_legacy", ".vibecad/vibecad/orders_legacy.py")
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            mod.migrate_legacy(old, pathlib.Path("."))
             pathlib.Path("docs/orders.toml").unlink(missing_ok=True)
             old.unlink()
             if not any(keep.iterdir()):

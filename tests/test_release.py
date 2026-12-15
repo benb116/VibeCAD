@@ -182,9 +182,12 @@ def test_package_collects_flat_named_assets(proj):
     (proj / "build/fab/jlcpcb").mkdir(parents=True)
     (proj / "build/fab/jlcpcb/gerbers.zip").write_bytes(b"PK")
     (proj / "build/fab/jlcpcb/MANIFEST.json").write_text("{}")
+    (proj / "build/fab/hand-assembly").mkdir(parents=True)
+    (proj / "build/fab/hand-assembly/ibom.html").write_text("<html>ibom</html>")
     out = release.package(proj, cfg, "v1.0.0-proto.1")
     names = sorted(p.name for p in out.iterdir())
     assert "widget-v1.0.0-proto.1-jlcpcb-gerbers.zip" in names
+    assert "widget-v1.0.0-proto.1-hand-assembly-ibom.html" in names
     assert "widget-v1.0.0-proto.1-bom.csv" in names and "RELEASE-NOTES.md" in names
     manifest = json.loads((out / "widget-v1.0.0-proto.1-release.json").read_text())
     assert manifest["prerelease"] and manifest["short"] == "1.0 PROTO1" and manifest["files"]
