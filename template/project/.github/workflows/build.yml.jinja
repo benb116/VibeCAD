@@ -143,12 +143,25 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # tags, for the version string (git describe)
-      # Runs the project's own `[firmware] install` (a device pack, a compiler) from src/firmware/. This runner has
+{% if firmware_toolchain == 'platformio' %}      # PlatformIO's platforms, toolchains and framework (~2 min to download) and its build objects
+      # (~1.5 min to recompile the framework core), plus uv's downloads, kept between runs.
+      - name: Cache PlatformIO and uv
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            ~/.cache/uv
+            build/.cache/platformio-build
+          key: pio-${{ runner.os }}-${{ hashFiles('src/firmware/platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+{% endif %}      # Runs the project's own `[firmware] install` (a device pack, a compiler) from src/firmware/. This runner has
       # curl, unzip and sudo; add more to that command if the toolchain needs it.
       - name: Install the tools
         run: ./vibecad setup --yes --system-deps --domain firmware
       - name: Firmware
-        run: |
+{% if firmware_toolchain == 'platformio' %}        env:
+          PLATFORMIO_BUILD_CACHE_DIR: ${{ github.workspace }}/build/.cache/platformio-build
+{% endif %}        run: |
           ./vibecad firmware
           mkdir -p build/ci && tar -cf build/ci/firmware.tar build/firmware
       - uses: actions/upload-artifact@v6

@@ -32,6 +32,17 @@ def test_platformio_project_has_no_makefile(tmp_path):
     assert f["firmware"] and not f["avr"]
 
 
+def test_platformio_ci_caches_packages_and_objects(tmp_path):
+    import yaml
+    pio = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "firmware_toolchain": "platformio"})
+    wf = (pio / ".github/workflows/build.yml").read_text()
+    steps = yaml.safe_load(wf)["jobs"]["firmware"]["steps"]
+    assert any("actions/cache" in str(s.get("uses")) for s in steps)
+    assert any("PLATFORMIO_BUILD_CACHE_DIR" in (s.get("env") or {}) for s in steps)
+    other = render(tmp_path / "q", {**ANSWER_SETS["defaults"], "firmware_toolchain": "none"})
+    assert "actions/cache" not in (other / ".github/workflows/build.yml").read_text()
+
+
 def test_no_toolchain_needs_nothing(tmp_path):
     dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "firmware_toolchain": "none"})
     _, env, _ = _import(dst)

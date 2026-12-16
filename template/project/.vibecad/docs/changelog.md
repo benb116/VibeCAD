@@ -4,6 +4,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- CI: with `toolchain = "platformio"`, the `firmware` job caches `~/.platformio` (platforms, toolchains, framework), uv's downloads and PlatformIO's build objects (`PLATFORMIO_BUILD_CACHE_DIR`), keyed on `src/firmware/platformio.ini`. Cuts a warm run by roughly 1-1.5 minutes (estimate, not measured). Other toolchains are unchanged. **Action needed**: none; `copier update` brings the workflow. (Issue #23.)
 - Skills: `mechanical-design` and `schematic-layout` are now the tooling skills (how to edit and verify), with design rules moved to the new skills they point to; descriptions of `part-selection`, `design-review`, `pr-walkthrough`, `status`, `release`, `bench-results`, `trade-study` and `decision-record` say which neighbouring skill to use instead. **Action needed**: none.
 - New skill `fab-handoff`: packages, inspection, quote and order log for board, assembly, print and distributor orders. **Action needed**: none; `copier update` brings it and `./vibecad agents` copies it to the chosen agents.
 - New skill `fasteners-and-joints`: choosing and sizing screws, inserts, snaps, press fits, magnets and adhesive. **Action needed**: none; `copier update` brings it and `./vibecad agents` copies it to the chosen agents.
