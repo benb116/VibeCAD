@@ -59,10 +59,12 @@ def url_for(repo: str, dest: str) -> str:
     return f"https://{owner.lower()}.github.io/{name}/{dest}/"
 
 
-def publish(site: Path, pr: str | None, sha: str, repo: str) -> str:
+def publish(site: Path, pr: str | None, sha: str, repo: str) -> tuple[str, str]:
+    """Push the site to gh-pages; returns (Pages URL, gh-pages commit that holds it)."""
     dest = f"pr/{pr}" if pr else "latest"
     remote = _remote(repo)
     _identity()
+    pages_sha = ""
     for attempt in range(1, 5):
         with tempfile.TemporaryDirectory() as tmp:
             pages = Path(tmp) / "pages"
@@ -79,20 +81,32 @@ def publish(site: Path, pr: str | None, sha: str, repo: str) -> str:
                 (pages / "index.html").write_text(INDEX)
             _run(["git", "add", "-A"], cwd=pages)
             if _run(["git", "commit", "-q", "-m", f"Preview {dest} at {sha[:7]}"], cwd=pages, check=False).returncode:
+                pages_sha = _run(["git", "rev-parse", "HEAD"], cwd=pages, capture=True).stdout.strip()
                 break  # nothing changed
             if _run(["git", "push", "-q", "origin", "gh-pages"], cwd=pages, check=False).returncode == 0:
+                pages_sha = _run(["git", "rev-parse", "HEAD"], cwd=pages, capture=True).stdout.strip()
                 break
         time.sleep(attempt * 3)
     # Best effort: turn Pages on for the branch if nobody has yet (needs admin rights).
     _run(["gh", "api", "-X", "POST", f"repos/{repo}/pages", "-f", "source[branch]=gh-pages", "-f", "source[path]=/"],
          check=False, capture=True)
-    return url_for(repo, dest)
+    return url_for(repo, dest), pages_sha
 
 
-def comment(site: Path, pr: str, sha: str, repo: str, url: str) -> None:
+def image_url(repo: str, pages_sha: str, dest: str, name: str) -> str:
+    """A github.com blob URL pinned to the gh-pages commit. Unlike the Pages site (which lags the push, and
+    is not served to private repositories on every plan), GitHub renders it in a comment for anyone who can
+    read the repository, and the commit never changes."""
+    return f"https://github.com/{repo}/blob/{pages_sha}/{dest}/{name}?raw=true"
+
+
+def comment(site: Path, pr: str, sha: str, repo: str, url: str, pages_sha: str = "") -> None:
     """One visual diff comment per PR, updated in place."""
     summary = (site / "summary.md").read_text()
-    # ?v=<head sha> makes browsers and the Pages CDN fetch the new page and images after a push
+    dest = f"pr/{pr}"
+    if pages_sha:
+        summary = re.sub(r"\]\((diff-[0-9]+\.png)\)", lambda m: f"]({image_url(repo, pages_sha, dest, m.group(1))})", summary)
+    # ?v=<head sha> makes browsers and the Pages CDN fetch the new page after a push
     summary = re.sub(r"\]\((diff-[0-9]+\.png|index\.html)", lambda m: f"]({url}{m.group(1)}?v={sha[:7]}", summary)
     body = (f"{MARKER}\n{summary}\n\n<sub>Updated for {sha[:7]}. Needs GitHub Pages on the gh-pages branch; otherwise "
             "download the `site` artifact of the run and serve it with `python -m http.server`.</sub>\n")
@@ -144,10 +158,10 @@ def main(argv: list[str]) -> int:
     if not site.is_dir() or not any(site.iterdir()):
         raise SystemExit(f"{site} is empty; run `./vibecad diff` or `./vibecad viewer` first")
     sha = a.sha or _run(["git", "rev-parse", "HEAD"], capture=True).stdout.strip()
-    url = publish(site, a.pr, sha, repo)
+    url, pages_sha = publish(site, a.pr, sha, repo)
     print(f"published: {url}")
     if a.pr and not a.no_comment:
-        comment(site, a.pr, sha, repo, url)
+        comment(site, a.pr, sha, repo, url, pages_sha)
     return 0
 
 

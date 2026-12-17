@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- PR comment: the pictures in the visual diff comment were broken images when the repository is private or the Pages site had not finished deploying (the comment is posted right after the push). They now link to the gh-pages commit through `github.com/<repo>/blob/<sha>/...?raw=true`, which GitHub renders for anyone who can read the repository and which never changes; the viewer link still uses Pages. **Action needed**: none; `copier update` brings it. The Pages site is still needed for the 3D viewer.
+
 ## v0.3.1
 
 - CI: with `toolchain = "platformio"`, the `firmware` job caches `~/.platformio` (platforms, toolchains, framework), uv's downloads and PlatformIO's build objects (`PLATFORMIO_BUILD_CACHE_DIR`), keyed on `src/firmware/platformio.ini`. Cuts a warm run by roughly 1-1.5 minutes (estimate, not measured). Other toolchains are unchanged. **Action needed**: none; `copier update` brings the workflow. (Issue #23.)
