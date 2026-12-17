@@ -169,7 +169,7 @@ run = "./vibecad fab --for jlcpcb-pcba"
 
 ### The bot that commits documentation outputs
 
-This takes DreideLED's final design (its D39, reached after D25 and D38) and packages it as one reusable action:
+This takes the prototype project's final design (its D39, reached after D25 and D38) and packages it as one reusable action:
 
 - On a PR from the same repo, CI builds the documentation outputs from the merge commit (what `main` will hold) and pushes one "Regenerate outputs for <sha>" commit to the PR's branch. So the PR shows everything it will land, and the merge commit on `main` is complete and can be tagged directly.
 - **Noise is dropped:** export timestamps, STEP files that differ only in entity numbering, and renders where only a tiny fraction of pixels move (anti-aliasing). Without this, every run commits churn.
@@ -224,13 +224,13 @@ Alternative: fetch the dependency's release assets (STEP, BOM, KiCad library) by
 - **One required status check** that summarises every job, so branch protection doesn't need updating as jobs are added.
 - **Containers pinned by version** (KiCad's official image, a FreeCAD image if used), with caches for Python environments and 3D models.
 
-## Where this diverges from DreideLED
+## Where this diverges from the prototype project
 
-DreideLED was the learning project, so the template keeps what worked and changes what didn't. Details in [lessons-from-dreideled.md](lessons-from-dreideled.md). The main changes:
+The prototype project was the learning project, so the template keeps what worked and changes what didn't. Details in [lessons-from-prototype.md](lessons-from-prototype.md). The main changes:
 
-- **Config over copy-paste:** DreideLED's workflows hard-code its file names, tools and vendor. The template's are driven by `project.toml` and `outputs.toml`.
+- **Config over copy-paste:** the prototype project's workflows hard-code its file names, tools and vendor. The template's are driven by `project.toml` and `outputs.toml`.
 - **No one-shot generator scripts for KiCad.** Here the KiCad files are source from day one, and Claude edits them directly.
-- **Documentation outputs and fabrication outputs are separate.** DreideLED rebuilt Gerbers on every PR. Here PRs rebuild and commit only the documentation outputs that changed, each in its discipline's `generated/` folder.
+- **Documentation outputs and fabrication outputs are separate.** the prototype project rebuilt Gerbers on every PR. Here PRs rebuild and commit only the documentation outputs that changed, each in its discipline's `generated/` folder.
 - **One file per decision** with status and history, instead of one long list plus an archive.
 - **A review path for people:** a 3D viewer link and at most 2–3 images on each PR, design-intent notes per part, named features, and comments submitted as a GitHub review.
 - **Shorter AGENTS.md**, with domain detail in `src/<discipline>/README.md` and `docs/architecture.md`.

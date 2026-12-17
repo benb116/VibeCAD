@@ -12,4 +12,4 @@ Start here:
 - [docs/release-versioning.md](docs/release-versioning.md): options for naming builds and releases, prototypes through production
 - [docs/change-and-release.md](docs/change-and-release.md): what the template enforces for changes and releases (and what it leaves to the engineer)
 - [docs/tooling-plan.md](docs/tooling-plan.md): the tooling to build, ordered into now (to start a dogfood project), next and later
-- [docs/lessons-from-dreideled.md](docs/lessons-from-dreideled.md): what the first project taught
+- [docs/lessons-from-prototype.md](docs/lessons-from-prototype.md): what the first project taught

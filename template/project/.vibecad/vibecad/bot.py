@@ -1,4 +1,4 @@
-"""The documentation-output bot (port of DreideLED's D39), one reusable step.
+"""The documentation-output bot (port of the prototype project's D39), one reusable step.
 
 Run after `./vibecad docs` in CI. On a same-repo PR it commits the regenerated documentation
 outputs to the PR branch in one "Regenerate outputs for <sha>" commit; everywhere else it is a dry

@@ -1,6 +1,6 @@
-# Lessons from DreideLED
+# Lessons from the prototype project
 
-[DreideLED](https://github.com/benb116/DreideLED) (a 2 cm LED dreidel: ATtiny1616 + LSM303AGR on a 16 mm board, build123d shell, plain-C firmware) was the first project run this way. Ben's note: an early learning experience, not the target. This lists what to keep and what to change.
+The prototype project (a 2 cm LED toy: ATtiny1616 + LSM303AGR on a 16 mm board, build123d shell, plain-C firmware) was the first project run this way. The maintainer's note: an early learning experience, not the target. This lists what to keep and what to change.
 
 ## Keep
 

@@ -1,6 +1,6 @@
 """Is a regenerated output different from the committed one only by export noise?
 
-Ported from DreideLED's only_noise.py (D39), plus timestamp-only text changes.
+Ported from the prototype project's only_noise.py (D39), plus timestamp-only text changes.
 
 - .step: entities compared as a multiset with #ids removed; header skipped.
 - .png: noise if at most PNG_TOLERANCE of pixels differ by more than PNG_LEVEL.
