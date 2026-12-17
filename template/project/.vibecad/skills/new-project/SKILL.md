@@ -7,7 +7,7 @@ description: Kick off a VibeCAD project. Use right after `copier copy`, or when 
 
 1. Read `project.toml`, `docs/requirements.md`, `docs/next-steps.md`, `src/system.toml`. Do not guess what the project is from the repository or project name.
 2. **Ask three things first, in one message** (the engineer can answer in a sentence each):
-   - **What do you want to design and build?** In their words, however rough. Save it as `[project] description` in `project.toml` and as the README's one-line description.
+   - **What do you want to design and build?** In their words, however rough. Save it as `[project] description` in `project.toml` and as the README's one-line description and the "About" paragraph.
    - **How self-directed or guided do you want this to be?** `guided` (you explain options and ask before each design decision), `balanced` (you decide the small things, ask on the big ones), or `autonomous` (you decide and report after). Save as `[workflow] autonomy`.
    - **When should I commit?** `ask` (never, unless told; the default), `checkpoints` (at milestones you agree on) or `auto`. Save as `[workflow] commits`. Whatever the setting, never push to `main` or merge without being asked.
 3. **Ask what they have to work with.** Make the question concrete: 3D printer (FDM/SLA, bed size), soldering iron, hot air, hot plate or reflow oven, stencil, magnification, multimeter, bench supply, scope, calipers, CNC, laser cutter, lathe or mill, hand tools, anything else. Save it in `[workshop]` (`other` takes free text). What is missing shapes the design (no hot plate: hand-solderable packages; no printer: outsource prints or choose another process), so say so when it does.
@@ -18,7 +18,7 @@ description: Kick off a VibeCAD project. Use right after `copier copy`, or when 
 8. Write the first decisions for choices already made (architecture, main parts families, board form factor, enclosure approach, firmware platform). Follow the `decision-record` skill. Keep rejected options.
 9. Fill `docs/architecture.md` (block diagram in text or mermaid, how subsystems meet, the frame of reference) and the short description at the top of each `src/<discipline>/README.md` you use (mechanical, electrical, firmware); delete the ones for disciplines the project does not have.
 10. Put cross-domain values you now know (board size, mounting holes, connector positions, pins) in `src/system.toml` with units in the key names. Update the board outline in KiCad to match, then run `./vibecad check`.
-11. Update the README status table and `docs/next-steps.md`.
+11. Update the README (About paragraph, status line, and the hero image: once an assembly render exists in `src/mechanical/generated/`, replace the placeholder comment with a markdown image line pointing at it; CI keeps that path current) and `docs/next-steps.md`. The README is for a human arriving at the repository: what the project is and how to start; rules for agents go in `AGENTS.md`, not here. Once the one-time GitHub setup is done, offer to delete that section.
 12. Run `./vibecad decisions` and `./vibecad check`, and summarise what you wrote and what is still open. Commit only as `[workflow] commits` allows (by default, offer and wait).
 
 Do not pick vendors that contradict `project.toml`. If a choice there is wrong, propose changing it with a decision record.

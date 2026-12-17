@@ -1,38 +1,32 @@
 # [[ project_name ]]
 
-_One-line description._
+_One-line description: what it is and what it is for._
 
-| Area | Status |
-| --- | --- |
-| Requirements | draft |
-| Mechanical | not started |
-| Electrical | not started |
-| Firmware | not started |
+<!-- Hero image: once the first assembly render exists, replace this comment with a markdown image line
+     pointing at it, e.g. src/mechanical/generated/assembly-<name>.png. CI rebuilds that file whenever
+     the parts change, so the picture here stays current at the same path. /new-project does this. -->
 
-Built with the [VibeCAD](https://github.com/benb116/VibeCAD) template. Start with `docs/requirements.md`, `docs/architecture.md` and `docs/decisions/`.
+## About
 
-## Where things are
+_A short paragraph for a person arriving here: what the project is, who it is for, how it works, what state it is in. Keep requirement lists, decisions and parameters in `docs/`; link to them rather than copying them._
 
-| Folder | What | Who edits it |
-| --- | --- | --- |
-| `src/` | `mechanical/`, `electrical/`, `firmware/` and `system.toml` (shared parameters): the design. Each has a `README.md`; `electrical/` and `mechanical/` also have a `generated/` folder (committed outputs, rebuilt by CI's bot, never hand-edited). | you and the agent |
-| `docs/` | requirements, decisions, studies, bench notes, vendor guides, architecture, next steps | you and the agent |
-| `build/` | everything else generated (git-ignored) | tools only |
-| `.vibecad/` | the template's tooling, skills, vendor profiles and docs | `copier update` only |
-| `vibecad` | the one command: `./vibecad --help` | |
+Status: _one line, e.g. "prototype board ordered, firmware not started"._ `./vibecad requirements` reports where each requirement stands, and `./vibecad status` what is unreleased.
 
-## Build
+Built with the [VibeCAD](https://github.com/benb116/VibeCAD) template (mechanical in build123d, electrical in KiCad, firmware, CI that builds and checks it all). The design lives in `src/`; the reasoning in `docs/requirements.md`, `docs/architecture.md` and `docs/decisions/`. Rules for AI coding agents are in `AGENTS.md`.
+
+## Getting started
 
 ```sh
-./vibecad ci --base origin/main   # what CI runs, locally, for what changed (omit --base: everything)
-./vibecad all            # everything
+git clone <this repository> && cd <it>
+.vibecad/setup           # installs the tools (uses a KiCad you already have); see docs/dev-environment.md
 ./vibecad check          # decision lint, KiCad vs params, stale outputs
-./vibecad mechanical --render
-./vibecad electrical
-./vibecad firmware
+./vibecad all            # build everything
+./vibecad ci --base origin/main   # what CI runs, for what changed
 ```
 
-## After generating (one-time GitHub setup)
+Every change is a pull request to `main`. Everything CI does is one of these commands, so it runs locally. `./vibecad --help` lists the rest.
+
+## One-time GitHub setup (repository maintainer)
 
 1. Push the repo to GitHub (`git init`, commit, `gh repo create` or push to an empty repo), then open Claude Code and run `/new-project`.
 2. **Pages** (for the PR viewer and visual diff): Settings > Pages > deploy from branch `gh-pages` (the branch appears after the first Build run on `main`). Pages sites are public even for private repos unless your organisation has private Pages.
@@ -41,6 +35,4 @@ Built with the [VibeCAD](https://github.com/benb116/VibeCAD) template. Start wit
 5. **Optional, `BOT_TOKEN`:** a fine-grained PAT (Contents: read/write on this repo) saved as the secret `BOT_TOKEN`, or a GitHub App (`BOT_APP_ID` variable, `BOT_APP_PRIVATE_KEY` secret), so the weekly **Template update** PR starts CI. The Build bot's "Regenerate outputs" commit does not use it, and is required if an update changes `.github/workflows/`. Without it everything else still works. See `.vibecad/docs/update.md`.
 6. **Branch protection** (optional): require the `checks` status on `main`.
 
-Template maintenance (updating from the template, its changelog) is under `.vibecad/docs/`; everything else in `docs/` is about your project.
-
-Everything CI does is one of these commands, so it runs locally with the standard tools underneath (KiCad's `kicad-cli`, build123d, PlatformIO, gcc). `.vibecad/setup` installs them for you (it uses a KiCad you already have): see `docs/dev-environment.md`.
+Updating from the template and its changelog: `.vibecad/docs/`. Everything else in `docs/` is about this project.
