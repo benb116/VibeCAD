@@ -91,7 +91,7 @@ def test_second_push_updates_the_same_comment_and_busts_caches(env, monkeypatch)
     assert any("PATCH" in c and "repos/Owner/Repo/issues/comments/4242" in c for c in calls)
     assert not any("POST" in c and any("issues/7/comments" in x for x in c) for c in calls)
     body = (tmp / "gh.log.body").read_text()
-    assert "index.html?v=bbbbbbb" in body and "diff-1.png?v=bbbbbbb" in body and "Updated for bbbbbbb" in body
+    assert "index.html?v=bbbbbbb" in body and "github.com/Owner/Repo/blob/" in body and "/pr/7/diff-1.png?raw=true" in body and "Updated for bbbbbbb" in body
 
 
 def test_publish_needs_a_site(env):
