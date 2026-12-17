@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+## v0.3.2
+
 - README: the project README template now opens for a human reader (name, description, a hero-image slot, an About paragraph, status line) and says it is built with the VibeCAD template, then Getting started (clone, `.vibecad/setup`, build commands) and the one-time GitHub setup. The status table and the folder map are gone (the map was duplicated in `AGENTS.md`). The hero image is meant to point at a committed render such as `src/mechanical/generated/assembly-<name>.png`, which CI rebuilds at the same path. The `new-project` skill fills in the About paragraph and image. **Action needed**: none; `copier update` merges the new README with your edits, so expect to resolve a conflict if you changed the old table or intro, and keep your own text.
 - PR comment: the pictures in the visual diff comment were broken images when the repository is private or the Pages site had not finished deploying (the comment is posted right after the push). They now link to the gh-pages commit through `github.com/<repo>/blob/<sha>/...?raw=true`, which GitHub renders for anyone who can read the repository and which never changes; the viewer link still uses Pages. **Action needed**: none; `copier update` brings it. The Pages site is still needed for the 3D viewer.
 
