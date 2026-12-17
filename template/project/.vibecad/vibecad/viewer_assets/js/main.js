@@ -6,10 +6,11 @@ import { updateClip } from "./section.js";
 import { setMode, setScene } from "./model.js";
 import { clearMeasure } from "./pointer.js";
 import { watchBuilds } from "./watch.js";
+import { updateCube } from "./cube.js";
 import "./rotate.js";
 
 addEventListener("resize", resize); resize();
-(function tick() { controls.update(); renderer.render(scene, state.camera); requestAnimationFrame(tick); })();
+(function tick() { updateCube(); controls.update(); renderer.render(scene, state.camera); requestAnimationFrame(tick); })();
 
 // View preferences, kept in the browser (storage can be unavailable, e.g. blocked by its settings).
 function remember(key, value) { try { localStorage.setItem(`vibecad-${key}`, value); } catch (e) {} }
@@ -78,4 +79,4 @@ state.mode = q.get("mode") || (manifest.scenes.some((s) => s.diff) ? "diff" : "h
 if (manifest.scenes.length) setScene(q.get("scene") || (manifest.scenes.find((s) => s.diff) || manifest.scenes[0]).name);
 else { $("msg").textContent = "No mechanical models yet" + (hasE ? ": see the Board and Schematic tabs." : "."); $("msg").hidden = false; }
 setTab(q.get("tab") || (manifest.scenes.length || !hasE ? "3d" : "board"));
-window.__viewer = { scene, get camera() { return state.camera; }, group, edges, overlay, caps, xray };   // for tests and scripting
+window.__viewer = { scene, get camera() { return state.camera; }, controls, group, edges, overlay, caps, xray };   // for tests and scripting

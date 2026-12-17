@@ -32,3 +32,5 @@ body:not(.ecad) aside .onlyecad { display:none; } aside .onlyecad[hidden] { disp
 #ediff { position:absolute; inset:0; overflow:auto; padding:12px; background:var(--bg); } #ediff img { display:block; max-width:100%; margin:0 0 14px; border:1px solid var(--line); background:#fff; }
 #elist .ech { padding:3px 0; border-bottom:1px solid var(--line); font-size:13px; }
 #elist .ech.added { color:var(--add); } #elist .ech.removed { color:var(--del); }
+#cube { position:absolute; top:10px; right:10px; width:128px; height:128px; }
+body.ecad #cube { display:none; }

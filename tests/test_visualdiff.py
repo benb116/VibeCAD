@@ -257,6 +257,33 @@ def test_viewer_in_a_browser(served):
         assert abs(page.evaluate(up)[2]) < 0.9                  # rolled, from the same viewpoint
         assert page.evaluate("window.__viewer.camera.position.toArray()") == pytest.approx(before)
         page.click("#reset")
+        # the view cube turns the view to a face, edge or corner, animated, Z up (Top: Y up), and follows the camera
+        cube = page.locator("#cube").bounding_box()
+
+        def click_cube(x, y, z):
+            px, py = page.evaluate(f"window.__viewCube.screenOf({{x: {x}, y: {y}, z: {z}}})")
+            page.mouse.click(cube["x"] + px, cube["y"] + py)
+            page.wait_for_function("!window.__viewCube.busy")
+
+        page.click("#reset")
+        click_cube(0, -1, 0)                                    # Front: looking along +Y from -Y, X to the right
+        d = page.evaluate("(() => { const c = window.__viewer.camera; return [c.position.clone().sub(window.__viewer.controls.target).normalize().toArray(), c.up.toArray()] })()")
+        assert d[0] == pytest.approx([0, -1, 0], abs=1e-3) and d[1] == pytest.approx([0, 0, 1], abs=1e-3)
+        click_cube(1, -1, 1)                                    # a corner first: the Top face is edge-on from Front
+        click_cube(0, 0, 1)                                     # Top: Y up the screen
+        d = page.evaluate("(() => { const c = window.__viewer.camera; return [c.position.clone().sub(window.__viewer.controls.target).normalize().toArray(), c.up.toArray()] })()")
+        assert d[0] == pytest.approx([0, 0, 1], abs=1e-3) and d[1] == pytest.approx([0, 1, 0], abs=1e-3)
+        click_cube(1, 1, 1)                                     # a corner: isometric
+        d = page.evaluate("(() => { const c = window.__viewer.camera; return [c.position.clone().sub(window.__viewer.controls.target).normalize().toArray(), c.up.toArray()] })()")
+        assert d[0] == pytest.approx([0.577, 0.577, 0.577], abs=1e-2) and d[1][2] > 0.5
+        click_cube(1, 1, 0)                                     # an edge
+        d = page.evaluate("(() => { const c = window.__viewer.camera; return [c.position.clone().sub(window.__viewer.controls.target).normalize().toArray(), c.up.toArray()] })()")
+        assert d[0] == pytest.approx([0.707, 0.707, 0], abs=1e-2) and d[1] == pytest.approx([0, 0, 1], abs=1e-2)
+        page.click('#proj button[data-proj="parallel"]')        # works in the parallel view too
+        click_cube(1, 0, 0)
+        assert page.evaluate("window.__viewer.camera.position.clone().sub(window.__viewer.controls.target).normalize().toArray()") == pytest.approx([1, 0, 0], abs=1e-3)
+        page.click('#proj button[data-proj="perspective"]')
+        page.click("#reset")
         # edges are drawn on request, one set per mesh
         assert page.evaluate("window.__viewer.edges.children.length") == 0
         page.check("#edges")
