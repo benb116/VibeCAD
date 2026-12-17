@@ -41,7 +41,7 @@ One machine-readable parameter file (for example `src/system.toml`) holds the cr
 - **Code CAD (build123d):** imports it directly.
 - **FreeCAD:** a small macro or script loads it into a spreadsheet that the model references.
 - **Firmware:** a generated header (`params.h`) for pin maps, timing constants, geometry the firmware needs.
-- **KiCad:** the `.kicad_pcb` stays the source of truth for the board (a lesson from DreideLED: scripts that rewrite a hand-edited board are dangerous). A check reads the board back and fails if outline, holes or connector positions disagree with the parameters. An optional helper can push a new outline or hole pattern into the board on request.
+- **KiCad:** the `.kicad_pcb` stays the source of truth for the board (a lesson from the prototype project: scripts that rewrite a hand-edited board are dangerous). A check reads the board back and fails if outline, holes or connector positions disagree with the parameters. An optional helper can push a new outline or hole pattern into the board on request.
 - **Board → mechanical:** CI exports the board STEP and the mechanical build checks fit and clearance against it.
 
 ### CI builds and checks
@@ -67,7 +67,7 @@ Each output is declared once in a manifest with its kind, its inputs and the com
 
 ### Human review and editing
 
-Claude may drive most of the design, but the engineer has to be able to look at it, understand it and change it in ways they're used to. In DreideLED this was the weak spot: once a build123d design existed, reviewing it meant reading code. The platform treats review as a first-class path:
+Claude may drive most of the design, but the engineer has to be able to look at it, understand it and change it in ways they're used to. In the prototype project this was the weak spot: once a build123d design existed, reviewing it meant reading code. The platform treats review as a first-class path:
 
 - **Look:** an interactive 3D view of every part and assembly at any commit or PR (a web viewer on STEP/glTF exports, linked from the PR), plus the live viewer while editing locally. Measure, section, hide parts, compare two versions overlaid.
 - **Understand:** each part carries a short design-intent note (what it does, its key features and which parameters drive them), and Claude writes a walkthrough of what changed and why on every PR. Features have stable names (`lid.snap_rib`, `body.usb_cutout`) so people and Claude can refer to the same thing.
@@ -131,7 +131,7 @@ The body states the choice, the reason and what was rejected. When a decision is
 
 An index (`docs/decisions/README.md`) lists current decisions first and superseded ones after, with their links. It's a documentation output, regenerated from the headers by CI.
 
-Alongside them, from DreideLED: one overview doc per subsystem and `next-steps.md` as the to-do list. These are what let a new person, or a new Claude session, pick up the project quickly.
+Alongside them, from the prototype project: one overview doc per subsystem and `next-steps.md` as the to-do list. These are what let a new person, or a new Claude session, pick up the project quickly.
 
 ## Release management
 
@@ -143,9 +143,9 @@ Every merge to `main` builds and checks everything. The outputs are run artifact
 
 ### Track 2: hardware builds and releases
 
-Every build that gets ordered is a git tag that produces a GitHub Release: the permanent record of what was ordered, with the fab packages for the chosen vendors, BOMs, a stock and price snapshot, STEP and drawings, firmware, and notes listing the decisions since the last build. The version is printed on the board and embedded in the print file names and the firmware, and the release workflow refuses to publish if they disagree (from DreideLED).
+Every build that gets ordered is a git tag that produces a GitHub Release: the permanent record of what was ordered, with the fab packages for the chosen vendors, BOMs, a stock and price snapshot, STEP and drawings, firmware, and notes listing the decisions since the last build. The version is printed on the board and embedded in the print file names and the firmware, and the release workflow refuses to publish if they disagree (from the prototype project).
 
-Naming is decided: [release-versioning.md](release-versioning.md) compares the options: DreideLED's revision letters, a semver mapping, semver with stage pre-releases (`v1.0.0-proto.2`, `v1.0.0-evt.1`, `v1.0.0`), and separate build IDs and product versions. It also covers running several stages at once: `main` carries the next version's prototypes, a release branch per production line carries production fixes, and tags mark every ordered build. Builds use semver with stage pre-releases; cohesive prototypes are tagged, one-off part checks aren't.
+Naming is decided: [release-versioning.md](release-versioning.md) compares the options: the prototype project's revision letters, a semver mapping, semver with stage pre-releases (`v1.0.0-proto.2`, `v1.0.0-evt.1`, `v1.0.0`), and separate build IDs and product versions. It also covers running several stages at once: `main` carries the next version's prototypes, a release branch per production line carries production fixes, and tags mark every ordered build. Builds use semver with stage pre-releases; cohesive prototypes are tagged, one-off part checks aren't.
 
 Firmware is the part that does release like software: many times, onto boards already in the field. So it can have its own semver tags (`fw-v1.4.0`) that declare which hardware versions they support. A small project can ignore this and ship firmware with each hardware build.
 

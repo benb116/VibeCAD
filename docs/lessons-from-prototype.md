@@ -1,6 +1,6 @@
-# Lessons from DreideLED
+# Lessons from the prototype project
 
-[DreideLED](https://github.com/benb116/DreideLED) (a 2 cm LED dreidel: ATtiny1616 + LSM303AGR on a 16 mm board, build123d shell, plain-C firmware) was the first project run this way. Ben's note: an early learning experience, not the target. This lists what to keep and what to change.
+The prototype project (a 2 cm LED toy: ATtiny1616 + LSM303AGR on a 16 mm board, build123d shell, plain-C firmware) was the first project run this way. The maintainer's note: an early learning experience, not the target. This lists what to keep and what to change.
 
 ## Keep
 
@@ -24,7 +24,7 @@
 - **Every PR rebuilt the fab outputs** (Gerbers, drill, print files) even though they only matter when ordering. Build them locally, on demand or at release instead.
 - **One long decisions list plus an archive** made it hard to follow how a single decision changed over time. Use one file per decision with a status and history.
 - **Revision letters were tied to the PCB** and had no notion of stage. See [release-versioning.md](release-versioning.md).
-- **Hard-coded names and paths in CI** (`dreidel.kicad_pcb`, `rev A` text, fab profile for JLC) make the workflows hard to reuse. Drive them from project config.
+- **Hard-coded names and paths in CI** (`project.kicad_pcb`, `rev A` text, fab profile for JLC) make the workflows hard to reuse. Drive them from project config.
 - **Parameters lived in `mechanical/params.py`**, so only Python could read them and the board dimensions were duplicated there by hand. Move cross-domain values to a neutral file and check KiCad against it.
 - **CLAUDE.md (now AGENTS.md) grew long** and mixed setup, constraints and history. Keep it short and point to overview docs.
 - **Before/after PR images were made by hand** (committed, linked by SHA, then deleted). Automate with a diff bot.

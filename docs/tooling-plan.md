@@ -12,7 +12,7 @@ The plan has two parts: the full map of tooling we could build (thinking big), t
 - **Skill first, script second, service third.** If Claude can do a job well by following written steps (search a distributor's site, write a decision file), start with a skill. Automate it when the dogfood project does it often enough to hurt, or when CI has to enforce it.
 - **Everything in the template to start.** Tooling lives in `template/` in this repo (Copier) and is copied into projects, as [vision.md](vision.md#settled-so-far) settles. It moves into a `vibecad` Python package, reusable Actions and a Claude Code plugin once a second project uses it.
 - **Tested here, not in the dogfood project.** This repo gets a small example project (a board, two printed parts, a firmware stub) under `examples/`, and CI renders the template with a few answer sets and runs every build and check against them. A template change that breaks a generated project fails here first.
-- **Port DreideLED where it worked.** Its bot-commit design (D39), noise filter, BOM and distributor-upload checks, DRC accepted-findings list, fit checks and release marking check are proven. Port them, generalise the hard-coded names, and add tests.
+- **Port the prototype project where it worked.** Its bot-commit design (D39), noise filter, BOM and distributor-upload checks, DRC accepted-findings list, fit checks and release marking check are proven. Port them, generalise the hard-coded names, and add tests.
 
 ## The full map
 
@@ -25,7 +25,7 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | Copier template | `copier copy` asks the questions, writes the layout in [template-structure.md](template-structure.md), records answers for `copier update`. | Now |
 | `project.toml` schema + loader | One validated schema (pydantic or JSON Schema) for tool, vendor and workshop choices, read by `tools/build`, CI and skills. Clear errors for unknown vendors. | Now |
 | Docs scaffolding | `requirements.md`, `docs/decisions/` with a template file, overview stubs, `next-steps.md`, README status table, a short `AGENTS.md` (with a `CLAUDE.md` that imports it). | Now |
-| Dev environment | A pinned container image (KiCad, build123d/OCP, PlatformIO) used by CI, a devcontainer, and a setup script for Claude Code cloud sessions so Claude can run the same builds remotely. Replaces DreideLED's machine-specific setup notes. | Now |
+| Dev environment | A pinned container image (KiCad, build123d/OCP, PlatformIO) used by CI, a devcontainer, and a setup script for Claude Code cloud sessions so Claude can run the same builds remotely. Replaces the prototype project's machine-specific setup notes. | Now |
 | Template self-test | Render the template with several answer sets and run the full build in CI. | Now |
 | `copier update` guide | How to pull template changes into a project and resolve conflicts, plus a skill that does it and explains the diff. Built: `template-update` skill, `docs/template/update.md`, `docs/template/changelog.md`. | Built |
 | Project restart / migrate | `copier recopy` flow and a skill that carries chosen source into a new major version. | Later |
@@ -61,7 +61,7 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 
 | Tool | What it does | When |
 | --- | --- | --- |
-| ERC/DRC with accepted findings | Port from DreideLED; each accepted finding has a reason. | Now |
+| ERC/DRC with accepted findings | Port from the prototype project; each accepted finding has a reason. | Now |
 | Fit and clearance | Mechanical parts against the board STEP: interference, minimum clearance, board seats on its standoffs. | Now |
 | Decision lint | Headers valid, ids unique, `supersedes`/`superseded_by` symmetric, requirement ids exist. | Now |
 | Generated-output staleness | Fails if a committed documentation output doesn't match its inputs. | Now |
@@ -79,7 +79,7 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | Tool | What it does | When |
 | --- | --- | --- |
 | `build.yml` | Checks and documentation outputs for what changed, one summarising required check. | Now |
-| Doc-output bot | Port of DreideLED D39 as one reusable action: builds from the merge commit, drops noise, no churn loop, sets the check status on its own commit. | Now |
+| Doc-output bot | Port of the prototype project D39 as one reusable action: builds from the merge commit, drops noise, no churn loop, sets the check status on its own commit. | Now |
 | PR template | What changed physically, build it's for, decisions touched. | Now |
 | `release.yml` | On a version tag: rebuild everything, run the release guarantees from [change-and-release.md](change-and-release.md), publish a GitHub Release (pre-release for stage builds) with fab packages and notes. **Built.** | Next (before the first order) |
 | `fab.yml`, `bom-refresh.yml` | Fab packages on a `fab` label or manual run, as a run artifact; weekly BOM stock/price/lifecycle refresh with a "BOM health" issue. **Built.** | Next |
@@ -158,11 +158,11 @@ KiCad editing is the biggest risk: schematic files are verbose S-expressions and
 
 ## Status at a glance
 
-Status values: **done** (built and on main), **in progress** (someone is working on it now), **waiting** (blocked on Ben or on another step), **ready** (can start now). As of 12 Dec 2026.
+Status values: **done** (built and on main), **in progress** (someone is working on it now), **waiting** (blocked on the maintainer or on another step), **ready** (can start now). As of 12 Dec 2026.
 
 | Step | What | Status | Note |
 | --- | --- | --- | --- |
-| 1 | Pick the dogfood project | done | The Magic 8 ball (MagicAightBall). |
+| 1 | Pick the dogfood project | done | The Magic 8 ball (the dogfood project). |
 | 2 | Dev environment and CI image | done | |
 | 3 | Copier template skeleton | done | |
 | 4 | Template self-test and example project | done | |
@@ -175,7 +175,7 @@ Status values: **done** (built and on main), **in progress** (someone is working
 | 11 | Static web viewer | done | |
 | 12 | Library import, BOM completeness | done | |
 | 13 | Distributor MCP servers, BOM refresh | done | Not verified against the live APIs. |
-| 14 | Fab capability data, design rules | done | Checking the vendor limits against the vendor pages is waiting on Ben (see below). |
+| 14 | Fab capability data, design rules | done | Checking the vendor limits against the vendor pages is waiting on the maintainer (see below). |
 | 15 | Fab profiles, `fab.yml` | done | |
 | 16 | `release.yml`, release checks, stage release rules | done | The rehearsal is below. |
 | 17 | `tools/status` and session hook | done | |
@@ -197,9 +197,9 @@ Open work outside the numbered steps:
 
 | Item | Status | Note |
 | --- | --- | --- |
-| Release rehearsal on MagicAightBall | in progress | The proto tag was refused, a template fix is pending, and silkscreen revision text is being added. |
-| Tag the template `v0.1.0` | waiting | Waiting on Ben. |
-| Compare vendor limits in `tools/capabilities` with the vendor pages | waiting | Waiting on Ben. |
+| Release rehearsal on the dogfood project | in progress | The proto tag was refused, a template fix is pending, and silkscreen revision text is being added. |
+| Tag the template `v0.1.0` | waiting | Waiting on the maintainer. |
+| Compare vendor limits in `tools/capabilities` with the vendor pages | waiting | Waiting on the maintainer. |
 | Magic 8 ball design kickoff | ready | |
 
 ## The ordered list
@@ -208,25 +208,25 @@ Open work outside the numbered steps:
 
 **Status: steps 1 to 9 are built in `template/`, `examples/`, `docker/` and `tests/`.** What is not verified yet: the `kicad-cli` steps (ERC, DRC, PDF, BOM, STEP, renders) were written against KiCad 9's CLI but only their parsing and accepted-findings logic is tested here; the first real run is the `kicad` job in `.github/workflows/template-test.yml`, in the pinned dev image. The dev image is built by `.github/workflows/dev-image.yml` and must be published to GHCR (and made public) once. PlatformIO builds are wired but untested; the example firmware is host-tested with gcc.
 
-The bar: Ben runs one command, gets a repo, and in the first sessions Claude can write requirements and decisions, model parts, edit the board, and every PR builds and checks the whole system with committed documentation outputs.
+The bar: The engineer runs one command, gets a repo, and in the first sessions Claude can write requirements and decisions, model parts, edit the board, and every PR builds and checks the whole system with committed documentation outputs.
 
-1. **Pick the dogfood project.** Decided: a Magic 8 ball with a round screen, microphone and a single-board computer that sends the question to a hosted or local model and shows a witty answer in an old-fashioned style. Original criteria: something small that touches all three domains (a board, two or three printed parts that must fit it, a little firmware) and that Ben actually wants built. Its choices set the first vendor profiles.
+1. **Pick the dogfood project.** Decided: a Magic 8 ball with a round screen, microphone and a single-board computer that sends the question to a hosted or local model and shows a witty answer in an old-fashioned style. Original criteria: something small that touches all three domains (a board, two or three printed parts that must fit it, a little firmware) and that the maintainer actually wants built. Its choices set the first vendor profiles.
 2. **Dev environment and CI image.** Pinned container with KiCad 9 CLI, build123d, PlatformIO; devcontainer; setup script for Claude Code cloud sessions. Everything else depends on it.
 3. **Copier template skeleton.** Layout, `copier.yml` with a deliberately short question list (name, board house, distributors, print service, firmware toolchain), `project.toml` schema and loader, short `CLAUDE.md`, docs scaffolding, PR template.
 4. **Template self-test and example project** in this repo, so every later item is tested as it lands.
 5. **`params` loader** and the firmware header generator.
 6. **`tools/build` and `outputs.toml`** with the mechanical build (STEP/STL, cached), electrical build (ERC, DRC with accepted findings, schematic PDF, BOM CSV, board STEP, renders), basic part renders and the decisions index.
 7. **Core checks:** KiCad ↔ params, fit and clearance against the board STEP, decision lint, generated-output staleness.
-8. **`build.yml` and the doc-output bot,** ported from DreideLED as one action with its noise filter and tests, plus the single required check.
+8. **`build.yml` and the doc-output bot,** ported from the prototype project as one action with its noise filter and tests, plus the single required check.
 9. **Starter skills:** `/new-project`, decision record, mechanical (build123d, with the intent-note and named-feature convention), schematic and layout, part selection via the web.
 
 ### Next: by the first tagged prototype
 
-**Status (11 Dec 2026).** Everything in steps 10 to 18 is built in `template/` with tests in `tests/`. The `kicad` job of the template tests (real `kicad-cli` in the dev image) is green on main, and the preview job and its PR comment have run once on a real PR (MagicAightBall #1, which came from `copier update`). Not yet seen on GitHub: `release.yml`, `fab.yml`, `bom-refresh.yml`, and the `.kicad_dru` rules in a real DRC.
+**Status (11 Dec 2026).** Everything in steps 10 to 18 is built in `template/` with tests in `tests/`. The `kicad` job of the template tests (real `kicad-cli` in the dev image) is green on main, and the preview job and its PR comment have run once on a real PR (the dogfood project #1, which came from `copier update`). Not yet seen on GitHub: `release.yml`, `fab.yml`, `bom-refresh.yml`, and the `.kicad_dru` rules in a real DRC.
 
 | Step | State |
 | --- | --- |
-| 10 PR visual diff, 11 static viewer | Built, including the KiCanvas Board and Schematic tabs. `preview` and `publish-preview` ran on MagicAightBall #1 (a PR with no visible change, so the picture path is untested on GitHub). See [Visual review](#visual-review-built). |
+| 10 PR visual diff, 11 static viewer | Built, including the KiCanvas Board and Schematic tabs. `preview` and `publish-preview` ran on the dogfood project #1 (a PR with no visible change, so the picture path is untested on GitHub). See [Visual review](#visual-review-built). |
 | 12 library import, BOM completeness | Built: `part-import`, `check bom`. |
 | 13 distributor MCP servers, BOM refresh | Built, plus the weekly `bom-refresh.yml` and distributor BOM upload checks. Unverified against the live APIs. |
 | 14 fab capability data, design rules | Built: `tools/capabilities/*.toml`, `.kicad_dru`, board and printability checks. Vendor numbers are from memory and marked `verified = false`. |
@@ -237,9 +237,9 @@ The bar: Ben runs one command, gets a repo, and in the first sessions Claude can
 | 19 traceability and budgets | Built: `tools/build requirements` (the "Verified by" column of `requirements.md` names checks, `budget:mass|cost` and `bench:<note>`; pass/fail/manual/open per requirement, added to the PR comment by the `preview` job), `docs/budget.toml`, `check requirements` and `check budget`. Reuse decision below. |
 | 20 remaining skills | `design-review`, `release`, `status`, `pr-walkthrough`, `template-update`, `firmware`, `trade-study` and `bench-results` built. |
 
-**Proposed next tasks,** in order. A separate thread is running `copier update` and full testing on MagicAightBall, so shaking out the CI jobs is not listed here.
+**Proposed next tasks,** in order. A separate thread is running `copier update` and full testing on the dogfood project, so shaking out the CI jobs is not listed here.
 
-1. **Rehearse a release on MagicAightBall** once its tests are done: a dry run of `release.yml` by hand (publish off), then `-proto.1`. Fix what the real `kicad-cli` and the stock lookup (needs distributor secrets) turn up, and compare the vendor numbers in `tools/capabilities` with the live pages.
+1. **Rehearse a release on the dogfood project** once its tests are done: a dry run of `release.yml` by hand (publish off), then `-proto.1`. Fix what the real `kicad-cli` and the stock lookup (needs distributor secrets) turn up, and compare the vendor numbers in `tools/capabilities` with the live pages.
 2. **Requirements traceability and mass/cost budgets (19).** Parse `docs/requirements.md`, map each requirement to the checks or bench notes that cover it, and post pass/fail/manual in the PR comment; this is what `design-review` needs most.
 3. ~~Template update skill and the `copier update` guide.~~ Built (skill `template-update`, guide and changelog in the template). Still to do: tag the template (`v0.1.0`) so projects update by version, and run the skill on a real project.
 4. ~~**Firmware skill and pin map consistency**~~ Built (`firmware` skill, `check pins`; not yet run on a real schematic netlist).
@@ -254,7 +254,7 @@ Ordered by when the dogfood project will feel the gap.
 12. **Library import** (symbol, footprint, 3D model by MPN) and **BOM completeness** checks, as soon as real parts go on the board.
 13. **Distributor MCP servers** (start with the two the dogfood project uses, wrapping existing servers) and the **BOM refresh** with stock and price flags.
 14. **Fab capability data and design-rule checks** for the chosen board house and print service (`.kicad_dru`, minimum wall).
-15. **Fab profiles and `fab.yml`,** so Ben can build and upload a test quote long before ordering.
+15. **Fab profiles and `fab.yml`,** so the engineer can build and upload a test quote long before ordering.
 16. **`release.yml`,** release guarantees, changelog and notes, and the release skill. Must work before the first order.
 17. **`tools/status`** and the session-start hook.
 18. **Geometric 3D diff** and Claude-picked views in the PR comment.

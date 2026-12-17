@@ -1,6 +1,6 @@
 # Releases and versioning: options
 
-How a hardware project names, tracks and releases what it builds. **Decided (Ben, 2026-12-11): option C**, semver with stage pre-releases, as set out in the [decision](#decision) at the end. The options are kept for the reasoning.
+How a hardware project names, tracks and releases what it builds. **Decided (maintainer, 2026-12-11): option C**, semver with stage pre-releases, as set out in the [decision](#decision) at the end. The options are kept for the reasoning.
 
 ## What the scheme has to handle
 
@@ -23,14 +23,14 @@ How a hardware project names, tracks and releases what it builds. **Decided (Ben
 
 For a hobbyist, "proto" and "release" are usually enough. The scheme should let a project use only the stages it needs.
 
-## Option A: revision letters (DreideLED)
+## Option A: revision letters (the prototype project)
 
 `revA`, `revB`, ... for a new PCB; `revA.1`, `revA.2`, ... for the same PCB with other changes.
 
 - **For:** short, printable on a tiny board, familiar from hardware practice.
 - **Against:** tied to the PCB, so a mechanical-only product doesn't fit; no notion of stage; no distinction between a prototype and a released build; doesn't say if a change is interchangeable.
 
-## Option B: Ben's semver mapping
+## Option B: A semver mapping
 
 `MAJOR.MINOR.PATCH` where major is a full new production release, minor is a change to part of production, and patch is a prototype revision.
 
@@ -60,12 +60,12 @@ v2.0.0-proto.1 ...                                        (not interchangeable w
 
 Prototype and validation builds get their own sequence that never resets: `P1`, `P2`, `EVT1`, `EVT2`, `DVT1`, ... Product versions are semver and only exist for production releases. A production release points at the build it came from (`v1.0.0` = `PVT2`).
 
-- **For:** matches how hardware teams talk ("the EVT2 boards"); short and printable; prototype history is separate from release history, which is what Ben asked about.
+- **For:** matches how hardware teams talk ("the EVT2 boards"); short and printable; prototype history is separate from release history, which is what the maintainer asked about.
 - **Against:** two names for one thing once in production; prototype IDs don't say which product version they're heading towards, which gets confusing when v1 production fixes and v2 prototypes run in parallel (`P7` could be either). Fixable with a prefix (`v2-P3`), at which point it's close to option C.
 
 ## Branches vs tags for stages
 
-Ben's question: a branch per stage, with versions and tags following them?
+The maintainer's question: a branch per stage, with versions and tags following them?
 
 A branch per *stage* (`proto`, `evt`, `dvt`) is awkward: the same design moves through the stages, so work would be merged from branch to branch, and CAD files merge badly. What usually works, in software and hardware alike:
 
