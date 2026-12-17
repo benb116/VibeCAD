@@ -7,9 +7,9 @@ What a new mechatronic project looks like when it's created from the VibeCAD tem
 Use [Copier](https://copier.readthedocs.io/) rather than a plain GitHub template repository:
 
 - `copier copy gh:benb116/VibeCAD my-project` asks a few questions (name, which coding agents you use, distributors, print service, firmware toolchain; CAD backend and workshop tools default in `project.toml` and are edited there) and writes a project with only the pieces those answers need.
-- The answers are saved in `.copier-answers.yml`, so `copier update --skip-answered` (keeps your answers, asks only what is new; see `update.md`) later pulls template improvements (new checks, better workflows, new skills) into an existing project as a reviewable diff. A GitHub template repo is a one-time copy with no way back.
+- The answers are saved in `.copier-answers.yml`, so `copier update --skip-answered --trust` (keeps your answers, asks only what is new; see `update.md`) later pulls template improvements (new checks, better workflows, new skills) into an existing project as a reviewable diff. A GitHub template repo is a one-time copy with no way back.
 - **Restart** a project (a new major revision, or a fresh start after a learning project) by running `copier copy` into a new repo and carrying over only the source you want, or by `copier recopy` in place.
-- Changing a choice later (switching print service, adding FreeCAD) is `copier update --skip-answered -d question=value` with a new answer or an edit to `project.toml`, plus a decision record saying why.
+- Changing a choice later (switching print service, adding FreeCAD) is `copier update --skip-answered --trust -d question=value` with a new answer or an edit to `project.toml`, plus a decision record saying why.
 
 A Claude skill (`/new-project`) wraps this: it runs the kickoff conversation, answers the questions, and writes the first requirements and decisions.
 

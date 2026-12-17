@@ -101,7 +101,7 @@ jobs:
           # --skip-answered: every saved answer that is still valid is kept and not asked again. --defaults: with no terminal,
           # whatever Copier would still ask (a new question, or a saved answer the new template no longer accepts) takes the
           # template's default; answers_diff.py lists those for the PR body.
-          copier update --skip-answered --defaults --vcs-ref "$TO" . || { echo "::error::copier update failed"; exit 1; }
+          copier update --skip-answered --trust --defaults --vcs-ref "$TO" . || { echo "::error::copier update failed"; exit 1; }
           { python3 .vibecad/answers_diff.py --markdown || echo "_Could not compare the answers._"; } > answers.md   # a target older than v0.3.1 has no script
           if grep -rlE '^(<<<<<<<|>>>>>>>) ' . --exclude-dir=.git --exclude-dir=generated -I > conflicts.txt 2>/dev/null; then :; fi
           find . -name '*.rej' -not -path './.git/*' >> conflicts.txt

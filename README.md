@@ -43,7 +43,7 @@ Every choice (CAD backend, board house, print service, distributors, firmware to
 Your answers are saved in `.copier-answers.yml`, so improvements to the template (new checks, better workflows, new skills) arrive as a reviewable diff:
 
 ```sh
-copier update --skip-answered
+copier update --skip-answered --trust
 ```
 
 A generated project also gets a weekly update PR from a workflow, and a `template-update` skill walks an agent through the steps. The changelog in the generated project (`.vibecad/docs/changelog.md`) says for each change whether you need to do anything. Details: [docs/template-structure.md](docs/template-structure.md).

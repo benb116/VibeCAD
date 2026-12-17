@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Update: `copier update` needs `--trust` because the template has `_tasks` (it runs `./vibecad agents` after copy/update); without it Copier stops with "Template uses potentially unsafe feature: tasks" and the `Template update` workflow failed with "copier update failed". The workflow, the `template-update` skill, `update.md` and `AGENTS.md` now run `copier update --skip-answered --trust` (saved answers are still kept; `--skip-answered` came in v0.3.1). **Action needed**: a project's own `.github/workflows/template-update.yml` is what runs the update, so `copier update` cannot fix it: add `--trust` to the `copier update` line in that file by hand (and `--skip-answered` if it is missing), commit, and run the workflow again. This is the template's own repository, so trusting it is safe; do not use `--trust` with a template you do not know.
+
 ## v0.3.2
 
 - README: the project README template now opens for a human reader (name, description, a hero-image slot, an About paragraph, status line) and says it is built with the VibeCAD template, then Getting started (clone, `.vibecad/setup`, build commands) and the one-time GitHub setup. The status table and the folder map are gone (the map was duplicated in `AGENTS.md`). The hero image is meant to point at a committed render such as `src/mechanical/generated/assembly-<name>.png`, which CI rebuilds at the same path. The `new-project` skill fills in the About paragraph and image. **Action needed**: none; `copier update` merges the new README with your edits, so expect to resolve a conflict if you changed the old table or intro, and keep your own text.
