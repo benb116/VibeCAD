@@ -146,29 +146,40 @@ def cmd_docs(root: Path, force: bool, check_only: bool, domain: str | None = Non
     return findings
 
 
+def build_disciplines(root: Path, cfg, electrical_on: bool, mech_on: bool, fw_on: bool) -> list[Finding]:
+    """Build the disciplines `ci` and `all` share, and adopt each one's documentation outputs right after, as the CI jobs
+    do (`docs --domain X --adopt`). The caller's `cmd_docs` then rebuilds only what is still stale (the "other" outputs),
+    instead of re-running every KiCad export as a subprocess because the manifest still held the old hashes."""
+    findings: list[Finding] = []
+    if electrical_on:
+        findings += electrical.run(root)
+        cmd_docs(root, False, False, "electrical", adopt=True)
+    if mech_on:
+        parts, asms, f = mechanical.build_all(root)
+        mechanical.render_all(root, parts, asms)
+        findings += f + fit.check(root, asms)
+        cmd_docs(root, False, False, "mechanical", adopt=True)
+    if fw_on:
+        fw = firmware.run(root, cfg)
+        firmware.record(root, fw)
+        findings += fw
+    return findings
+
+
 def cmd_ci(root: Path, cfg, base: str | None, diff: bool) -> list[Finding]:
     """What the Build workflow does, on this machine: the same commands, in the same order.
 
     With --base REF only the disciplines that changed since REF are rebuilt (like CI's path filters);
     without it everything is. The workflow's bot commit and the Pages preview are the only parts that need GitHub.
     """
-    from . import visualdiff
-
     findings = run_checks(root, ["decisions", "kicad-params"])
     domains = changes.run(root, base, everything=base is None)
-    if domains["kicad"]:
-        findings += electrical.run(root)
-    if domains["mech"]:
-        parts, asms, f = mechanical.build_all(root)
-        mechanical.render_all(root, parts, asms)
-        findings += f + fit.check(root, asms)
-    if domains["firmware"]:
-        fw = firmware.run(root, cfg)
-        firmware.record(root, fw)
-        findings += fw
+    findings += build_disciplines(root, cfg, domains["kicad"], domains["mech"], domains["firmware"])
     findings += cmd_docs(root, False, False)
     findings += run_checks(root, all_checks(root, cfg, changes.changed_files(root, base)))
     if diff and base:
+        from . import visualdiff
+
         visualdiff.run(root, base, root / "build" / "site", "")
         print("ci: visual diff in build/site/ (python3 -m http.server -d build/site)")
     return findings
@@ -438,9 +449,8 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "ci":
             findings = cmd_ci(root, cfg, a.base, a.diff)
         elif a.cmd == "all":
-            findings = electrical.run(root)
-            findings += cmd_docs(root, True, False)
-            findings += firmware.run(root, cfg)
+            findings = build_disciplines(root, cfg, True, True, True)
+            findings += cmd_docs(root, True, False, "other")  # electrical and mechanical outputs were just built and adopted
             findings += run_checks(root, all_checks(root, cfg))
     except electrical.KiCadMissing as ex:
         print(ex, file=sys.stderr)

@@ -63,3 +63,24 @@ def test_cli(tmp_path, capsys):
     assert rv.main(["--tags", str(f), "--bump", "minor"]) == 0
     assert capsys.readouterr().out.strip() == "1.3.0"
     assert rv.main(["--tags", str(f), "--version", "1.2.3"]) == 1
+
+
+def test_changelog_roll(tmp_path):
+    """tools/changelog.py roll: fragments and old Unreleased lines go under the new version; fragments are deleted."""
+    cl = importlib.util.spec_from_file_location("changelog", REPO / "tools" / "changelog.py")
+    mod = importlib.util.module_from_spec(cl)
+    cl.loader.exec_module(mod)
+    (tmp_path / "template/project/.vibecad/docs").mkdir(parents=True)
+    (tmp_path / "changelog.d").mkdir()
+    (tmp_path / mod.CHANGELOG).write_text("# T\n\n## Unreleased\n\n- old\n\n## v1.0.0\n\n- x\n")
+    (tmp_path / "changelog.d/README.md").write_text("not an entry")
+    (tmp_path / "changelog.d/a.md").write_text("new a\n")
+    (tmp_path / "changelog.d/b.md").write_text("- new b\n")
+    body = mod.roll(tmp_path, "1.1.0")
+    assert body == "- new a\n- new b\n- old"
+    text = (tmp_path / mod.CHANGELOG).read_text()
+    assert text.index("## Unreleased") < text.index("## v1.1.0") < text.index("## v1.0.0")
+    assert "- new a" in text and "- new b" in text
+    assert sorted(p.name for p in (tmp_path / "changelog.d").iterdir()) == ["README.md"]
+    with pytest.raises(SystemExit):   # nothing left to release
+        mod.roll(tmp_path, "1.1.1")

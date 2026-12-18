@@ -44,7 +44,7 @@ def check(root: Path) -> list[Finding]:
     tooling = root / ".vibecad"
     f = tooling / MANIFEST
     if not f.exists():
-        return [Finding(NAME, f".vibecad/{MANIFEST} is missing, so local changes to .vibecad/ cannot be detected (copier update brings it)", "warning", f".vibecad/{MANIFEST}")]
+        return [Finding(NAME, f".vibecad/{MANIFEST} is missing, so local changes to .vibecad/ cannot be detected (it ships with each tagged release; a project on an untagged template commit has none)", "warning", f".vibecad/{MANIFEST}")]
     shipped = json.loads(f.read_text())["files"]
     have = compute(tooling)
     fix = "`.vibecad/` is template-owned and `copier update` overwrites it: undo the change, or send it upstream (skill `template-feedback`)"
