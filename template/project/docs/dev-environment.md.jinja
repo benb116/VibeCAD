@@ -35,7 +35,7 @@ Needs change as the design grows: add a board or firmware later and run `.vibeca
   `[firmware] install` can use curl, unzip and sudo), each starting with `./vibecad setup --yes --domain <discipline>`, the
   same install as on your machine, so no job needs another's tools. They hand their generated files to `build` as
   artifacts to `build` (plain runner), which reads their ERC/DRC reports, netlist and firmware result instead of re-running KiCad or the firmware toolchain, regenerates the rest, makes the preview and does the bot commit.
-- **No Docker locally:** there is no dev container. On Windows use WSL2 (then it is the Linux install), or run
+- **No Docker needed locally:** `.vibecad/setup` installs everything on the machine. On Windows use WSL2 (then it is the Linux install), or run
   `docker run --rm -it -v "$PWD":/work -w /work kicad/kicad:10.0.9-full bash` and `./vibecad setup --yes --system-deps` inside.
 - **Claude Code / Codex cloud:** put `.vibecad/setup-cloud.sh` (it runs `.vibecad/setup --yes`) in the environment's setup
   script and allow the hosts it needs (KiCad PPA at launchpad, PyPI). Without the PPA, the Python checks still run.

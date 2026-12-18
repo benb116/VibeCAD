@@ -8,7 +8,8 @@ from typing import Annotated
 from . import profiles
 from pydantic import AfterValidator, BeforeValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-BACKENDS = {"build123d", "freecad", "hybrid"}
+BACKENDS = {"build123d"}
+PLANNED_BACKENDS = {"freecad", "hybrid"}  # accepted by older templates but never read by any code
 BOARD_HOUSES = {"jlcpcb", "pcbway", "oshpark"}
 ASSEMBLY = {"hand", "jlcpcb-pcba", "pcbway-assembly"}
 # Presets that fill in the firmware contract (install/test/build/artifacts). "custom": the project says what to run.
@@ -26,6 +27,12 @@ PRINTERS = {"fdm", "sla", "none"}
 AUTONOMY = {"guided", "balanced", "autonomous"}
 COMMITS = {"ask", "checkpoints", "auto"}
 HARNESSES = {"claude", "codex", "gemini", "other"}  # agent harnesses; see vibecad/agents.py
+
+
+def _backend(v: str) -> str:
+    if v in PLANNED_BACKENDS:
+        raise ValueError(f"mechanical backend {v!r} is planned, not built: only build123d builds parts today (docs/cad-comparison.md in the VibeCAD repo). Set backend = \"build123d\" in project.toml.")
+    return v
 
 
 def _one_of(kind: str, allowed: set[str]):
@@ -59,7 +66,7 @@ class Project(_Model):
 
 
 class Mechanical(_Model):
-    backend: Annotated[str, _one_of("mechanical backend", BACKENDS)] = "build123d"
+    backend: Annotated[str, BeforeValidator(_backend), _one_of("mechanical backend", BACKENDS)] = "build123d"
 
 
 class Electrical(_Model):

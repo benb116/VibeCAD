@@ -40,30 +40,22 @@ permissions:
   contents: read
 
 jobs:
-  # Picks where the job runs: KiCad's own image for a project with a board, the plain runner otherwise
-  # (decided from what is in src/electrical/, so adding a board later needs no workflow change).
+  # Picks where the jobs run (KiCad's own image for a project with a board, the plain runner otherwise: decided from
+  # what is in src/electrical/, so adding a board later needs no workflow change) and which disciplines the change
+  # touches. One job, so one runner start and one checkout before any work.
   env:
     runs-on: ubuntu-24.04
     outputs:
       container: ${{ steps.e.outputs.container }}
       kicad: ${{ steps.e.outputs.kicad }}
-    steps:
-      - uses: actions/checkout@v5
-      - id: e
-        run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
-
-  # What changed decides which of the discipline jobs below run.
-  changes:
-    needs: env
-    runs-on: ubuntu-24.04
-    outputs:
-      kicad: ${{ steps.c.outputs.kicad }}
       mech: ${{ steps.c.outputs.mech }}
       firmware: ${{ steps.c.outputs.firmware }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - id: e
+        run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
       - name: What changed
         id: c
         env:
@@ -73,10 +65,11 @@ jobs:
           base="$BASE"
           if [ "${{ github.event_name }}" = pull_request ]; then base=$(git merge-base "$BASE" HEAD); fi
           flag=""; [ "$ALL" = true ] && flag="--all"
-          ./vibecad changes --base "$base" $flag | tee -a "$GITHUB_OUTPUT"
+          # `kicad` is already ci-env's (the project has a board): only the domains the jobs below read
+          ./vibecad changes --base "$base" $flag | grep -E '^(mech|firmware)=' | tee -a "$GITHUB_OUTPUT"
 
   electrical:
-    needs: [env, changes]
+    needs: env
     # Always with a board: the requirements' ERC/DRC evidence and the pin check read its reports.
     if: needs.env.outputs.kicad == 'true'
     runs-on: ubuntu-24.04
@@ -86,6 +79,7 @@ jobs:
         run: command -v git >/dev/null || (apt-get update -q && apt-get install -y -q git ca-certificates)
       - uses: actions/checkout@v5
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: ./.github/actions/tool-cache
       - name: Install the tools
         run: ./vibecad setup --yes --system-deps --domain electrical
       - name: Electrical (ERC, DRC, schematic, BOM, board STEP, renders)
@@ -104,8 +98,8 @@ jobs:
           if-no-files-found: ignore
 
   mechanical:
-    needs: [changes, electrical]
-    if: always() && needs.changes.result == 'success' && needs.changes.outputs.mech == 'true' && (needs.electrical.result == 'success' || needs.electrical.result == 'skipped')
+    needs: [env, electrical]
+    if: always() && needs.env.result == 'success' && needs.env.outputs.mech == 'true' && (needs.electrical.result == 'success' || needs.electrical.result == 'skipped')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -118,6 +112,19 @@ jobs:
       - name: Unpack it
         if: needs.electrical.result == 'success'
         run: tar -xf build/ci-in/electrical.tar
+      - uses: ./.github/actions/tool-cache
+      # The built parts (STEP, STL) and their stamps, kept between runs, so a PR rebuilds only the parts it changed.
+      # A part's own stamp covers its source, system.toml and the board outline; the key below also covers everything
+      # else a part can import (the helper modules in src/mechanical/ outside parts/, and the tooling, which does the
+      # export), so a change to any of those starts from empty. The fallback key reuses the cache when only parts changed.
+      - name: Restore the built parts
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/mechanical
+            build/.cache/mechanical
+          key: mech-${{ runner.os }}-${{ hashFiles('.vibecad/requirements*.txt', 'src/requirements.txt') }}-${{ hashFiles('.vibecad/vibecad/**', 'src/mechanical/**', '!src/mechanical/parts/**', '!src/mechanical/generated/**') }}-${{ hashFiles('src/mechanical/parts/**', 'src/system.toml') }}
+          restore-keys: mech-${{ runner.os }}-${{ hashFiles('.vibecad/requirements*.txt', 'src/requirements.txt') }}-${{ hashFiles('.vibecad/vibecad/**', 'src/mechanical/**', '!src/mechanical/parts/**', '!src/mechanical/generated/**') }}-
       - name: Install the tools
         run: ./vibecad setup --yes --domain mechanical
       - name: Mechanical (build, fit checks, renders)
@@ -136,21 +143,21 @@ jobs:
           if-no-files-found: ignore
 
   firmware:
-    needs: changes
-    if: needs.changes.outputs.firmware == 'true'
+    needs: env
+    if: needs.env.outputs.firmware == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # tags, for the version string (git describe)
+      - uses: ./.github/actions/tool-cache
 {% if firmware_toolchain == 'platformio' %}      # PlatformIO's platforms, toolchains and framework (~2 min to download) and its build objects
-      # (~1.5 min to recompile the framework core), plus uv's downloads, kept between runs.
-      - name: Cache PlatformIO and uv
+      # (~1.5 min to recompile the framework core), kept between runs. uv's downloads are cached by the tool-cache action.
+      - name: Cache PlatformIO
         uses: actions/cache@v4
         with:
           path: |
             ~/.platformio
-            ~/.cache/uv
             build/.cache/platformio-build
           key: pio-${{ runner.os }}-${{ hashFiles('src/firmware/platformio.ini') }}
           restore-keys: pio-${{ runner.os }}-
@@ -172,7 +179,7 @@ jobs:
 
   build:
     # Publishes the run: merges what the jobs above generated, regenerates the rest, the preview, the bot commit.
-    needs: [env, changes, electrical, mechanical, firmware]
+    needs: [env, electrical, mechanical, firmware]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
     permissions:
@@ -199,6 +206,7 @@ jobs:
           token: ${{ github.token }}
       # Only the core Python tools (build123d included: the diff, viewer and mass budget read the built STEP files
       # and parts): no KiCad, no firmware toolchain, no firmware install command.
+      - uses: ./.github/actions/tool-cache
       - name: Install the tools
         run: ./vibecad setup --yes --domain core
 
@@ -217,6 +225,11 @@ jobs:
 
       - name: Regenerate documentation outputs that are stale
         run: ./vibecad docs
+
+      # Every built-in check and every project check, on every run: same-repo PRs, pushes to main and
+      # fork PRs alike (the bot step below pushes only when outputs changed, so it cannot be the only place).
+      - name: Checks (all built-in and project checks)
+        run: ./vibecad check
 
       # Preview, from the outputs the jobs just built (before the bot reverts export noise). A failure
       # here does not fail the build: it is a review aid, not part of "checks".
@@ -258,14 +271,14 @@ jobs:
         run: ./vibecad bot
       # The bot commit starts no run of its own (see the checkout above), so it is checked here, in the same
       # job, on the tree that was just pushed. The "checks" job below posts the result on that commit. (Skipped on dry runs, where nothing was pushed.)
-      - name: Check the bot commit (stale outputs, ERC/DRC findings, fit, BOM, requirements)
+      - name: Check the bot commit (stale outputs)
         if: ${{ env.DRY_RUN == 'false' && steps.bot.outputs.sha != '' }}
-        run: ./vibecad check
+        run: ./vibecad check stale-outputs
 
   checks:
     # The single required status check. Skipped jobs count as passing. If the bot pushed, its
     # commit gets a "checks" status with this result, since no run starts for that commit.
-    needs: [changes, electrical, mechanical, firmware, build]
+    needs: [env, electrical, mechanical, firmware, build]
     if: always()
     runs-on: ubuntu-24.04
     permissions:

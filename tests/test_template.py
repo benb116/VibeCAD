@@ -256,8 +256,9 @@ def test_ci_command_runs_the_same_steps_locally(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
 
 
-def test_workflows_only_call_the_vibecad_command(tmp_path):
-    """Everything CI builds must be runnable locally: workflow steps call ./vibecad, never the tools it wraps."""
+def test_workflows_do_not_call_the_wrapped_tools(tmp_path):
+    """Everything CI builds must be runnable locally: workflow steps call ./vibecad, never the tools it wraps.
+    This is a banned-word list; inline GitHub plumbing (template update, PR comments, release publish) is allowed."""
     import re
 
     import yaml
@@ -307,12 +308,29 @@ def test_build_workflow_has_a_job_per_discipline(tmp_path):
     import yaml
     dst = render(tmp_path / "p", ANSWER_SETS["board"])
     jobs = yaml.safe_load((dst / ".github/workflows/build.yml").read_text())["jobs"]
-    assert {"env", "changes", "electrical", "mechanical", "firmware", "build", "checks"} <= set(jobs)
+    assert {"env", "electrical", "mechanical", "firmware", "build", "checks"} <= set(jobs)
+    assert "changes" not in jobs and {"mech", "firmware", "kicad", "container"} <= set(jobs["env"]["outputs"])   # one bootstrap job, not two in series
     assert "container" in jobs["electrical"] and not any("container" in jobs[j] for j in ("mechanical", "firmware", "build"))
     assert "--domain firmware" in str(jobs["firmware"]["steps"]) and "--domain electrical" in str(jobs["electrical"]["steps"])
     assert set(jobs["checks"]["needs"]) >= {"electrical", "mechanical", "firmware", "build"}
     # the final job needs the Python tools only (build123d for the diff/viewer/budget), not the mechanical job's domain
     assert "--domain core" in str(jobs["build"]["steps"]) and "--domain mechanical" not in str(jobs["build"]["steps"])
+
+
+def test_build_workflow_runs_the_full_check_unconditionally(tmp_path):
+    """Every PR, push and fork PR runs a bare `./vibecad check` (all built-ins and project checks), after the outputs
+    are regenerated and before the bot step; only the bot commit's re-check is limited, to stale-outputs."""
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    steps = yaml.safe_load((dst / ".github/workflows/build.yml").read_text())["jobs"]["build"]["steps"]
+    runs = [(i, st) for i, st in enumerate(steps) if st.get("run", "").strip() == "./vibecad check"]
+    assert len(runs) == 1, "exactly one bare ./vibecad check in the build job"
+    i, st = runs[0]
+    assert "if" not in st, "the full check must not be conditional (it used to run only when the bot pushed)"
+    order = [s.get("run", "").strip() for s in steps]
+    assert order.index("./vibecad docs") < i < order.index("./vibecad bot")
+    bot_check = [s for s in steps if s.get("run", "").strip() == "./vibecad check stale-outputs"]
+    assert len(bot_check) == 1 and "steps.bot.outputs.sha" in bot_check[0]["if"]
 
 
 def test_workflows_only_read_declared_job_outputs(tmp_path):
@@ -534,3 +552,58 @@ def test_update_converts_orders_toml_to_index_csv(tmp_path):
     assert not (proj / "docs/orders.toml").exists() and not (proj / ".vibecad-update-keep").exists()
     r = sh(proj, "orders")
     assert r.returncode == 0 and "O1" in r.stdout and "$18.40" in r.stdout, r.stdout + r.stderr
+
+
+def test_every_job_that_installs_the_tools_restores_the_uv_cache_first(tmp_path):
+    """`./vibecad setup` downloads Python and the CAD wheels: each job restores uv's cache (the tool-cache action) before it."""
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
+    action = yaml.safe_load((dst / ".github/actions/tool-cache/action.yml").read_text())
+    assert any("actions/cache" in str(s.get("uses")) for s in action["runs"]["steps"])
+    for w in (dst / ".github/workflows").glob("*.yml"):
+        for name, job in yaml.safe_load(w.read_text())["jobs"].items():
+            steps = job.get("steps", [])
+            setups = [i for i, s in enumerate(steps) if "vibecad setup" in s.get("run", "")]
+            for i in setups:
+                assert any(s.get("uses") == "./.github/actions/tool-cache" for s in steps[:i]), (w.name, name)
+
+
+def test_fab_workflow_gates_its_first_job_on_the_label(tmp_path):
+    """A push to a PR without the `fab` label must not start the `env` job (a runner, a checkout and a skipped-check entry)."""
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
+    jobs = yaml.safe_load((dst / ".github/workflows/fab.yml").read_text())["jobs"]
+    assert "'fab'" in jobs["env"]["if"] and "workflow_dispatch" in jobs["env"]["if"]
+    assert "if" not in jobs["fab"] and jobs["fab"]["needs"] == "env" and jobs["comment"]["needs"] == "fab"
+
+
+def test_mechanical_job_restores_the_built_parts_between_runs(tmp_path):
+    """The part stamps in build/.cache/mechanical only help if the cache outlives the run; helpers and tooling must bust it."""
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
+    steps = yaml.safe_load((dst / ".github/workflows/build.yml").read_text())["jobs"]["mechanical"]["steps"]
+    cache = next(s for s in steps if "actions/cache" in str(s.get("uses")))
+    assert "build/.cache/mechanical" in cache["with"]["path"] and "build/mechanical" in cache["with"]["path"]
+    # the exact key covers parts, helpers and tooling; the fallback drops only the parts, so one edited part rebuilds alone
+    assert "src/mechanical/parts/**" in cache["with"]["key"] and "!src/mechanical/parts/**" in cache["with"]["restore-keys"]
+    assert ".vibecad/vibecad/**" in cache["with"]["restore-keys"] and "src/system.toml" not in cache["with"]["restore-keys"]
+    assert steps.index(cache) < next(i for i, s in enumerate(steps) if "vibecad mechanical" in s.get("run", ""))
+
+def test_no_dev_container_left_in_docs_skills_or_messages():
+    """The dev container was removed in v0.2.x: tell people the real command (`.vibecad/setup`, `.vibecad/doctor`).
+    The changelog is history and may name it."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    pat = re.compile(r"dev[ -]?container|devcontainer|\btools/setup\b", re.I)
+    hits = []
+    for base in (root / "docs", root / "template", root / "AGENTS.md", root / "README.md"):
+        for f in ([base] if base.is_file() else base.rglob("*")):
+            if not f.is_file() or f.name == "changelog.md" or f.suffix in (".png", ".svg", ".json", ".js", ".glb"):
+                continue
+            try:
+                text = f.read_text()
+            except UnicodeDecodeError:
+                continue
+            hits += [f"{f.relative_to(root)}:{n}" for n, line in enumerate(text.splitlines(), 1) if pat.search(line)]
+    assert not hits, "stale reference to the removed dev container or tools/ scripts:\n" + "\n".join(hits)

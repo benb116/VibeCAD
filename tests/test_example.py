@@ -53,6 +53,39 @@ def test_mechanical_build_fit_render_and_cache(proj):
     assert "base built" in r3.stdout
 
 
+def test_part_cache_follows_helper_modules_and_purchased_files(proj):
+    """The mechanical-design skill puts shared geometry in src/mechanical/skeleton.py: editing it (or a supplier file
+    in purchased/) must rebuild the parts that import it, not report them "(cached)"."""
+    mech = proj / "src/mechanical"
+    (mech / "skeleton.py").write_text("LID_EXTRA_MM = 0.0\n")
+    lid = mech / "parts/lid.py"
+    lid.write_text("import skeleton  # noqa: F401  (shared geometry)\n" + lid.read_text())
+    r = sh(proj, "mechanical", "--no-check")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "lid built" in r.stdout
+    assert "lid (cached)" in sh(proj, "mechanical", "--no-check").stdout           # nothing changed: still cached
+    (mech / "skeleton.py").write_text("LID_EXTRA_MM = 1.0\n")
+    r = sh(proj, "mechanical", "--no-check")
+    assert "lid built" in r.stdout and "lid (cached)" not in r.stdout, r.stdout
+    assert "lid (cached)" in sh(proj, "mechanical", "--no-check").stdout
+    (mech / "purchased").mkdir(exist_ok=True)
+    (mech / "purchased/magnet.step").write_text("ISO-10303-21;\n")
+    assert "lid built" in sh(proj, "mechanical", "--no-check").stdout               # a supplier file changed
+    # outputs and assemblies are not inputs: touching them leaves the parts cached
+    (mech / "generated").mkdir(exist_ok=True)
+    (mech / "generated/noise.py").write_text("x = 1\n")
+    (mech / "assemblies/widget.py").write_text((mech / "assemblies/widget.py").read_text() + "\n# touched\n")
+    assert "lid (cached)" in sh(proj, "mechanical", "--no-check").stdout
+
+
+def test_part_cache_key_includes_the_tooling_and_build123d(proj, monkeypatch):
+    from vibecad import mechanical
+    part = proj / "src/mechanical/parts/lid.py"
+    k = mechanical._key(proj, part)
+    monkeypatch.setattr(mechanical, "_tool_version", lambda: "another build123d")
+    assert mechanical._key(proj, part) != k
+
+
 def test_fit_catches_interference(proj):
     f = proj / "src/system.toml"
     f.write_text(f.read_text().replace("standoff_height_mm = 3.0", "standoff_height_mm = 4.0"))

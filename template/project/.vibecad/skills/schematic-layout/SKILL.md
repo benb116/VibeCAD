@@ -19,7 +19,7 @@ Design guidance is in other skills: `power-design` before changing supply, rails
 
 **Verify after every edit**
 1. `./vibecad check kicad-params`
-2. `./vibecad electrical` (needs KiCad; in the dev container). It runs ERC and DRC, and writes the schematic PDF, BOM, board STEP and renders to `generated/`.
+2. `./vibecad electrical` (needs KiCad: `.vibecad/doctor` says whether it is found, `.vibecad/setup --add kicad` installs it; CI has it). It runs ERC and DRC, and writes the schematic PDF, BOM, board STEP and renders to `generated/`.
 3. New ERC/DRC findings fail CI. Fix them. Accept one only in `src/electrical/checks.toml` with a `reason` that says why it is fine.
 4. Look at `src/electrical/generated/board_top.png` and `board_bottom.png`.
 5. Re-run `./vibecad mechanical` when the board changed: the fit checks use the new board STEP.

@@ -1,2 +1,2 @@
-# Only installed when the project has firmware on PlatformIO (tools/setup detects it, or `tools/setup --add firmware`).
+# Only installed when the project has firmware on PlatformIO (`.vibecad/setup` detects it, or `.vibecad/setup --add firmware`).
 platformio==6.2.0
