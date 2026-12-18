@@ -23,6 +23,11 @@ if sys.argv[1:] == ["status", "--brief"]:
     from vibecad import brief  # noqa: E402
 
     sys.exit(brief.main(Path(__file__).resolve().parent))
+if sys.argv[1:2] == ["guard"]:
+    # Agent hook on every Edit and Write: standard library only, and quick.
+    from vibecad import guard  # noqa: E402
+
+    sys.exit(guard.main(Path(__file__).resolve().parent, sys.argv[2:]))
 from vibecad import env  # noqa: E402
 
 env.reexec_in_venv(Path(__file__).resolve().parent)  # use the .venv made by .vibecad/setup, if there is one

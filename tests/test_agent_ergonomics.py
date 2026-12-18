@@ -57,3 +57,42 @@ def test_claude_settings_allow_the_project_commands(proj):
     for rule in ("Bash(./vibecad:*)", "Bash(.vibecad/setup:*)", "Bash(.vibecad/doctor:*)", "Bash(python3 .vibecad/answers_diff.py:*)"):
         assert rule in allow
     assert not any(r.startswith(("Bash(rm", "Bash(git push", "Bash(*")) for r in allow)
+
+
+def guard(proj, tool, path, *extra, env=None):
+    import os
+    event = json.dumps({"tool_name": tool, "tool_input": {"file_path": str(path)}})
+    return subprocess.run([*BUILD, "guard", *extra], cwd=proj, input=event, capture_output=True, text=True, env={**os.environ, **(env or {})})
+
+
+@pytest.mark.parametrize("rel,names", [
+    (".vibecad/vibecad/build.py", "template"),
+    ("src/mechanical/generated/parts.md", "generated"),
+    ("src/electrical/generated/bom.csv", "generated"),
+    ("CLAUDE.md", "AGENTS.md"),
+    (".mcp.json", "project.toml"),
+    (".claude/skills/release/SKILL.md", "template-feedback"),
+    (".agents/skills/release/SKILL.md", "template-feedback"),
+])
+def test_guard_refuses_protected_paths_and_names_what_to_edit(proj, rel, names):
+    r = guard(proj, "Edit", proj / rel)
+    assert r.returncode == 2 and names in r.stderr, r.stderr
+
+
+@pytest.mark.parametrize("rel", ["src/system.toml", "docs/requirements.md", "AGENTS.md", "project.toml",
+                                 ".claude/skills/my-own-skill/SKILL.md", "src/mechanical/parts/lid.py", "src/mechanical/generated_notes.md"])
+def test_guard_lets_the_engineers_files_through(proj, rel):
+    assert guard(proj, "Write", proj / rel).returncode == 0
+
+
+def test_guard_ignores_other_tools_outside_paths_and_bad_input(proj, tmp_path):
+    assert guard(proj, "Read", proj / "CLAUDE.md").returncode == 0
+    assert guard(proj, "Edit", tmp_path / "elsewhere.py").returncode == 0
+    assert guard(proj, "Edit", "CLAUDE.md").returncode == 2  # relative paths count from the project root
+    assert subprocess.run([*BUILD, "guard"], cwd=proj, input="not json", capture_output=True, text=True).returncode == 0
+    assert guard(proj, "Edit", proj / "CLAUDE.md", env={"VIBECAD_ALLOW_PROTECTED": "1"}).returncode == 0
+
+
+def test_claude_settings_run_the_guard_before_edits(proj):
+    pre = json.loads((proj / ".claude/settings.json").read_text())["hooks"]["PreToolUse"][0]
+    assert {"Edit", "Write"} <= set(pre["matcher"].split("|")) and pre["hooks"][0]["command"].endswith('vibecad" guard')

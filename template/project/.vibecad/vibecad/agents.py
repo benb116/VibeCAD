@@ -28,6 +28,8 @@ HARNESSES = ("claude", "codex", "gemini", "other")
 CANON = ".vibecad/skills"
 SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills", "gemini": ".agents/skills", "other": ".agents/skills"}
 STATUS_CMD = 'python3 "$(git rev-parse --show-toplevel)/vibecad" status --brief || true'
+CLAUDE_GUARD_CMD = 'python3 "$CLAUDE_PROJECT_DIR/vibecad" guard'
+CLAUDE_EDIT_MATCHER = "Edit|Write|MultiEdit|NotebookEdit"
 CLAUDE_STATUS_CMD = 'python3 "$CLAUDE_PROJECT_DIR/vibecad" status --brief || true'
 MATCHER = "startup|resume|clear"
 CLAUDE_MD = "@AGENTS.md\n"
@@ -39,7 +41,9 @@ CLAUDE_ALLOW = ["Bash(./vibecad:*)", "Bash(python3 ./vibecad:*)", "Bash(python3 
 
 
 def claude_settings() -> dict:
-    return {"permissions": {"allow": CLAUDE_ALLOW}, "hooks": {"SessionStart": [{"matcher": MATCHER, "hooks": [{"type": "command", "command": CLAUDE_STATUS_CMD}]}]}}
+    return {"permissions": {"allow": CLAUDE_ALLOW}, "hooks": {
+        "SessionStart": [{"matcher": MATCHER, "hooks": [{"type": "command", "command": CLAUDE_STATUS_CMD}]}],
+        "PreToolUse": [{"matcher": CLAUDE_EDIT_MATCHER, "hooks": [{"type": "command", "command": CLAUDE_GUARD_CMD}]}]}}
 
 
 def codex_config(names: list[str]) -> str:
