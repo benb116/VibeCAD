@@ -96,7 +96,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          pipx install copier >/dev/null
+          pipx install copier==9.19.1 >/dev/null   # pinned like the template's own tests (requirements-dev.txt), so a Copier release cannot change an update unseen
           git switch -C template-update
           # --skip-answered: every saved answer that is still valid is kept and not asked again. --defaults: with no terminal,
           # whatever Copier would still ask (a new question, or a saved answer the new template no longer accepts) takes the

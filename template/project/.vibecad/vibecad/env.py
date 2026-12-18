@@ -106,11 +106,13 @@ def reexec_in_venv(root: Path) -> None:
 
 
 def ci_env(root: Path) -> list[str]:
-    """Lines for $GITHUB_OUTPUT: the container a CI job should run in (`null` = the plain runner)."""
+    """Lines for $GITHUB_OUTPUT: the container a CI job should run in (`null` = the plain runner), `kicad` (the project has a
+    board) and `bom` (there is a BOM to look up at the distributors: `bom-refresh` reads the schematic's BOM, not
+    `purchased/hardware.toml`, so that is a board)."""
     if project_features(root)["kicad"]:
         box = json.dumps({"image": KICAD_IMAGE, "options": "--user root" + _FREE_MOUNTS})  # the image's default user cannot apt-get
-        return [f"container={box}", "kicad=true"]
-    return ["container=null", "kicad=false"]
+        return [f"container={box}", "kicad=true", "bom=true"]
+    return ["container=null", "kicad=false", "bom=false"]
 
 
 def light_main(argv: list[str], root: Path) -> int:
