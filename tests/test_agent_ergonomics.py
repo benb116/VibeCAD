@@ -199,3 +199,19 @@ def test_check_list_and_requirements_json(proj):
     out = json.loads(sh(proj, "requirements", "--json").stdout)
     assert set(out) == {"requirements", "budgets"}
     assert all({"id", "status", "evidence", "details", "file", "line"} <= set(r) for r in out["requirements"])
+
+
+def test_agents_md_names_only_real_commands_and_flags(proj):
+    """The commands AGENTS.md tells an agent to run exist, as `./vibecad --help` lists them."""
+    import re
+    from vibecad import build
+    ap = build.build_parser()
+    sub = next(a for a in ap._actions if a.choices and a.dest == "cmd")
+    text = (proj / "AGENTS.md").read_text()
+    m = re.search(r"`\./vibecad \{([^}]+)\}`", text)
+    assert m and set(m.group(1).split("|")) <= set(sub.choices)
+    named = set(re.findall(r"`\./vibecad ([a-z][a-z-]*)", text))
+    assert named <= set(sub.choices), f"AGENTS.md names commands that do not exist: {sorted(named - set(sub.choices))}"
+    for flag in ("--list", "--json"):
+        assert flag in text
+        assert any(flag in o.option_strings for a in sub.choices.values() for o in a._actions)
