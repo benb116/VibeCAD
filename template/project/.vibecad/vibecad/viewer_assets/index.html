@@ -36,6 +36,11 @@
     <div class="seg"><button id="measure">Measure</button><button id="reset">Reset view</button></div>
     <div class="mut" style="margin-top:6px">Measure: click two points on the model. Rotate: drag. Roll: Alt-drag. Pan: right drag. Zoom: wheel (toward the pointer).</div>
   </section>
+  <section id="realsize"><h2>Real size</h2>
+    <div class="seg"><button id="actual" title="Show the model at its real size on screen">1:1</button><button id="calibrate" title="Match a bank card to this screen so 1:1 is exact">Calibrate…</button></div>
+    <div class="seg" id="units" style="margin-top:6px"><button data-unit="mm">mm</button><button data-unit="in">in</button></div>
+    <div class="mut" style="margin-top:6px"><span id="scale"></span> Exact only after calibrating; in perspective only at the orbit target's depth (use Parallel for all depths).</div>
+  </section>
   <section id="changes" class="only3d"></section>
   <section class="onlyecad" id="evers" hidden><h2>Version</h2>
     <div class="seg" id="emode"><button data-emode="head">After</button><button data-emode="base">Before</button><button data-emode="diff">Changes</button></div>
@@ -46,6 +51,13 @@
   <div id="tabs" hidden><button data-tab="3d">3D</button><button data-tab="board">Board</button><button data-tab="schematic">Schematic</button></div>
   <div class="pane" id="p3d"><canvas id="c"></canvas><div id="msg">Loading…</div><div id="hud" hidden></div><canvas id="cube" title="View cube: click a face, edge or corner to look from there"></canvas></div>
   <div class="pane" id="pecad" hidden></div>
+<div id="calib" hidden>
+  <div class="box"><h2>Calibrate real size</h2>
+    <div class="mut">Hold a bank card (85.6 × 54 mm) flat against the screen and drag the slider until the box below is exactly the card's size, then Save. Repeat on each screen, and at the browser zoom you use.</div>
+    <div id="calcard"></div>
+    <input type="range" id="calscale" min="0.6" max="1.6" step="0.001" value="1">
+    <div class="seg"><button id="calsave">Save</button><button id="calreset">Use default (96 per inch)</button><button id="calcancel">Cancel</button></div>
+  </div></div>
 </main>
 <script src="vendor/kicanvas.js" type="module"></script>
 

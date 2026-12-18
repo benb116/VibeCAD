@@ -34,3 +34,7 @@ body:not(.ecad) aside .onlyecad { display:none; } aside .onlyecad[hidden] { disp
 #elist .ech.added { color:var(--add); } #elist .ech.removed { color:var(--del); }
 #cube { position:absolute; top:10px; right:10px; width:128px; height:128px; }
 body.ecad #cube { display:none; }
+#scale.on { color:var(--add); }
+#calib { position:fixed; inset:0; background:rgba(0,0,0,.45); display:grid; place-items:center; z-index:30; } #calib[hidden] { display:none; }
+#calib .box { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; max-width:90vw; display:flex; flex-direction:column; gap:10px; }
+#calcard { border:2px solid var(--acc); border-radius:3mm; background:rgba(9,105,218,.12); max-width:none; }

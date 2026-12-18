@@ -7,10 +7,11 @@ import { setMode, setScene } from "./model.js";
 import { clearMeasure } from "./pointer.js";
 import { watchBuilds } from "./watch.js";
 import { updateCube } from "./cube.js";
+import { updateScale } from "./actual.js";
 import "./rotate.js";
 
 addEventListener("resize", resize); resize();
-(function tick() { updateCube(); controls.update(); renderer.render(scene, state.camera); requestAnimationFrame(tick); })();
+(function tick() { updateCube(); updateScale(); controls.update(); renderer.render(scene, state.camera); requestAnimationFrame(tick); })();
 
 // View preferences, kept in the browser (storage can be unavailable, e.g. blocked by its settings).
 function remember(key, value) { try { localStorage.setItem(`vibecad-${key}`, value); } catch (e) {} }

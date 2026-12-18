@@ -2,6 +2,8 @@
 import * as THREE from "three";
 import { $, HIGHLIGHT, renderer, clip, group, markers, state } from "./state.js";
 import { select } from "./selection.js";
+import { units } from "./actual.js";
+import { formatLength } from "./scale.js";
 
 // The first visible point of the model under the pointer. In a section, a first hit on a back face
 // means the click landed on that part's cut face.
@@ -22,8 +24,9 @@ renderer.domElement.addEventListener("pointerup", (e) => {
 addEventListener("keydown", (e) => { if (e.key === "Escape" && state.selected) select(null); });
 
 // Measure: two clicks on the model give the straight-line distance in mm.
-let pts = [];
-export function clearMeasure() { pts = []; markers.clear(); $("hud").hidden = true; }
+let pts = [], showMeasure = null;
+document.addEventListener("vibecad-units", () => { if (showMeasure && !$("hud").hidden) showMeasure(); });
+export function clearMeasure() { pts = []; showMeasure = null; markers.clear(); $("hud").hidden = true; }
 renderer.domElement.addEventListener("click", (e) => {
   if (!state.measuring) return;
   const hit = hitAt(e);
@@ -37,7 +40,8 @@ renderer.domElement.addEventListener("click", (e) => {
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: HIGHLIGHT, depthTest: false }));
     line.renderOrder = 10; markers.add(line);
     const d = pts[0].distanceTo(pts[1]), v = pts[1].clone().sub(pts[0]);
-    $("hud").textContent = `${d.toFixed(2)} mm   (Δx ${Math.abs(v.x).toFixed(2)}, Δy ${Math.abs(v.y).toFixed(2)}, Δz ${Math.abs(v.z).toFixed(2)})`;
-    $("hud").hidden = false;
+    showMeasure = () => { const f = (x) => formatLength(Math.abs(x), units.current);
+      $("hud").textContent = `${formatLength(d, units.current)}   (Δx ${f(v.x)}, Δy ${f(v.y)}, Δz ${f(v.z)})`; };
+    showMeasure(); $("hud").hidden = false;
   }
 });
