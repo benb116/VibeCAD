@@ -24,7 +24,8 @@ Before a tag publishes, the release workflow (`.github/workflows/release.yml`, w
 | --- | --- |
 | `tag` | the tag isn't `vMAJOR.MINOR.PATCH` with an optional `-proto.N`, `-evt.N`, `-dvt.N` or `-pvt.N` |
 | `branch` | the tagged commit isn't on `main` or a `release/N.x` branch |
-| `checks` | any check fails: ERC, DRC (with the board house's design rules), fit, decisions, KiCad vs params, board size and layers against the board house, walls and sizes against the print process, firmware build |
+| `checks` | any check fails: ERC, DRC (with the board house's design rules), firmware build, `fit`, and every built-in and project check (`./vibecad check`) |
+| `requirements` | a requirement in `docs/requirements.md` fails, or a mass or cost budget is exceeded (from `evt`; open and manual requirements do not block) |
 | `fab` | a fab package can't be built |
 | `bom-upload` | a distributor BOM upload is malformed: wrong columns, a quantity that isn't a positive whole number, the same part on two lines |
 | `marking` | the version on the hardware isn't the tag: a silkscreen text carrying the short form (`1.0 EVT2`, or `${REVISION}` with the title block revision set to it), or a firmware version string other than the tag |
