@@ -103,3 +103,12 @@ def test_mechanical_design_skill_keeps_the_skeleton_sample_in_references():
     ref = (TOOLS / "skills" / "mechanical-design" / "references" / "skeleton.md").read_text()
     assert "class Skeleton" in ref and "@cache" in ref
     compile(ref.split("```python\n")[1].split("```")[0], "skeleton.md", "exec")
+
+
+def test_template_update_skill_looks_for_replaced_workarounds():
+    """Review 2.5: a project keeps a hand-made version of what a later template added unless the update looks for it."""
+    skill = (TOOLS / "skills" / "template-update" / "SKILL.md").read_text()
+    step = skill.split("**Look for workarounds the new version replaces.**")[1].split("\n\n")[0]
+    for word in ("changelog", "docs/decisions/", "docs/next-steps.md", "[[checks.project]]", "PR body"):
+        assert word in step, word
+    assert "workarounds" in skill.split("## Done when")[1]

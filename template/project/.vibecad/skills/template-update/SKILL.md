@@ -12,6 +12,8 @@ Human version, with the reasoning: `.vibecad/docs/update.md`. This is the proced
 2. Read `.copier-answers.yml`: `_commit` is the template version the project is on, `_src_path` where it comes from. Find the newest tag (`git ls-remote --tags <_src_path>`, or `gh api repos/benb116/VibeCAD/tags` for a GitHub source). Propose it; the engineer may pin an older one.
 3. Read `.vibecad/docs/changelog.md` from the new version (`gh api repos/<owner>/<repo>/contents/template/project/.vibecad/docs/changelog.md?ref=<tag>`; before v0.2.0 the file was `docs/template/changelog.md`, or after the update, the file itself) for every entry between `_commit` and the target. Tell the engineer in a few lines what changes and what needs a decision (a new answer, a renamed file, a bumped dev image).
 
+**Look for workarounds the new version replaces.** A project that was started on an older template often keeps a hand-made version of something the template can do now (DreideLED's mechanical checks "until the template can run them" in `src/mechanical/checks/`, when `[[checks.project]]` in `project.toml` runs them). For each new capability in the changelog entries you read (a new check, config key, command or hook), search the project for what it could replace: `docs/decisions/` and `docs/next-steps.md` for "until the template", "workaround", "for now" and the capability's name, plus scripts under `src/*/checks/` and `tools/`. List what you find in the PR body (what, where, which entry replaces it) and propose adopting it as a separate commit after the update; do not delete the project's script or change a decision without the engineer's yes, and use `decision-record` if a decision's wording changes.
+
 **Project from before v0.2.0** (has top-level `electrical/`, `tools/build`, no `src/`): the update also moves the layout, which `copier update` cannot do for your files. Run the migration script first, as `.vibecad/docs/update.md` ("Updating a project made before v0.2.0") says, commit it, then continue below.
 
 **Run it.**
@@ -50,4 +52,4 @@ Then tell the engineer: result, what needs approval or a decision, link to the P
 
 - No conflict markers are left (`grep -rn '^<<<<<<<' . --exclude-dir=.git` finds nothing).
 - `./vibecad agents` and `./vibecad check` pass.
-- The PR body has the changelog entries, the conflicts and how each was resolved, and the `answers_diff.py` output; `checks` is green on the head commit.
+- The PR body has the changelog entries, the conflicts and how each was resolved, the `answers_diff.py` output and the workarounds the new version could replace; `checks` is green on the head commit.
