@@ -78,7 +78,7 @@ pip install -r requirements-dev.txt
 pytest -n auto
 ```
 
-Read [AGENTS.md](AGENTS.md) first; it describes the conventions, and it is the file coding agents follow here too. Changes to template behaviour need a line in the changelog (`template/project/.vibecad/docs/changelog.md`) saying whether users must act.
+Read [AGENTS.md](AGENTS.md) first; it describes the conventions, and it is the file coding agents follow here too. Changes to template behaviour need a changelog fragment (`changelog.d/<short-name>.md`, compiled into `template/project/.vibecad/docs/changelog.md` at release) saying whether users must act.
 
 ## License
 

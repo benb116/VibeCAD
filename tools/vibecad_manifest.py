@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write template/project/.vibecad/manifest.json: the hash of every file in .vibecad/.
 
-Run it after any change under template/project/.vibecad/ (tests/test_agent_ergonomics.py fails while it is out of date).
+The Release workflow runs it and commits the result only under the release tag (the file is git-ignored on main, so no PR can conflict on it); run it by hand to try `./vibecad check template`.
 Projects compare their .vibecad/ with it in `./vibecad check template`, to see a hand-patched file before `copier update` overwrites it.
 """
 import sys
