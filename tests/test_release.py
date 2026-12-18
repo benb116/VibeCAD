@@ -315,3 +315,84 @@ def test_bad_rules_file_is_reported_and_unknown_waivers_still_fail(proj):
         "---\nid: D9\ntitle: Bad\nstatus: accepted\ndate: 2026-12-11\nwaives: [lifecycle]\nrelease: v1.0.0-dvt.1\n---\n\n## Decision\n\nx\n")
     _rules(proj, "")  # no custom rules: `lifecycle` is not a rule here
     assert "lifecycle" in sh(proj, "check", "decisions").stdout
+
+
+# ---------------------------------------------------------------- the release runs every check and the requirements
+
+def _fake_rebuild(monkeypatch):
+    """Stub the builds (they need KiCad, build123d outputs, a toolchain): only what verify asks the runners for is under test."""
+    from vibecad import fab, electrical, firmware, mechanical, release
+    monkeypatch.setattr(electrical, "run", lambda root: [])
+    monkeypatch.setattr(mechanical, "build_all", lambda root: ({}, {}, []))
+    monkeypatch.setattr(firmware, "run", lambda root, cfg: [])
+    monkeypatch.setattr(fab, "run", lambda root, cfg, only: [])
+    return release
+
+
+def test_release_runs_every_check_and_project_check(proj, monkeypatch):
+    """It used to run a fixed six (decisions, kicad-params, pins, fit, board-rules, printability)."""
+    from vibecad import config
+    release = _fake_rebuild(monkeypatch)
+    toml = proj / "project.toml"
+    toml.write_text(toml.read_text() + '\n[[checks.project]]\nname = "topple"\nrun = "true"\n')
+    cfg = config.load(proj)
+    asked = []
+    release.verify(proj, cfg, "v1.0.0-proto.2", run_checks=lambda root, names, asms=None: asked.extend(names) or [],
+                   online=False)
+    for n in ("solderability", "budget", "features", "requirements", "orders", "agents", "decisions", "kicad-params", "topple", "fit"):
+        assert n in asked, n
+    assert asked.count("fit") == 1
+    assert "bom" not in asked  # the strict `mpn` rule covers it
+    assert "stale-outputs" not in asked  # covered by its own rule, so a waiver of it is not undone here
+
+
+def test_a_failing_project_check_refuses_the_release(proj, monkeypatch):
+    from vibecad import config
+    from vibecad.report import Finding
+    release = _fake_rebuild(monkeypatch)
+    toml = proj / "project.toml"
+    toml.write_text(toml.read_text() + '\n[[checks.project]]\nname = "topple"\nrun = "false"\n')
+    res = release.verify(proj, config.load(proj), "v1.0.0-proto.2", online=False,
+                         run_checks=lambda root, names, asms=None: [Finding("topple", "tipped over")] if "topple" in names else [])
+    assert any(x.check == "checks" and "topple: tipped over" in x.message and x.severity == "error" for x in res.findings)
+
+
+def _failing_requirement(proj):
+    f = proj / "docs/requirements.md"
+    f.write_text("# Requirements\n\n| ID | Requirement | Verified by |\n| --- | --- | --- |\n"
+                 "| R5 | It is fair. | balance |\n")
+    toml = proj / "project.toml"
+    toml.write_text(toml.read_text() + '\n[[checks.project]]\nname = "balance"\nrun = "false"\n')
+
+
+def test_a_failing_requirement_blocks_evt_and_later_not_proto(proj, monkeypatch):
+    from vibecad import config
+    from vibecad.report import Finding
+    release = _fake_rebuild(monkeypatch)
+    _failing_requirement(proj)
+    kw = dict(online=False, run_checks=lambda root, names, asms=None: [],
+              run_evidence=lambda name: [Finding(name, "off balance by 3 g")])
+    cfg = config.load(proj)
+    evt = release.verify(proj, cfg, "v1.0.0-evt.1", **kw)
+    assert any(x.check == "requirements" and x.severity == "error" and "R5 fails" in x.message and "off balance" in x.message
+               for x in evt.findings)
+    proto = release.verify(proj, cfg, "v1.0.0-proto.2", **kw)
+    reqs = [x for x in proto.findings if x.check == "requirements"]
+    assert reqs and all(x.severity == "warning" for x in reqs)   # starts at evt, like a scoped built-in
+
+
+def test_requirements_rule_can_be_waived_and_scoped(proj, monkeypatch):
+    from vibecad import config, release_rules
+    from vibecad.report import Finding
+    assert "requirements" in release_rules.BUILTIN and release_rules.load(proj).builtin["requirements"] == "evt"
+    release = _fake_rebuild(monkeypatch)
+    _failing_requirement(proj)
+    (proj / "docs/decisions/0009-waive-req.md").write_text(
+        "---\nid: D9\ntitle: Ship evt.1 with R5 open\nstatus: accepted\ndate: 2026-12-11\nwaives: [requirements]\n"
+        "release: v1.0.0-evt.1\n---\n\n## Decision\n\nShip it.\n\n## Why\n\nBench only.\n")
+    commit(proj, "Waive")
+    res = release.verify(proj, config.load(proj), "v1.0.0-evt.1", online=False,
+                         run_checks=lambda root, names, asms=None: [],
+                         run_evidence=lambda name: [Finding(name, "off balance")])
+    assert any(x.check == "requirements" and x.severity == "waived" for x in res.findings)
+    assert not any(x.check == "requirements" and x.severity == "error" for x in res.findings)

@@ -159,7 +159,7 @@ Generated from the decision log and merged PR titles between tags, so it says *w
 
 ## Template first, platform later
 
-**Phase 1: a project template.** A repo template with the layout, `CLAUDE.md`, skills, CI workflows, check scripts and docs scaffolding, plus guidance for each tool and vendor choice. Useful on day one. Dogfooded on a real project. The build order is in [tooling-plan.md](tooling-plan.md).
+**Phase 1: a project template.** A repo template with the layout, `CLAUDE.md`, skills, CI workflows, check scripts and docs scaffolding, plus guidance for each tool and vendor choice. Useful on day one. Dogfooded on a real project. What is still open is in [roadmap.md](roadmap.md).
 
 **Phase 2: shared tooling.** Pull the parts that every project copies (diff bot, requirement traceability, BOM and sourcing checks, generated-file commit bot) out of the template into versioned GitHub Actions, a Python package and MCP servers, so projects get fixes by bumping a version instead of re-copying.
 

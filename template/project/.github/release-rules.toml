@@ -4,7 +4,7 @@
 # Reference: .vibecad/vibecad/release_rules.py.
 
 # Start a built-in rule later: before `from` it is a warning, from `from` on it refuses the release.
-# Built-in rules you can scope: checks, fab, bom-upload, marking, stale-outputs, mpn, stock.
+# Built-in rules you can scope: checks, fab, bom-upload, marking, stale-outputs, mpn, stock (all built-ins, tag and branch too, can be waived; table in the release skill).
 # [builtin.stock]
 # from = "evt"
 

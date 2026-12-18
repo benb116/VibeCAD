@@ -169,7 +169,8 @@ def cmd_release(root: Path, cfg, a) -> int:
         return 0
     res = None
     if a.action == "check" or a.action == "package":
-        res = release.verify(root, cfg, a.tag, a.ref, run_checks=run_checks, online=not a.offline, rebuild=not a.no_rebuild)
+        res = release.verify(root, cfg, a.tag, a.ref, run_checks=run_checks, online=not a.offline, rebuild=not a.no_rebuild,
+                             run_evidence=lambda n: run_evidence(root, cfg, n))
         print_findings(res.findings)
         if not res.ok:
             print(f"release {a.tag}: refused ({sum(f.severity == 'error' for f in res.findings)} problem(s))")

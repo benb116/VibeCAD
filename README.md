@@ -55,7 +55,7 @@ A generated project also gets a weekly update PR from a workflow, and a `templat
 - [docs/change-and-release.md](docs/change-and-release.md): what the template enforces for changes and releases
 - [docs/release-versioning.md](docs/release-versioning.md): how builds and releases are named, prototype to production
 - [docs/cad-comparison.md](docs/cad-comparison.md): build123d vs FreeCAD
-- [docs/tooling-plan.md](docs/tooling-plan.md): what is built and what is planned
+- [docs/roadmap.md](docs/roadmap.md): what is planned and not built yet; [docs/history.md](docs/history.md): how the template was built
 - [docs/lessons-from-prototype.md](docs/lessons-from-prototype.md): what the first project taught
 
 ## Repository layout

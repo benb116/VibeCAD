@@ -226,6 +226,11 @@ jobs:
       - name: Regenerate documentation outputs that are stale
         run: ./vibecad docs
 
+      # Every built-in check and every project check, on every run: same-repo PRs, pushes to main and
+      # fork PRs alike (the bot step below pushes only when outputs changed, so it cannot be the only place).
+      - name: Checks (all built-in and project checks)
+        run: ./vibecad check
+
       # Preview, from the outputs the jobs just built (before the bot reverts export noise). A failure
       # here does not fail the build: it is a review aid, not part of "checks".
       - name: Visual diff and viewer
@@ -266,9 +271,9 @@ jobs:
         run: ./vibecad bot
       # The bot commit starts no run of its own (see the checkout above), so it is checked here, in the same
       # job, on the tree that was just pushed. The "checks" job below posts the result on that commit. (Skipped on dry runs, where nothing was pushed.)
-      - name: Check the bot commit (stale outputs, ERC/DRC findings, fit, BOM, requirements)
+      - name: Check the bot commit (stale outputs)
         if: ${{ env.DRY_RUN == 'false' && steps.bot.outputs.sha != '' }}
-        run: ./vibecad check
+        run: ./vibecad check stale-outputs
 
   checks:
     # The single required status check. Skipped jobs count as passing. If the bot pushed, its
