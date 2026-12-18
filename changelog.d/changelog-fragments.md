@@ -1,0 +1,1 @@
+Template repository only (no change for projects): changelog entries are written as one file each in `changelog.d/` and compiled into this file by the Release workflow, and `.vibecad/manifest.json` is generated at release time instead of committed in every PR, so merging one PR no longer makes the next one conflict. Entries already under Unreleased stay. **Action needed**: none.

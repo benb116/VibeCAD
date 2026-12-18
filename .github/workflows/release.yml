@@ -1,6 +1,6 @@
 # Cut a template release from the Actions tab: Run workflow, pick patch, minor or major (default patch)
 # to bump the latest vX.Y.Z tag, or type a version like 0.2.0 to use that instead (see tools/release_version.py).
-# Moves "Unreleased" in the template changelog under the new version, commits that to main,
+# Compiles changelog.d/ fragments (and any old "Unreleased" lines) in the template changelog under the new version, commits that to main,
 # tags the commit vX.Y.Z and creates a GitHub Release with those notes.
 # If main is protected, allow github-actions to push, or run this with a PAT in secrets.RELEASE_TOKEN.
 name: Release
@@ -49,20 +49,7 @@ jobs:
       - name: Roll the changelog and write notes
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import os, re, datetime
-          p = "template/project/.vibecad/docs/changelog.md"
-          s = open(p).read()
-          m = re.search(r"^## Unreleased\n(.*?)(?=^## |\Z)", s, re.S | re.M)
-          if not m: raise SystemExit("::error::no '## Unreleased' section in " + p)
-          body = m.group(1).strip()
-          if not body: raise SystemExit("::error::the Unreleased section is empty; nothing to release")
-          v = os.environ["VERSION"]
-          new = f"## Unreleased\n\n## v{v}\n\n{body}\n\n"
-          s = s[:m.start()] + new + s[m.end():]
-          open(p, "w").write(s)
-          open("/tmp/notes.md", "w").write(body + "\n\nHow to update a project: `.vibecad/docs/update.md` (tell Claude \"update the template\").\n")
-          PY
+          python3 tools/changelog.py roll "$VERSION" --notes /tmp/notes.md
           echo "--- release notes ---"; cat /tmp/notes.md
       - name: Commit, tag and release
         if: ${{ !inputs.dry_run }}
@@ -73,7 +60,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add template/project/.vibecad/docs/changelog.md
+          git add -A changelog.d template/project/.vibecad/docs/changelog.md
           git commit -m "Release v$VERSION"
           git tag -a "v$VERSION" -m "VibeCAD template v$VERSION"
           git push origin HEAD:main "v$VERSION"
