@@ -8,7 +8,7 @@ from vibecad import config
 
 BUILD = (TOOLS / "vibecad" / "build.py").read_text()
 # `./vibecad` routes these before argparse (see template/project/vibecad), so build.py does not list them.
-EARLY = {"setup", "ci-env", "changes", "release-next", "publish-preview", "cleanup-preview"}
+EARLY = {"setup", "ci-env", "changes", "release-next", "publish-preview", "cleanup-preview", "guard"}
 COMMANDS = set(re.findall(r'\.add_parser\("([a-z][a-z-]*)"', BUILD)) | EARLY | {"--help"}
 CHECKS = set(config.BUILTIN_CHECKS) | {"fit"}   # `fit` runs in `check` only when named, and is not in BUILTIN_CHECKS
 CMD = re.compile(r"\./vibecad((?:\s+[^\s`]+)*)")

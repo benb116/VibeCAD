@@ -27,14 +27,24 @@ from .sourcing import mcp
 HARNESSES = ("claude", "codex", "gemini", "other")
 CANON = ".vibecad/skills"
 SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills", "gemini": ".agents/skills", "other": ".agents/skills"}
-STATUS_CMD = 'python3 "$(git rev-parse --show-toplevel)/vibecad" status --brief 2>/dev/null || true'
-CLAUDE_STATUS_CMD = 'python3 "$CLAUDE_PROJECT_DIR/vibecad" status --brief 2>/dev/null || true'
+STATUS_CMD = 'python3 "$(git rev-parse --show-toplevel)/vibecad" status --brief || true'
+CLAUDE_GUARD_CMD = 'python3 "$CLAUDE_PROJECT_DIR/vibecad" guard'
+CLAUDE_EDIT_MATCHER = "Edit|Write|MultiEdit|NotebookEdit"
+CLAUDE_STATUS_CMD = 'python3 "$CLAUDE_PROJECT_DIR/vibecad" status --brief || true'
 MATCHER = "startup|resume|clear"
 CLAUDE_MD = "@AGENTS.md\n"
 
 
+# What Claude Code may run without asking: the project's own entry point and its setup scripts. Nothing else.
+CLAUDE_ALLOW = ["Bash(./vibecad:*)", "Bash(python3 ./vibecad:*)", "Bash(python3 vibecad:*)", "Bash(.vibecad/setup:*)", "Bash(.vibecad/doctor:*)",
+                "Bash(python3 .vibecad/answers_diff.py:*)"]
+
+
 def claude_settings() -> dict:
-    return {"hooks": {"SessionStart": [{"matcher": MATCHER, "hooks": [{"type": "command", "command": CLAUDE_STATUS_CMD}]}]}}
+    return {"permissions": {"allow": CLAUDE_ALLOW}, "hooks": {
+        "SessionStart": [{"matcher": MATCHER, "hooks": [{"type": "command", "command": CLAUDE_STATUS_CMD}]}],
+        "PreToolUse": [{"matcher": CLAUDE_EDIT_MATCHER, "hooks": [{"type": "command", "command": CLAUDE_GUARD_CMD}]}],
+        "PostToolUse": [{"matcher": CLAUDE_EDIT_MATCHER, "hooks": [{"type": "command", "command": CLAUDE_GUARD_CMD + " --after"}]}]}}
 
 
 def codex_config(names: list[str]) -> str:
@@ -144,14 +154,14 @@ def check(root: Path, cfg) -> list[Finding]:
     for rel, text in generated(cfg).items():
         f = root / rel
         if not f.exists() or f.read_text().replace("\r\n", "\n") != text:
-            out.append(Finding("agents", f"{rel} is out of step with its source ({fix})"))
+            out.append(Finding("agents", f"{rel} is out of step with its source ({fix})", file=rel))
     for t in skill_targets(cfg.agents.harnesses):
         for n in _skill_names(root):
             a = _skill_files(root / CANON / n)
             b = _skill_files(root / t / n) if (root / t / n).is_dir() else {}
             for k in sorted(set(a) | set(b)):
                 if a.get(k) != b.get(k):
-                    out.append(Finding("agents", f"{t}/{n}/{k} differs from {CANON}/{n}/{k}; the template owns the skills ({fix})"))
+                    out.append(Finding("agents", f"{t}/{n}/{k} differs from {CANON}/{n}/{k}; the template owns the skills ({fix})", file=f"{t}/{n}/{k}"))
     return out
 
 

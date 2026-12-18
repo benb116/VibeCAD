@@ -6,12 +6,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import agents, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, mechanical, orders, outputs, projectchecks, quote, release, release_rules, requirements, review, solderability
+from . import agents, checkinfo, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, mechanical, orders, outputs, projectchecks, quote, release, release_rules, requirements, review, solderability, templatecheck
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
 from .sourcing import library
-from .report import Finding, has_errors, print_findings
+from .report import Finding, findings_json, has_errors, print_findings
 
 CHECKS = config.BUILTIN_CHECKS
 
@@ -19,6 +19,21 @@ CHECKS = config.BUILTIN_CHECKS
 def all_checks(root: Path, cfg, files: list[str] | None = None) -> list[str]:
     """Every built-in check, then the project's own (`[[checks.project]]`); `files` (CI with a base) drops project checks whose inputs did not change."""
     return [*CHECKS, *(c.name for c in cfg.checks.project if projectchecks.affected(c, files))]
+
+
+def list_checks(cfg, as_json: bool = False) -> str:
+    """`./vibecad check --list`: every name `check` takes, with what it does and whether it is in the default set."""
+    rows = [(n, checkinfo.INFO.get(n, ""), "default") for n in CHECKS]
+    rows += [(n, d, "opt-in") for n, d in checkinfo.EXTRA.items()]
+    rows += [(c.name, c.description or c.run, "project") for c in cfg.checks.project]
+    if as_json:
+        import json
+
+        return json.dumps([{"name": n, "description": d, "runs": k} for n, d, k in rows], indent=2) + "\n"
+    w = max(len(n) for n, _, _ in rows)
+    out = [f"{n.ljust(w)}  [{kind}] {desc}" for n, desc, kind in rows]
+    out += ["", "./vibecad check            runs the default and project checks; ./vibecad check NAME... runs only those named"]
+    return "\n".join(out) + "\n"
 
 
 def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
@@ -42,6 +57,8 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
             findings += orders.check(root)
         elif n == "agents":
             findings += agents.check(root, config.load(root))
+        elif n == "template":
+            findings += templatecheck.check(root)
         elif n == "budget":
             findings += budget.check(root, config.load(root))
         elif n == "review":
@@ -62,7 +79,7 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
         elif n in projectchecks.names(root):
             findings += projectchecks.run(root, config.load(root), n)
         else:
-            raise SystemExit(f"unknown check {n!r}; known: {', '.join((*CHECKS, 'fit', *projectchecks.names(root)))}")
+            raise SystemExit(f"unknown check {n!r}; known: {', '.join((*CHECKS, 'fit', *projectchecks.names(root)))} (`./vibecad check --list` says what each does; `fit` runs only when named)")
     return findings
 
 
@@ -90,7 +107,7 @@ def run_evidence(root: Path, cfg, name: str) -> list[Finding]:
 def cmd_requirements(root: Path, cfg, a) -> int:
     results, budgets = requirements.evaluate(root, cfg, lambda n: run_evidence(root, cfg, n))
     md = requirements.markdown(results, budgets)
-    print(md or "no requirements in docs/requirements.md")
+    print(requirements.to_json(results, budgets) if a.json else md or "no requirements in docs/requirements.md")
     if a.append:
         with open(a.append, "a") as f:
             f.write("\n" + md + "\n")
@@ -182,29 +199,41 @@ def cmd_release(root: Path, cfg, a) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="vibecad")
+# Commands `./vibecad` runs before the tooling's packages are imported (the script routes them early). They are
+# registered here too so `./vibecad --help` lists them; their own options are parsed where they run.
+LIGHT_COMMANDS = {
+    "setup": "install the tooling into .venv (.vibecad/setup; --help lists its options)",
+    "ci-env": "print the container the CI jobs run in, for $GITHUB_OUTPUT (CI)",
+    "release-next": "suggest the next version tag and what is unreleased since the last one (the release skill, the Release workflow)",
+    "publish-preview": "publish the PR's visual diff to the gh-pages preview (CI)",
+    "cleanup-preview": "remove the gh-pages preview of a closed PR (CI)",
+    "guard": "agent hook: refuse edits to template-owned and generated files (--after: remind about checks); reads the tool call as JSON on stdin",
+}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="vibecad", description="Builds, checks and status for this project; CI runs the same commands. `./vibecad <command> --help` for a command's options.")
     ap.add_argument("--root", type=Path, default=None)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    e = sub.add_parser("electrical")
+    e = sub.add_parser("electrical", help="board: ERC, DRC, reports, BOM, fab-ready outputs from the KiCad files (needs kicad-cli)")
     e.add_argument("--only", nargs="+", choices=electrical.STEPS)
-    m = sub.add_parser("mechanical")
+    m = sub.add_parser("mechanical", help="build every part and assembly in src/mechanical (STEP, docs outputs), then the fit checks")
     m.add_argument("--render", action="store_true")
     m.add_argument("--force", action="store_true")
     m.add_argument("--no-check", action="store_true")
-    sub.add_parser("firmware")
-    sub.add_parser("decisions")
+    sub.add_parser("firmware", help="build and test the firmware with the toolchain chosen in project.toml")
+    sub.add_parser("decisions", help="rewrite docs/decisions/README.md (the index) and lint the decision records")
     st = sub.add_parser("status", help="change and release status: what is unreleased on each line, and whether the next release would pass")
     st.add_argument("--brief", action="store_true", help="short form, for the session-start hook")
     st.add_argument("--json", action="store_true")
     st.add_argument("--for", dest="tag", metavar="TAG", help="check against this tag instead of the next build of the current stage")
-    d = sub.add_parser("docs")
+    d = sub.add_parser("docs", help="rebuild the documentation outputs whose inputs changed (.github/outputs.toml); --check only reports stale ones")
     d.add_argument("--force", action="store_true")
     d.add_argument("--check", action="store_true", help="only report stale outputs")
     d.add_argument("--domain", choices=["electrical", "mechanical", "other"], help="only the outputs one CI job builds")
     d.add_argument("--adopt", action="store_true", help="with --domain: record those outputs as built, run nothing (CI jobs, after building)")
     d.add_argument("--merge", nargs="+", type=Path, metavar="MANIFEST", help="fold per-job manifests into the committed one (CI)")
-    f = sub.add_parser("fab")
+    f = sub.add_parser("fab", help="build the fab packages (board, assembly, print, distributor BOMs) into build/fab/")
     f.add_argument("--for", dest="profiles", action="append", metavar="PROFILE",
                    help="profile to build (repeatable); default: [fab] packages in project.toml, else implied by your choices")
     f.add_argument("--list", action="store_true", help="list available profiles")
@@ -212,9 +241,11 @@ def main(argv: list[str] | None = None) -> int:
     q0.add_argument("--for", dest="profiles", action="append", metavar="PROFILE", help="package to quote (repeatable); default as for `fab`")
     q0.add_argument("--qty", type=int, help="units to order (default: [quote] quantity, else [sourcing] build_quantity)")
     q0.add_argument("--rebuild", action="store_true", help="always rebuild the fab packages (default: reuse ones built from this commit with nothing uncommitted)")
-    c = sub.add_parser("check")
-    c.add_argument("names", nargs="*")
-    sub.add_parser("all")
+    c = sub.add_parser("check", help="run checks: all of them, or those named; `check --list` shows each one and what it does")
+    c.add_argument("names", nargs="*", help="checks to run (default: every built-in check and the project's own)")
+    c.add_argument("--list", action="store_true", help="list the checks with a line on what each does, and exit")
+    c.add_argument("--json", action="store_true", help="print the findings as JSON ({ok, findings: [{check, severity, message, file, line}]}); the exit code is unchanged")
+    sub.add_parser("all", help="everything: electrical, docs (forced), firmware and every check")
     ci = sub.add_parser("ci", help="everything the Build workflow runs, locally: checks, the builds that changed, outputs, all checks")
     ci.add_argument("--base", help="git ref to compare against (e.g. origin/main): rebuild only what changed since; default: everything")
     ci.add_argument("--diff", action="store_true", help="with --base: also build the visual diff and viewer into build/site/")
@@ -260,10 +291,28 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--no-rebuild", action="store_true", help="check: only the git and output-staleness rules, no rebuild")
     q = sub.add_parser("requirements", help="traceability: pass/fail/manual/open per requirement, plus mass and cost budgets (runs the checks they name)")
     q.add_argument("--out", type=Path, help="write the markdown here")
+    q.add_argument("--json", action="store_true", help="print the results as JSON (id, status, evidence, details, file and line) instead of markdown")
     q.add_argument("--append", type=Path, help="append the markdown to this file (the PR comment body)")
     sub.add_parser("bot", help="commit regenerated documentation outputs (CI)")
+    for name, text in LIGHT_COMMANDS.items():
+        sub.add_parser(name, help=text, add_help=False).add_argument("rest", nargs=argparse.REMAINDER)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = build_parser()
     a = ap.parse_args(argv)
 
+    if a.cmd in LIGHT_COMMANDS:  # the ./vibecad script runs these before this module is imported; this is for `python -m vibecad.build`
+        from . import env
+        script = Path(__file__).resolve().parent.parent.parent
+        if a.cmd == "guard":
+            from . import guard
+            return guard.main(script, a.rest)
+        if a.cmd in ("publish-preview", "cleanup-preview"):
+            from . import previews
+            return previews.main([a.cmd, *a.rest])
+        return env.light_main([a.cmd, *a.rest], script)
     try:
         root = config.find_root(a.root)
         cfg = config.load(root)
@@ -339,6 +388,16 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd in ("mcp", "agents"):
             print("wrote: " + (", ".join(agents.sync(root, cfg)) or "nothing to change"))
         elif a.cmd == "check":
+            if a.list:
+                print(list_checks(cfg, a.json), end="")
+                return 0
+            if a.json:  # stdout is the JSON alone: whatever the checks print goes to stderr
+                import contextlib
+
+                with contextlib.redirect_stdout(sys.stderr):
+                    findings = run_checks(root, a.names or all_checks(root, cfg))
+                print(findings_json(findings))
+                return 1 if has_errors(findings) else 0
             findings = run_checks(root, a.names or all_checks(root, cfg))
         elif a.cmd == "changes":
             for k, v in changes.run(root, a.base, a.all).items():

@@ -131,7 +131,7 @@ class Agents(_Model):
 
 # Check ids a project's own checks must not reuse: the built-ins `./vibecad check` runs, plus the other evidence names
 # docs/requirements.md accepts (see requirements.py).
-BUILTIN_CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "solderability", "features", "review", "release-rules", "requirements", "budget", "orders", "agents")
+BUILTIN_CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "solderability", "features", "review", "release-rules", "requirements", "budget", "orders", "agents", "template")
 RESERVED_CHECK_NAMES = {*BUILTIN_CHECKS, "fit", "erc", "drc", "firmware", "manual", "none", "tbd"}
 
 

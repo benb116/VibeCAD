@@ -62,7 +62,7 @@ def lint(root: Path) -> list[Finding]:
     by_id: dict[str, Decision] = {}
 
     def err(d: Decision, msg: str):
-        out.append(Finding(NAME, f"{d.path.name}: {msg}"))
+        out.append(Finding(NAME, f"{d.path.name}: {msg}", file=f"docs/decisions/{d.path.name}"))
 
     for d in ds:
         if d.error:

@@ -18,6 +18,16 @@ if len(sys.argv) > 1 and sys.argv[1] in ("setup", "ci-env", "changes", "release-
     from vibecad import env as _env  # noqa: E402
 
     sys.exit(_env.light_main(sys.argv[1:], Path(__file__).resolve().parent))
+if sys.argv[1:] == ["status", "--brief"]:
+    # The session-start hook: standard library only and fast, and it works before .vibecad/setup has run.
+    from vibecad import brief  # noqa: E402
+
+    sys.exit(brief.main(Path(__file__).resolve().parent))
+if sys.argv[1:2] == ["guard"]:
+    # Agent hook on every Edit and Write: standard library only, and quick.
+    from vibecad import guard  # noqa: E402
+
+    sys.exit(guard.main(Path(__file__).resolve().parent, sys.argv[2:]))
 from vibecad import env  # noqa: E402
 
 env.reexec_in_venv(Path(__file__).resolve().parent)  # use the .venv made by .vibecad/setup, if there is one
