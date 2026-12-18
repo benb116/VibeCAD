@@ -5,6 +5,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 ## Unreleased
 
 - Skill `new-project`: step 10 no longer says to redraw the board outline in KiCad; with the default `outline_source = "mechanical"` it says to run `./vibecad board-sync`. **Action needed**: none.
+- Template docs (`docs/template-structure.md`): the bot builds from the PR head commit, not the merge commit; the `vendor/` submodule check, per-option vendor guides, FreeCAD parameter macro and CI caches beyond PlatformIO are marked planned instead of described as current. Docs only.
 
 ## v0.3.4
 
