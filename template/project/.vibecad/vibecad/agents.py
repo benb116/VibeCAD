@@ -27,8 +27,8 @@ from .sourcing import mcp
 HARNESSES = ("claude", "codex", "gemini", "other")
 CANON = ".vibecad/skills"
 SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills", "gemini": ".agents/skills", "other": ".agents/skills"}
-STATUS_CMD = 'python3 "$(git rev-parse --show-toplevel)/vibecad" status --brief 2>/dev/null || true'
-CLAUDE_STATUS_CMD = 'python3 "$CLAUDE_PROJECT_DIR/vibecad" status --brief 2>/dev/null || true'
+STATUS_CMD = 'python3 "$(git rev-parse --show-toplevel)/vibecad" status --brief || true'
+CLAUDE_STATUS_CMD = 'python3 "$CLAUDE_PROJECT_DIR/vibecad" status --brief || true'
 MATCHER = "startup|resume|clear"
 CLAUDE_MD = "@AGENTS.md\n"
 

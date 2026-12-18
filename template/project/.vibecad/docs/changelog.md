@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Session-start status: `./vibecad status --brief` (what the Claude and Codex hooks run) now uses only the standard library: git history since the last release, the decisions touched, no builds and no checks, so it is fast and no longer depends on the tooling's packages or a `.venv`. When the packages are not installed it prints "Tooling not installed: run `.vibecad/setup`" instead of nothing, and the hooks no longer send stderr to `/dev/null`. Whether the next release would pass is still the full `./vibecad status`. **Action needed**: run `./vibecad agents` after `copier update` to refresh the hook command in `.claude/settings.json` and `.codex/config.toml`.
+
 ## v0.3.4
 
 - Fab: distributor BOM packages (`mcmaster-bom`, `amazon-bom`, ...) now include bought mechanical hardware listed in `src/mechanical/purchased/hardware.toml` (`[[part]]` with `distributor`, `part_number`, `qty`, `description`, optional `mpn` and `price_usd`), and are no longer skipped when the project has no board but has hardware for that distributor. The cost budget adds `price_usd` x `qty` of each part. The `part-selection` skill writes the file. **Action needed**: none; to get hardware into the order lists, add the file. (Issue #25.)
