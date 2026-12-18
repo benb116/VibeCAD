@@ -113,12 +113,11 @@ def test_guard_after_is_silent_for_other_files(proj):
     assert post["hooks"][0]["command"].endswith("guard --after")
 
 
-def test_template_manifest_is_current():
-    """Every change under template/project/.vibecad/ needs `python3 tools/vibecad_manifest.py`."""
-    from conftest import TOOLS
-    from vibecad import templatecheck
-    shipped = json.loads((TOOLS / "manifest.json").read_text())["files"]
-    assert shipped == templatecheck.compute(TOOLS), "run `python3 tools/vibecad_manifest.py` and commit the manifest"
+def test_manifest_is_generated_not_committed():
+    """The manifest comes from the Release workflow (tools/vibecad_manifest.py); a committed copy would conflict between PRs."""
+    from conftest import REPO, TOOLS
+    tracked = subprocess.run(["git", "ls-files", "--", str(TOOLS / "manifest.json")], cwd=REPO, capture_output=True, text=True).stdout
+    assert tracked.strip() == "", "manifest.json must not be committed to main: the Release workflow generates it"
 
 
 def test_check_template_warns_about_a_hand_patched_tooling(proj):
