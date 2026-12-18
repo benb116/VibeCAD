@@ -66,6 +66,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: ./.github/actions/tool-cache
       - name: Install the tools
         run: ./vibecad setup --yes${{ needs.env.outputs.container != 'null' && ' --system-deps' || '' }}
 

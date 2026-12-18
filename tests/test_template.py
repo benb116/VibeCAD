@@ -534,3 +534,17 @@ def test_update_converts_orders_toml_to_index_csv(tmp_path):
     assert not (proj / "docs/orders.toml").exists() and not (proj / ".vibecad-update-keep").exists()
     r = sh(proj, "orders")
     assert r.returncode == 0 and "O1" in r.stdout and "$18.40" in r.stdout, r.stdout + r.stderr
+
+
+def test_every_job_that_installs_the_tools_restores_the_uv_cache_first(tmp_path):
+    """`./vibecad setup` downloads Python and the CAD wheels: each job restores uv's cache (the tool-cache action) before it."""
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
+    action = yaml.safe_load((dst / ".github/actions/tool-cache/action.yml").read_text())
+    assert any("actions/cache" in str(s.get("uses")) for s in action["runs"]["steps"])
+    for w in (dst / ".github/workflows").glob("*.yml"):
+        for name, job in yaml.safe_load(w.read_text())["jobs"].items():
+            steps = job.get("steps", [])
+            setups = [i for i, s in enumerate(steps) if "vibecad setup" in s.get("run", "")]
+            for i in setups:
+                assert any(s.get("uses") == "./.github/actions/tool-cache" for s in steps[:i]), (w.name, name)

@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- CI: every job that runs `./vibecad setup` (`electrical`, `mechanical`, `build` and, with PlatformIO, `firmware` in Build, plus Fab packages, Release and BOM refresh) now restores uv's downloads and the Python 3.12 it fetches from a new local action, `.github/actions/tool-cache`, keyed on `.vibecad/requirements*.txt` and `src/requirements.txt`, before the "Install the tools" step. The cache lives under the runner's temp dir (`UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR`), so it is the same path in KiCad's container and never inside the repository. The PlatformIO cache no longer lists `~/.cache/uv`. Measured on DreideLED (`setup --domain mechanical`, local, fast network): 19.0 s with an empty cache, 3.9 s with a warm one; a GitHub runner's network is slower, so expect more saved there. **Action needed**: none; `copier update` brings the action and the workflows. A project with its own edited workflows adds `- uses: ./.github/actions/tool-cache` before each `Install the tools` step. (Review finding 3.1.)
+
 ## v0.3.4
 
 - Fab: distributor BOM packages (`mcmaster-bom`, `amazon-bom`, ...) now include bought mechanical hardware listed in `src/mechanical/purchased/hardware.toml` (`[[part]]` with `distributor`, `part_number`, `qty`, `description`, optional `mpn` and `price_usd`), and are no longer skipped when the project has no board but has hardware for that distributor. The cost budget adds `price_usd` x `qty` of each part. The `part-selection` skill writes the file. **Action needed**: none; to get hardware into the order lists, add the file. (Issue #25.)

@@ -86,6 +86,7 @@ jobs:
         run: command -v git >/dev/null || (apt-get update -q && apt-get install -y -q git ca-certificates)
       - uses: actions/checkout@v5
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: ./.github/actions/tool-cache
       - name: Install the tools
         run: ./vibecad setup --yes --system-deps --domain electrical
       - name: Electrical (ERC, DRC, schematic, BOM, board STEP, renders)
@@ -118,6 +119,7 @@ jobs:
       - name: Unpack it
         if: needs.electrical.result == 'success'
         run: tar -xf build/ci-in/electrical.tar
+      - uses: ./.github/actions/tool-cache
       - name: Install the tools
         run: ./vibecad setup --yes --domain mechanical
       - name: Mechanical (build, fit checks, renders)
@@ -143,14 +145,14 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # tags, for the version string (git describe)
+      - uses: ./.github/actions/tool-cache
 {% if firmware_toolchain == 'platformio' %}      # PlatformIO's platforms, toolchains and framework (~2 min to download) and its build objects
-      # (~1.5 min to recompile the framework core), plus uv's downloads, kept between runs.
-      - name: Cache PlatformIO and uv
+      # (~1.5 min to recompile the framework core), kept between runs. uv's downloads are cached by the tool-cache action.
+      - name: Cache PlatformIO
         uses: actions/cache@v4
         with:
           path: |
             ~/.platformio
-            ~/.cache/uv
             build/.cache/platformio-build
           key: pio-${{ runner.os }}-${{ hashFiles('src/firmware/platformio.ini') }}
           restore-keys: pio-${{ runner.os }}-
@@ -199,6 +201,7 @@ jobs:
           token: ${{ github.token }}
       # Only the core Python tools (build123d included: the diff, viewer and mass budget read the built STEP files
       # and parts): no KiCad, no firmware toolchain, no firmware install command.
+      - uses: ./.github/actions/tool-cache
       - name: Install the tools
         run: ./vibecad setup --yes --domain core
 

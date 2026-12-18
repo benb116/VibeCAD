@@ -1,0 +1,21 @@
+name: Cache the Python tools
+description: >-
+  Keeps uv's downloads (build123d, OCP, numpy, matplotlib, pymupdf... wheels, the bd_warehouse git build) and the
+  Python 3.12 it fetches between runs, so `./vibecad setup` installs from disk instead of the network.
+  Run it after the checkout and before the "Install the tools" step.
+runs:
+  using: composite
+  steps:
+    # Under the runner's temp dir, not ~ or the workspace: the same path inside KiCad's container and on the plain
+    # runner, and never inside the repository (the bot commit and the checks must not see it).
+    - name: Point uv at the cache
+      shell: sh
+      run: |
+        echo "UV_CACHE_DIR=$RUNNER_TEMP/uv/cache" >> "$GITHUB_ENV"
+        echo "UV_PYTHON_INSTALL_DIR=$RUNNER_TEMP/uv/python" >> "$GITHUB_ENV"
+    - name: Restore uv's downloads and Python
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/uv
+        key: uv-${{ runner.os }}-${{ hashFiles('.vibecad/requirements*.txt', 'src/requirements.txt') }}
+        restore-keys: uv-${{ runner.os }}-
