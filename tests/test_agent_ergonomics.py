@@ -172,3 +172,30 @@ def test_check_list_names_every_check_and_the_projects_own(proj):
     for name in (*config.BUILTIN_CHECKS, "fit", "topple"):
         assert any(line.startswith(name + " ") for line in r.stdout.splitlines()), name
     assert "[opt-in] mating parts" in r.stdout and "[project] Lands on a face" in r.stdout
+
+
+def test_check_json_has_file_and_line_and_keeps_the_exit_code(proj):
+    f = proj / "docs/requirements.md"
+    lines = f.read_text().splitlines()
+    i = next(n for n, l in enumerate(lines) if l.lstrip().startswith("| R1 "))
+    lines[i] = lines[i].rsplit("|", 2)[0] + "| nonsense-check |"
+    f.write_text("\n".join(lines) + "\n")
+    r = sh(proj, "check", "requirements", "--json")
+    out = json.loads(r.stdout)  # stdout is the JSON alone
+    assert r.returncode == 1 and out["ok"] is False
+    bad = [x for x in out["findings"] if "nonsense-check" in x["message"]]
+    assert bad and bad[0]["check"] == "requirements" and bad[0]["file"] == "docs/requirements.md" and bad[0]["line"] == i + 1
+    assert set(bad[0]) == {"check", "severity", "message", "file", "line"}
+
+
+def test_check_json_when_clean(proj):
+    r = sh(proj, "check", "decisions", "agents", "template", "--json")
+    assert r.returncode == 0 and json.loads(r.stdout) == {"ok": True, "findings": []}
+
+
+def test_check_list_and_requirements_json(proj):
+    names = [c["name"] for c in json.loads(sh(proj, "check", "--list", "--json").stdout)]
+    assert "kicad-params" in names and "fit" in names
+    out = json.loads(sh(proj, "requirements", "--json").stdout)
+    assert set(out) == {"requirements", "budgets"}
+    assert all({"id", "status", "evidence", "details", "file", "line"} <= set(r) for r in out["requirements"])

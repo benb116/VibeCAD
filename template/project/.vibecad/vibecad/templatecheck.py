@@ -44,11 +44,11 @@ def check(root: Path) -> list[Finding]:
     tooling = root / ".vibecad"
     f = tooling / MANIFEST
     if not f.exists():
-        return [Finding(NAME, f".vibecad/{MANIFEST} is missing, so local changes to .vibecad/ cannot be detected (copier update brings it)", "warning")]
+        return [Finding(NAME, f".vibecad/{MANIFEST} is missing, so local changes to .vibecad/ cannot be detected (copier update brings it)", "warning", f".vibecad/{MANIFEST}")]
     shipped = json.loads(f.read_text())["files"]
     have = compute(tooling)
     fix = "`.vibecad/` is template-owned and `copier update` overwrites it: undo the change, or send it upstream (skill `template-feedback`)"
-    out = [Finding(NAME, f".vibecad/{rel} was changed locally; {fix}", "warning") for rel in sorted(shipped) if rel in have and have[rel] != shipped[rel]]
-    out += [Finding(NAME, f".vibecad/{rel} is missing locally; `copier update` would bring it back", "warning") for rel in sorted(shipped) if rel not in have]
-    out += [Finding(NAME, f".vibecad/{rel} is not part of the template; `copier update` may remove it ({fix})", "warning") for rel in sorted(have) if rel not in shipped]
+    out = [Finding(NAME, f".vibecad/{rel} was changed locally; {fix}", "warning", f".vibecad/{rel}") for rel in sorted(shipped) if rel in have and have[rel] != shipped[rel]]
+    out += [Finding(NAME, f".vibecad/{rel} is missing locally; `copier update` would bring it back", "warning", f".vibecad/{rel}") for rel in sorted(shipped) if rel not in have]
+    out += [Finding(NAME, f".vibecad/{rel} is not part of the template; `copier update` may remove it ({fix})", "warning", f".vibecad/{rel}") for rel in sorted(have) if rel not in shipped]
     return out

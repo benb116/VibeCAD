@@ -91,7 +91,7 @@ def check(root: Path) -> list[Finding]:
             continue
         s = status(root, o, manifest)
         if s != "fresh":
-            findings.append(Finding(NAME, f"{o.path} is {s}: run `./vibecad docs` and commit the result"))
+            findings.append(Finding(NAME, f"{o.path} is {s}: run `./vibecad docs` and commit the result", file=o.path))
     return findings
 
 

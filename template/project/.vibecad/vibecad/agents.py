@@ -154,14 +154,14 @@ def check(root: Path, cfg) -> list[Finding]:
     for rel, text in generated(cfg).items():
         f = root / rel
         if not f.exists() or f.read_text().replace("\r\n", "\n") != text:
-            out.append(Finding("agents", f"{rel} is out of step with its source ({fix})"))
+            out.append(Finding("agents", f"{rel} is out of step with its source ({fix})", file=rel))
     for t in skill_targets(cfg.agents.harnesses):
         for n in _skill_names(root):
             a = _skill_files(root / CANON / n)
             b = _skill_files(root / t / n) if (root / t / n).is_dir() else {}
             for k in sorted(set(a) | set(b)):
                 if a.get(k) != b.get(k):
-                    out.append(Finding("agents", f"{t}/{n}/{k} differs from {CANON}/{n}/{k}; the template owns the skills ({fix})"))
+                    out.append(Finding("agents", f"{t}/{n}/{k} differs from {CANON}/{n}/{k}; the template owns the skills ({fix})", file=f"{t}/{n}/{k}"))
     return out
 
 

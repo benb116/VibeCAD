@@ -178,26 +178,27 @@ def check_features(root: Path) -> list[Finding]:
     out: list[Finding] = []
     for f in part_files(root):
         rel = f.relative_to(root)
+        at = rel.as_posix()
         tree = ast.parse(f.read_text())
         doc = ast.get_docstring(tree)
         if not doc:
-            out.append(Finding("features", f"{rel} has no design-intent note (module docstring: what the part does, its features, what drives them)", "warning"))
+            out.append(Finding("features", f"{rel} has no design-intent note (module docstring: what the part does, its features, what drives them)", "warning", at))
             continue
         declared = declared_features(doc, f.stem)
         keys = _features_keys(tree) if has_features_function(tree) else None
         if declared and not has_features_function(tree):
             out.append(Finding("features", f"{rel} names features ({', '.join(declared)}) but has no features(): "
-                               "add `def features(): return {name: shape}` so the viewer can highlight them", "warning"))
+                               "add `def features(): return {name: shape}` so the viewer can highlight them", "warning", at))
         elif keys is not None:
             for k in keys:
                 if not k.startswith(f"{f.stem}."):
-                    out.append(Finding("features", f"{rel}: feature {k!r} should be named {f.stem}.<feature>", "warning"))
+                    out.append(Finding("features", f"{rel}: feature {k!r} should be named {f.stem}.<feature>", "warning", at))
             for n in declared:
                 if n not in keys:
-                    out.append(Finding("features", f"{rel}: the note names {n} but features() does not return it", "warning"))
+                    out.append(Finding("features", f"{rel}: the note names {n} but features() does not return it", "warning", at))
             for k in keys:
                 if k not in declared:
-                    out.append(Finding("features", f"{rel}: features() returns {k} but the note's `Features:` line does not name it", "warning"))
+                    out.append(Finding("features", f"{rel}: features() returns {k} but the note's `Features:` line does not name it", "warning", at))
     return out
 
 

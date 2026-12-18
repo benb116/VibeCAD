@@ -11,7 +11,7 @@ from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
 from .sourcing import library
-from .report import Finding, has_errors, print_findings
+from .report import Finding, findings_json, has_errors, print_findings
 
 CHECKS = config.BUILTIN_CHECKS
 
@@ -21,11 +21,15 @@ def all_checks(root: Path, cfg, files: list[str] | None = None) -> list[str]:
     return [*CHECKS, *(c.name for c in cfg.checks.project if projectchecks.affected(c, files))]
 
 
-def list_checks(cfg) -> str:
+def list_checks(cfg, as_json: bool = False) -> str:
     """`./vibecad check --list`: every name `check` takes, with what it does and whether it is in the default set."""
     rows = [(n, checkinfo.INFO.get(n, ""), "default") for n in CHECKS]
     rows += [(n, d, "opt-in") for n, d in checkinfo.EXTRA.items()]
     rows += [(c.name, c.description or c.run, "project") for c in cfg.checks.project]
+    if as_json:
+        import json
+
+        return json.dumps([{"name": n, "description": d, "runs": k} for n, d, k in rows], indent=2) + "\n"
     w = max(len(n) for n, _, _ in rows)
     out = [f"{n.ljust(w)}  [{kind}] {desc}" for n, desc, kind in rows]
     out += ["", "./vibecad check            runs the default and project checks; ./vibecad check NAME... runs only those named"]
@@ -103,7 +107,7 @@ def run_evidence(root: Path, cfg, name: str) -> list[Finding]:
 def cmd_requirements(root: Path, cfg, a) -> int:
     results, budgets = requirements.evaluate(root, cfg, lambda n: run_evidence(root, cfg, n))
     md = requirements.markdown(results, budgets)
-    print(md or "no requirements in docs/requirements.md")
+    print(requirements.to_json(results, budgets) if a.json else md or "no requirements in docs/requirements.md")
     if a.append:
         with open(a.append, "a") as f:
             f.write("\n" + md + "\n")
@@ -239,6 +243,7 @@ def build_parser() -> argparse.ArgumentParser:
     c = sub.add_parser("check", help="run checks: all of them, or those named; `check --list` shows each one and what it does")
     c.add_argument("names", nargs="*", help="checks to run (default: every built-in check and the project's own)")
     c.add_argument("--list", action="store_true", help="list the checks with a line on what each does, and exit")
+    c.add_argument("--json", action="store_true", help="print the findings as JSON ({ok, findings: [{check, severity, message, file, line}]}); the exit code is unchanged")
     sub.add_parser("all", help="everything: electrical, docs (forced), firmware and every check")
     ci = sub.add_parser("ci", help="everything the Build workflow runs, locally: checks, the builds that changed, outputs, all checks")
     ci.add_argument("--base", help="git ref to compare against (e.g. origin/main): rebuild only what changed since; default: everything")
@@ -285,6 +290,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--no-rebuild", action="store_true", help="check: only the git and output-staleness rules, no rebuild")
     q = sub.add_parser("requirements", help="traceability: pass/fail/manual/open per requirement, plus mass and cost budgets (runs the checks they name)")
     q.add_argument("--out", type=Path, help="write the markdown here")
+    q.add_argument("--json", action="store_true", help="print the results as JSON (id, status, evidence, details, file and line) instead of markdown")
     q.add_argument("--append", type=Path, help="append the markdown to this file (the PR comment body)")
     sub.add_parser("bot", help="commit regenerated documentation outputs (CI)")
     for name, text in LIGHT_COMMANDS.items():
@@ -382,8 +388,15 @@ def main(argv: list[str] | None = None) -> int:
             print("wrote: " + (", ".join(agents.sync(root, cfg)) or "nothing to change"))
         elif a.cmd == "check":
             if a.list:
-                print(list_checks(cfg), end="")
+                print(list_checks(cfg, a.json), end="")
                 return 0
+            if a.json:  # stdout is the JSON alone: whatever the checks print goes to stderr
+                import contextlib
+
+                with contextlib.redirect_stdout(sys.stderr):
+                    findings = run_checks(root, a.names or all_checks(root, cfg))
+                print(findings_json(findings))
+                return 1 if has_errors(findings) else 0
             findings = run_checks(root, a.names or all_checks(root, cfg))
         elif a.cmd == "changes":
             for k, v in changes.run(root, a.base, a.all).items():
