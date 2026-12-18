@@ -24,7 +24,7 @@ The engineer picks; the template supplies working integrations and guidance for 
 name = "my-widget"
 
 [mechanical]
-backend = "build123d"           # build123d (default) | freecad | hybrid
+backend = "build123d"           # the only backend built today (FreeCAD is planned, not built)
 
 [electrical]
 tool = "kicad"                  # kicad (only option to start)
@@ -73,7 +73,7 @@ my-widget/
     system.toml             shared cross-domain parameters (board outline, holes, connectors, pins, clearances)
     mechanical/
       README.md             how the mechanical design works and meets the others
-      parts/                one file per part: *.py (build123d) and/or *.FCStd (FreeCAD), each with a design-intent note
+      parts/                one file per part: *.py (build123d; *.FCStd for FreeCAD is planned), each with a design-intent note
       assemblies/           top-level and sub-assemblies
       purchased/            vendor STEP files (screws, connectors, motors), with source URLs
       checks/               fit, clearance, interference, min wall, mass budget (and any scripts of your own, see below)
@@ -87,7 +87,7 @@ my-widget/
       datasheets/README.md  links (PDFs git-ignored)
       generated/            committed schematic.pdf, bom.csv, board.step, board_top.png, board_bottom.png (tool output, rebuilt by CI's bot)
     firmware/               README.md, platformio.ini (platformio) or Makefile (avr-gcc), src/, test/ (host tests); board config generated from params
-    software/               optional: host app, test fixtures, scripts
+    software/               (planned, not built: no layout or checks yet) host app, test fixtures, scripts
 
   docs/
     architecture.md         block diagram, how the subsystems meet, the frame of reference

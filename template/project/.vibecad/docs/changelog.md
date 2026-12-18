@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Config: `[mechanical] backend = "freecad"` or `"hybrid"` is now rejected with "planned, not built" instead of being accepted and ignored (only build123d ever built parts). **Action needed**: a project that set either value must set `backend = "build123d"` (it was building with build123d anyway), or `./vibecad` stops with that message after the update.
+
 - Template repo docs only (no change for projects): `docs/tooling-plan.md`, a log with stale statuses, is now `docs/history.md` (marked as a log), and what is still open is in the new `docs/roadmap.md`, which `AGENTS.md` points to.
 
 - Removed every remaining mention of the dev container that went away in v0.2.x: the `firmware` and `ibom` error messages now name `.vibecad/setup --add firmware|kicad` (`.vibecad/doctor` lists what is installed), as do the `schematic-layout` and `firmware` skills and the comments in the requirements files. A test keeps the phrase out. **Action needed**: none.
