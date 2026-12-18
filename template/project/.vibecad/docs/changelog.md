@@ -6,6 +6,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 - Skill `new-project`: step 10 no longer says to redraw the board outline in KiCad; with the default `outline_source = "mechanical"` it says to run `./vibecad board-sync`. **Action needed**: none.
 - Template docs (`docs/template-structure.md`): the bot builds from the PR head commit, not the merge commit; the `vendor/` submodule check, per-option vendor guides, FreeCAD parameter macro and CI caches beyond PlatformIO are marked planned instead of described as current. Docs only.
+- Agent wording by harness: the generated `AGENTS.md` names the MCP files and the session-start hook only for the agents the project picked (none for gemini or other), its Commands line lists the commands by group instead of nine, the `copier copy` closing message mentions `.vibecad/setup` and the agent you picked, and the `status` skill no longer claims every agent has a hook. **Action needed**: none; `copier update` merges `AGENTS.md`, so expect a conflict if you edited those lines.
 
 ## v0.3.4
 
