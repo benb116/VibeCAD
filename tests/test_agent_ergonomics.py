@@ -96,3 +96,18 @@ def test_guard_ignores_other_tools_outside_paths_and_bad_input(proj, tmp_path):
 def test_claude_settings_run_the_guard_before_edits(proj):
     pre = json.loads((proj / ".claude/settings.json").read_text())["hooks"]["PreToolUse"][0]
     assert {"Edit", "Write"} <= set(pre["matcher"].split("|")) and pre["hooks"][0]["command"].endswith('vibecad" guard')
+
+
+@pytest.mark.parametrize("rel,says", [("src/system.toml", "kicad-params"), ("src/electrical/widget.kicad_pcb", "kicad-params"),
+                                      ("src/electrical/widget.kicad_sch", "kicad-params")])
+def test_guard_after_reminds_to_check_params(proj, rel, says):
+    r = guard(proj, "Edit", proj / rel, "--after")
+    out = json.loads(r.stdout)["hookSpecificOutput"]
+    assert r.returncode == 0 and out["hookEventName"] == "PostToolUse" and says in out["additionalContext"]
+
+
+def test_guard_after_is_silent_for_other_files(proj):
+    r = guard(proj, "Edit", proj / "docs/requirements.md", "--after")
+    assert r.returncode == 0 and r.stdout == ""
+    post = json.loads((proj / ".claude/settings.json").read_text())["hooks"]["PostToolUse"][0]
+    assert post["hooks"][0]["command"].endswith("guard --after")

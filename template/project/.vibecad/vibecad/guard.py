@@ -6,6 +6,7 @@ stderr goes back to the agent, naming the file to edit instead. These rules are 
 them hold.
 
   ./vibecad guard            PreToolUse on Edit/Write: refuse protected paths
+  ./vibecad guard --after    PostToolUse on Edit/Write: remind the agent which check to run (see REMINDERS)
 
 Set VIBECAD_ALLOW_PROTECTED=1 for an edit that really is meant (template maintenance).
 """
@@ -33,6 +34,11 @@ SKILL_WHY = ("`{path}` is a copy of the template's skill `{name}`. Skills are te
              "A skill of your own goes in a folder with a different name.")
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 
+REMINDERS: list[tuple[str, str]] = [
+    ("*.kicad_pcb", "You changed the board: run `./vibecad check kicad-params` (and `./vibecad electrical` for ERC/DRC)."),
+    ("*.kicad_sch", "You changed the schematic: run `./vibecad check kicad-params` (and `./vibecad electrical` for ERC/DRC)."),
+    ("src/system.toml", "You changed the shared parameters: run `./vibecad check kicad-params` and rebuild `./vibecad mechanical`."),
+]
 
 
 def _relative(root: Path, file_path: str) -> str | None:
@@ -60,6 +66,14 @@ def refusal(root: Path, file_path: str) -> str | None:
     return None
 
 
+def reminder(root: Path, file_path: str) -> str | None:
+    rel = _relative(root, file_path)
+    for pat, text in REMINDERS:
+        if rel is not None and (fnmatch.fnmatchcase(rel, pat) or fnmatch.fnmatchcase(Path(rel).name, pat)):
+            return text
+    return None
+
+
 def _target(event: dict) -> str:
     ti = event.get("tool_input") or {}
     return str(ti.get("file_path") or ti.get("notebook_path") or "")
@@ -72,6 +86,11 @@ def main(root: Path, argv: list[str], stdin=None) -> int:
         return 0  # nothing parseable: never block on a hook problem
     path = _target(event)
     if not path or event.get("tool_name") not in EDIT_TOOLS:
+        return 0
+    if "--after" in argv:
+        note = reminder(root, path)
+        if note:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": note}}))
         return 0
     if os.environ.get("VIBECAD_ALLOW_PROTECTED") == "1":
         return 0

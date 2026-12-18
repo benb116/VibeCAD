@@ -43,7 +43,8 @@ CLAUDE_ALLOW = ["Bash(./vibecad:*)", "Bash(python3 ./vibecad:*)", "Bash(python3 
 def claude_settings() -> dict:
     return {"permissions": {"allow": CLAUDE_ALLOW}, "hooks": {
         "SessionStart": [{"matcher": MATCHER, "hooks": [{"type": "command", "command": CLAUDE_STATUS_CMD}]}],
-        "PreToolUse": [{"matcher": CLAUDE_EDIT_MATCHER, "hooks": [{"type": "command", "command": CLAUDE_GUARD_CMD}]}]}}
+        "PreToolUse": [{"matcher": CLAUDE_EDIT_MATCHER, "hooks": [{"type": "command", "command": CLAUDE_GUARD_CMD}]}],
+        "PostToolUse": [{"matcher": CLAUDE_EDIT_MATCHER, "hooks": [{"type": "command", "command": CLAUDE_GUARD_CMD + " --after"}]}]}}
 
 
 def codex_config(names: list[str]) -> str:
