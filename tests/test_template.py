@@ -316,6 +316,22 @@ def test_build_workflow_has_a_job_per_discipline(tmp_path):
     assert "--domain core" in str(jobs["build"]["steps"]) and "--domain mechanical" not in str(jobs["build"]["steps"])
 
 
+def test_build_workflow_runs_the_full_check_unconditionally(tmp_path):
+    """Every PR, push and fork PR runs a bare `./vibecad check` (all built-ins and project checks), after the outputs
+    are regenerated and before the bot step; only the bot commit's re-check is limited, to stale-outputs."""
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    steps = yaml.safe_load((dst / ".github/workflows/build.yml").read_text())["jobs"]["build"]["steps"]
+    runs = [(i, st) for i, st in enumerate(steps) if st.get("run", "").strip() == "./vibecad check"]
+    assert len(runs) == 1, "exactly one bare ./vibecad check in the build job"
+    i, st = runs[0]
+    assert "if" not in st, "the full check must not be conditional (it used to run only when the bot pushed)"
+    order = [s.get("run", "").strip() for s in steps]
+    assert order.index("./vibecad docs") < i < order.index("./vibecad bot")
+    bot_check = [s for s in steps if s.get("run", "").strip() == "./vibecad check stale-outputs"]
+    assert len(bot_check) == 1 and "steps.bot.outputs.sha" in bot_check[0]["if"]
+
+
 def test_workflows_only_read_declared_job_outputs(tmp_path):
     """An undeclared `needs.<job>.outputs.<name>` is an empty string, not an error: the job behind the `if` is just skipped."""
     import re
