@@ -1,4 +1,5 @@
 // Entry point: the sidebar and tab controls, then loading the site's manifest.
+import * as THREE from "three";
 import { $, renderer, scene, controls, group, overlay, caps, edges, xray, state, hash } from "./state.js";
 import { resize, setProjection, fitView } from "./camera.js";
 import { buildEdges } from "./selection.js";
@@ -6,11 +7,12 @@ import { updateClip } from "./section.js";
 import { setMode, setScene } from "./model.js";
 import { clearMeasure } from "./pointer.js";
 import { watchBuilds } from "./watch.js";
-import { updateCube } from "./cube.js";
+import { updateCube, viewFrom } from "./cube.js";
+import { updateScale } from "./actual.js";
 import "./rotate.js";
 
 addEventListener("resize", resize); resize();
-(function tick() { updateCube(); controls.update(); renderer.render(scene, state.camera); requestAnimationFrame(tick); })();
+(function tick() { updateCube(); updateScale(); controls.update(); renderer.render(scene, state.camera); requestAnimationFrame(tick); })();
 
 // View preferences, kept in the browser (storage can be unavailable, e.g. blocked by its settings).
 function remember(key, value) { try { localStorage.setItem(`vibecad-${key}`, value); } catch (e) {} }
@@ -28,6 +30,9 @@ document.querySelectorAll("#axis button").forEach((b) => b.onclick = () => {
 $("cut").oninput = $("flip").onchange = updateClip;
 $("measure").onclick = () => { state.measuring = !state.measuring; $("measure").classList.toggle("on", state.measuring); renderer.domElement.style.cursor = state.measuring ? "crosshair" : ""; if (!state.measuring) clearMeasure(); };
 $("reset").onclick = fitView;
+document.querySelectorAll("#views button").forEach((b) => b.onclick = () => viewFrom(new THREE.Vector3(...b.dataset.view.split(",").map(Number))));
+$("vbtoggle").onclick = () => { const c = $("viewbar").classList.toggle("collapsed"); $("vbtoggle").textContent = c ? "View ▸" : "View ▾"; remember("viewbar", c ? "collapsed" : "open"); };
+if (recall("viewbar") === "collapsed") $("vbtoggle").click();
 
 // Board and Schematic tabs: KiCanvas (vendored, no third-party requests) on the KiCad files copied into the site.
 // With a base revision there is also Before (the base's files) and Changes (the pixel diff and the list of changes).

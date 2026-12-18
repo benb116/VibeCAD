@@ -23,20 +23,13 @@
   <section class="only3d"><h2>Parts</h2><div id="parts"></div></section>
   <section class="only3d" id="featuresec" hidden><h2>Named features</h2><div id="features"></div>
     <div class="mut" style="margin-top:4px">From the part's design-intent note. Click one to highlight it; click again to clear.</div></section>
-  <section class="only3d"><h2>View</h2>
-    <div class="seg" id="proj"><button data-proj="perspective">Perspective</button><button data-proj="parallel">Parallel</button></div>
-    <label class="row" style="margin-top:6px"><input type="checkbox" id="edges"> Show edges</label>
-  </section>
   <section class="only3d"><h2>Section</h2>
     <div class="seg" id="axis"><button data-axis="x">X</button><button data-axis="y">Y</button><button data-axis="z">Z</button><button data-axis="">Off</button></div>
     <input type="range" id="cut" min="0" max="1" step="0.001" value="0.5" style="margin-top:8px">
     <label class="row mut"><input type="checkbox" id="flip"> flip side</label>
   </section>
-  <section class="only3d"><h2>Tools</h2>
-    <div class="seg"><button id="measure">Measure</button><button id="reset">Reset view</button></div>
-    <div class="mut" style="margin-top:6px">Measure: click two points on the model. Rotate: drag. Roll: Alt-drag. Pan: right drag. Zoom: wheel (toward the pointer).</div>
-  </section>
   <section id="changes" class="only3d"></section>
+  <section class="only3d mut">Rotate: drag. Roll: Alt-drag. Pan: right drag. Zoom: wheel (toward the pointer). View, projection, 1:1 and measure are in the floating bar on the model.</section>
   <section class="onlyecad" id="evers" hidden><h2>Version</h2>
     <div class="seg" id="emode"><button data-emode="head">After</button><button data-emode="base">Before</button><button data-emode="diff">Changes</button></div>
     <div id="elist" style="margin-top:8px"></div>
@@ -44,8 +37,39 @@
 </aside>
 <main>
   <div id="tabs" hidden><button data-tab="3d">3D</button><button data-tab="board">Board</button><button data-tab="schematic">Schematic</button></div>
+  <div id="stage">
+  <div id="viewbar" role="toolbar" aria-label="View controls">
+    <button id="vbtoggle" class="vbhead" title="Collapse or expand this bar">View ▾</button>
+    <div id="vbbody">
+      <div class="only3d vbrow" id="views">
+        <button data-view="0,-1,0">Front</button><button data-view="1,0,0">Right</button><button data-view="0,0,1">Top</button><button data-view="1,-1,1">Iso</button>
+      </div>
+      <div class="vbrow">
+        <button id="reset" class="only3d" title="Zoom to fit the model">Fit</button>
+        <button id="actual" title="Show at real size on screen (1:1)">1:1</button>
+        <button id="calibrate" title="Match a bank card to this screen so 1:1 is exact">Calibrate…</button>
+      </div>
+      <div class="seg only3d" id="proj"><button data-proj="perspective">Perspective</button><button data-proj="parallel">Parallel</button></div>
+      <div class="vbrow only3d">
+        <label class="row"><input type="checkbox" id="edges"> Edges</label>
+        <button id="measure" title="Click two points on the model">Measure</button>
+      </div>
+      <div class="vbrow">
+        <div class="seg" id="units"><button data-unit="mm">mm</button><button data-unit="in">in</button></div>
+        <span id="scale" class="mut" title="Scale of the plane through the orbit target. 1:1 is exact only after calibrating, and in perspective only at that depth."></span>
+      </div>
+    </div>
+  </div>
   <div class="pane" id="p3d"><canvas id="c"></canvas><div id="msg">Loading…</div><div id="hud" hidden></div><canvas id="cube" title="View cube: click a face, edge or corner to look from there"></canvas></div>
   <div class="pane" id="pecad" hidden></div>
+  </div>
+<div id="calib" hidden>
+  <div class="box"><h2>Calibrate real size</h2>
+    <div class="mut">Hold a bank card (85.6 × 54 mm) flat against the screen and drag the slider until the box below is exactly the card's size, then Save. Repeat on each screen, and at the browser zoom you use.</div>
+    <div id="calcard"></div>
+    <input type="range" id="calscale" min="0.6" max="1.6" step="0.001" value="1">
+    <div class="seg"><button id="calsave">Save</button><button id="calreset">Use default (96 per inch)</button><button id="calcancel">Cancel</button></div>
+  </div></div>
 </main>
 <script src="vendor/kicanvas.js" type="module"></script>
 
