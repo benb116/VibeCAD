@@ -33,8 +33,13 @@ MATCHER = "startup|resume|clear"
 CLAUDE_MD = "@AGENTS.md\n"
 
 
+# What Claude Code may run without asking: the project's own entry point and its setup scripts. Nothing else.
+CLAUDE_ALLOW = ["Bash(./vibecad:*)", "Bash(python3 ./vibecad:*)", "Bash(python3 vibecad:*)", "Bash(.vibecad/setup:*)", "Bash(.vibecad/doctor:*)",
+                "Bash(python3 .vibecad/answers_diff.py:*)"]
+
+
 def claude_settings() -> dict:
-    return {"hooks": {"SessionStart": [{"matcher": MATCHER, "hooks": [{"type": "command", "command": CLAUDE_STATUS_CMD}]}]}}
+    return {"permissions": {"allow": CLAUDE_ALLOW}, "hooks": {"SessionStart": [{"matcher": MATCHER, "hooks": [{"type": "command", "command": CLAUDE_STATUS_CMD}]}]}}
 
 
 def codex_config(names: list[str]) -> str:

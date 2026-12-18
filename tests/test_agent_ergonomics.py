@@ -48,3 +48,12 @@ def test_brief_says_when_the_tooling_is_missing(proj, monkeypatch):
 def test_session_hook_does_not_hide_errors(proj):
     cmd = json.loads((proj / ".claude/settings.json").read_text())["hooks"]["SessionStart"][0]["hooks"][0]["command"]
     assert "2>/dev/null" not in cmd and cmd.endswith("|| true")
+
+
+# ---------------------------------------------------------------- 4.2 permissions, guard, drift
+
+def test_claude_settings_allow_the_project_commands(proj):
+    allow = json.loads((proj / ".claude/settings.json").read_text())["permissions"]["allow"]
+    for rule in ("Bash(./vibecad:*)", "Bash(.vibecad/setup:*)", "Bash(.vibecad/doctor:*)", "Bash(python3 .vibecad/answers_diff.py:*)"):
+        assert rule in allow
+    assert not any(r.startswith(("Bash(rm", "Bash(git push", "Bash(*")) for r in allow)

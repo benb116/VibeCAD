@@ -29,6 +29,8 @@ Only the template's own skill folders are managed. A skill you add yourself (say
 
 The session-start status is `./vibecad status --brief`, which runs on the standard library alone (git and a few file reads, no builds and no checks), so it is fast and works in a fresh clone or cloud session before `.vibecad/setup`; there it also prints "Tooling not installed: run `.vibecad/setup`". Whether the next release would pass is the full `./vibecad status`. The hooks no longer discard stderr, so a failure shows.
 
+`.claude/settings.json` also allows the project's own commands without a prompt (`./vibecad`, `.vibecad/setup`, `.vibecad/doctor`, `python3 .vibecad/answers_diff.py`), so a session is not stopped to approve the commands `AGENTS.md` tells it to run. Everything else still asks. Codex has no project-level equivalent in `.codex/config.toml`; approve its commands in its own rules.
+
 Gaps: an agent without a hook relies on the line in `AGENTS.md` telling it to run `./vibecad status --brief`. Codex only loads project `.codex/` files in a project you have marked trusted. Codex has no `${VAR}` expansion, so keyed MCP servers forward the variable names (`env_vars`); export the keys in the shell that starts Codex. Agent conventions change quickly: if one stops picking something up, check its docs, and send template feedback.
 
 To support another agent, add it to `HARNESSES` and `harness_files()` in `.vibecad/vibecad/agents.py` (and to `copier.yml`), generated from the same sources, rather than writing a second copy by hand.
