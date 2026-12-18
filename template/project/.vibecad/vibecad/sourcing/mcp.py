@@ -1,7 +1,7 @@
-"""Supplier MCP servers chosen by `sourcing.mcp` in project.toml; `vibecad.agents` writes them to `.mcp.json` and `.codex/config.toml`.
+"""Supplier MCP servers chosen by `sourcing.mcp` in project.toml; `vibecad.agents` writes them to `.mcp.json`, `.codex/config.toml` and `.gemini/settings.json`.
 
 Servers are community projects, not ours: check each one's README before trusting it with keys. Secrets are
-never written to the file; it references ${ENV_VARS} (Claude Code expands them) or names the variables to forward (Codex `env_vars`).
+never written to the file; it references ${ENV_VARS} (Claude Code and Gemini CLI expand them) or names the variables to forward (Codex `env_vars`).
 """
 from __future__ import annotations
 

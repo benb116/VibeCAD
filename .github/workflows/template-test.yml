@@ -53,7 +53,7 @@ jobs:
           cfg="$HOME/.config/kicad/10.0" && mkdir -p "$cfg" && cp /usr/share/kicad/template/fp-lib-table /usr/share/kicad/template/sym-lib-table "$cfg/"
           /tmp/v/bin/python -m pytest tests/test_kicad.py -q -rs
   actionlint:
-    # Lints the workflows the template generates and this repo's own: expressions, needs.X.outputs references, step shapes (shellcheck style notes are off).
+    # Lints the workflows every answer set renders (tests/test_workflow_paths.py) and this repo's own: expressions, needs.X.outputs references, step shapes (shellcheck style notes are off).
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -61,10 +61,6 @@ jobs:
         with:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@v7
-      - run: uv pip install --system "$(grep '^copier==' requirements-dev.txt)"
+      - run: uv pip install --system -r requirements-dev.txt
       - run: bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
-      - run: |
-          d=$(mktemp -d)/p
-          copier copy --defaults --trust --vcs-ref HEAD -d project_name=Widget . "$d" -q
-          ./actionlint -shellcheck= -color "$d"/.github/workflows/*.yml
-          ./actionlint -shellcheck= -color .github/workflows/*.yml
+      - run: PATH="$PWD:$PATH" REQUIRE_ACTIONLINT=1 python -m pytest tests/test_workflow_paths.py -q -k actionlint

@@ -1,0 +1,1 @@
+- Template tests: the rendered-workflow path test and a new actionlint test run over every answer set (platformio, avr-gcc and no firmware; with and without a board), so the branches of `build.yml.jinja` that the default answers never render are linted too, and the CI `actionlint` job runs that test. Nothing changes in a project. **Action needed**: none. (Review finding 4.6.)
