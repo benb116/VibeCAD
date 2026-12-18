@@ -37,7 +37,7 @@ A mechatronic project (board, printed/machined parts, firmware) in one repo, bui
 | a part to buy | `./vibecad part-search`; `./vibecad fab` builds the order packages; `./vibecad release-next` suggests the next tag |
 | a live preview | `./vibecad watch`, `./vibecad viewer`, `./vibecad serve` |
 
-Packages beyond the tooling's go in `src/requirements.txt`; `.vibecad/setup` installs them. A release is a version tag (`v1.0.0-proto.2`, stages proto < evt < dvt < pvt < release).
+Packages beyond the tooling's go in `src/requirements.txt`; `./vibecad setup` (or `.vibecad/setup`) installs them. A release is a version tag (`v1.0.0-proto.2`, stages proto < evt < dvt < pvt < release).
 
 ### Skills (in `.vibecad/skills/`, copied for each chosen agent)
 

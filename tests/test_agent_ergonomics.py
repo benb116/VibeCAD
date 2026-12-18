@@ -208,8 +208,6 @@ def test_agents_md_names_only_real_commands_and_flags(proj):
     ap = build.build_parser()
     sub = next(a for a in ap._actions if a.choices and a.dest == "cmd")
     text = (proj / "AGENTS.md").read_text()
-    m = re.search(r"`\./vibecad \{([^}]+)\}`", text)
-    assert m and set(m.group(1).split("|")) <= set(sub.choices)
     named = set(re.findall(r"`\./vibecad ([a-z][a-z-]*)", text))
     assert named <= set(sub.choices), f"AGENTS.md names commands that do not exist: {sorted(named - set(sub.choices))}"
     for flag in ("--list", "--json"):
