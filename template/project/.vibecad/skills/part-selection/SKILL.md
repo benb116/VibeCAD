@@ -32,3 +32,9 @@ Fasteners, nuts, inserts, magnets, bearings, standoffs, springs, gaskets, extrus
 6. **CAD:** use a supplier STEP file in `src/mechanical/purchased/` when one exists, `bd_warehouse` for standard fasteners and bearings, otherwise model it from the confirmed dimensions (see `mechanical-design`). Marketplace listings change and sellers swap products under one ASIN, so for a part that must fit prefer a catalog part with a drawing.
 
 Purchasing is the engineer's: prepare the list, do not order.
+
+## Done when
+
+- The choice is recorded with supplier, part number, source of the dimensions, price and stock with their date, and why it won.
+- `./vibecad check` passes; for electronic parts `./vibecad bom-refresh` shows stock and lifecycle.
+- No part number was invented, and nothing was ordered.

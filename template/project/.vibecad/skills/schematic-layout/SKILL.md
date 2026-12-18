@@ -25,3 +25,9 @@ Design guidance is in other skills: `power-design` before changing supply, rails
 5. Re-run `./vibecad mechanical` when the board changed: the fit checks use the new board STEP.
 
 Explain findings in plain words: what the rule is, where on the board, and the fix.
+
+## Done when
+
+- `./vibecad electrical` shows no new ERC/DRC findings (accept one only in `src/electrical/checks.toml` with a reason).
+- `./vibecad check kicad-params` and `./vibecad check` pass.
+- You looked at `board_top.png` and `board_bottom.png`, and re-ran `./vibecad mechanical` if the board changed.

@@ -21,3 +21,9 @@ Bench notes are **reference material**, not a new system: they hold what was mea
 Raw files over a few MB (video, scope captures) don't belong in git: link where they are kept.
 
 Run `./vibecad check` before committing if parameters, checks or decisions changed.
+
+## Done when
+
+- `./vibecad check` passes (when parameters, checks, requirements or decisions changed).
+- The bench note is in `docs/bench/`, dated, and links any earlier note it repeats.
+- Every update you proposed (parameter, check, requirement, decision) is either applied or listed for the engineer, none left implicit.

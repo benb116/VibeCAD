@@ -17,3 +17,9 @@ A trade study is for a choice that is costly to reverse or has several credible 
 Keep the study short. Detail the options that came close, give the rest one line. Don't edit a study after its decision is accepted; if facts change, write a new study or supersede the decision.
 
 Run `./vibecad decisions` and `./vibecad check decisions` after recording.
+
+## Done when
+
+- `docs/studies/NNNN-*.md` exists with the scored table, sensitivity and what to test first.
+- `./vibecad decisions` and `./vibecad check decisions` pass after the decision is recorded.
+- The engineer's choice, not your recommendation, is what the decision records.
