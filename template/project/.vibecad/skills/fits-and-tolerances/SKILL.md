@@ -26,3 +26,8 @@ A fit is a number with a source. Every clearance in the design is a named parame
 - Run `./vibecad mechanical` (fit checks) and `./vibecad check`.
 
 **When it does not fit on the bench:** measure the gap, record it (`bench-results`), change the parameter, rebuild. If the same fit failed twice, write a decision or a study instead of a third tweak.
+
+## Done when
+
+- Each fit is a parameter in `src/system.toml` and a `[[pair]]` in `fit.toml`, not a number in a part.
+- `./vibecad mechanical` (fit checks) and `./vibecad check` pass.

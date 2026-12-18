@@ -25,3 +25,9 @@ description: Choose how parts are joined - screws, heat-set inserts, nuts, snap 
 - **Symmetry and balance:** a spinning, held or balanced part needs fasteners placed symmetrically; add the fastener mass to `docs/budget.toml`.
 
 **4. Check it.** Place the hardware in the assembly with `ctx.part` or `bd_warehouse` and add `[[pair]]` entries in `src/mechanical/checks/fit.toml` so a screw does not collide with the board or a pocket wall. Run `./vibecad mechanical --render`, look for access to the screw head and the tool, then `./vibecad check`.
+
+## Done when
+
+- `./vibecad mechanical --render` builds and the fit rules for the hardware pass.
+- `./vibecad check` passes.
+- The hardware is recorded (`part-selection`) and its mass is in `docs/budget.toml`.

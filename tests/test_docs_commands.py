@@ -64,3 +64,19 @@ def test_agents_md_command_list_covers_the_cli(tmp_path):
     ci_only = {"ci-env", "changes", "publish-preview", "cleanup-preview", "bot", "mcp", "cmd"}
     missing = sorted(c for c in COMMANDS - ci_only - {"--help"} if not re.search(rf"[\s|{{`]{re.escape(c)}[\s|}}`]", text))
     assert not missing, f"commands not mentioned in AGENTS.md: {missing}"
+
+
+def test_every_skill_ends_with_done_when():
+    """Each skill's last section is `## Done when`: the commands that must pass and what the agent hands over, so it
+    has one stopping rule."""
+    bad = []
+    for f in sorted((TOOLS / "skills").glob("*/SKILL.md")):
+        text = f.read_text()
+        heads = re.findall(r"^## .*$", text, re.M)
+        if not heads or heads[-1] != "## Done when" or text.count("## Done when") != 1:
+            bad.append(f.parent.name)
+            continue
+        body = text.split("## Done when")[1].strip().splitlines()
+        if not body or not all(l.startswith("- ") for l in body):
+            bad.append(f.parent.name)
+    assert not bad, f"skills without a final `## Done when` bullet list: {bad}"

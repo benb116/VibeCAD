@@ -35,8 +35,8 @@ The template cannot support every firmware tool, so it defines what it needs and
 - A Pi runs Linux, so `toolchain = "none"` in `project.toml` is usual: there is no PlatformIO target. `params.h` still serves C/C++ programs. A Python or shell program reads `src/system.toml` directly (`tomllib`) and takes `[pins]` from there; keep that code in `src/firmware/` so the same check scans it for the name, and keep logic that does not need GPIO in plain modules with `pytest` tests.
 - Overlays, `config.txt` and systemd units belong in `src/firmware/` too. Anything that changes the pin function (I2S, SPI, PWM audio, UART) goes in a decision record next to the pin choice.
 
-## Verify
+## Done when
 
-1. `./vibecad firmware` (writes `params.h`, `version.h`, runs host tests and the target build).
-2. `./vibecad check pins kicad-params`.
-3. If a pin or net changed, `./vibecad electrical` for ERC/DRC too.
+- `./vibecad firmware` passes (writes `params.h` and `version.h`, runs the host tests and the target build).
+- `./vibecad check pins` and `./vibecad check kicad-params` pass.
+- If a pin or net changed, `./vibecad electrical` shows no new ERC/DRC findings.

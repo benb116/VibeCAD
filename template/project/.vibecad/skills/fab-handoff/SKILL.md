@@ -16,3 +16,9 @@ description: Prepare and verify the files and order details for a board house, a
 7. **Log it when they have ordered:** a row in `docs/orders/index.csv` (vendor, status, ordered date, expected, `release` tag, totals) with the order's own file in `docs/orders/` (the BOM upload works as is); `./vibecad orders` shows status and spend and `./vibecad check orders` lints it. Later update the row on shipping and delivery, then run the bench steps with `bench-results`, naming the tag in the note.
 
 **Not here:** choosing the version, tag or waivers (`release`), picking or substituting parts (`part-selection`), designing for the process (`dfm-print`, `pcb-layout-rules`).
+
+## Done when
+
+- `./vibecad check` passes on the commit being sent.
+- `./vibecad quote` has written `build/quote/<profile>/QUOTE.md` and you opened the files it lists.
+- The engineer has the upload list with options and warnings; nothing was ordered by you.

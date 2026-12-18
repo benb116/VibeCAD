@@ -34,3 +34,8 @@ Turns "the template got in my way" into an issue on the template repo, `benb116/
 3. Report the issue URL (or the link). Do not fix `.vibecad/` in the project to work around the bug without saying so; local patches are overwritten by the next `copier update`.
 
 **Afterwards.** Offer a local workaround if one exists, and note it in the PR or a decision record so it can be removed once the template fixes it.
+
+## Done when
+
+- The issue URL (or the prefilled link) is in front of the engineer.
+- The local workaround, if any, is noted in the PR or a decision so it can be removed.

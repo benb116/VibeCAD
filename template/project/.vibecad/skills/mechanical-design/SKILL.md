@@ -81,3 +81,9 @@ def build():
 4. Update the intent note, any affected decision, and run `./vibecad check`.
 
 Name printed walls `<name>_wall_mm` in `src/system.toml` so `./vibecad check printability` sees them; the rest of the print rules are in `dfm-print`.
+
+## Done when
+
+- `./vibecad mechanical --render` builds and the fit checks pass.
+- `./vibecad check features` and `./vibecad check` pass.
+- You looked at the renders, and the intent note and any affected decision match the part.

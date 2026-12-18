@@ -27,3 +27,8 @@ The built-in rule ids, and what a decision can do with each (this table is the o
 | a project rule from `.github/release-rules.toml` | yes, by its `id` | its own `from` |
 
 Stage-specific rules are the project's own, in `.github/release-rules.toml` (the template ships defaults: no NRND/EOL parts from `dvt`, stock margin from `pvt`). Read it before proposing a stage, since it says what that stage will refuse. Change it only when the engineer asks, in a PR with a decision explaining why; `./vibecad check release-rules` validates it. A rule defined there is waived like a built-in one (`waives: [<rule id>]`).
+
+## Done when
+
+- `./vibecad release check <tag>` passes, or each remaining failure is waived by a decision.
+- The tag and the order notes are in front of the engineer; tagging and publishing are theirs to confirm.

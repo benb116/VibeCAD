@@ -45,3 +45,9 @@ When unsure which side wins, ask the engineer one question with the two versions
 Then tell the engineer: result, what needs approval or a decision, link to the PR. Merging is theirs.
 
 **Afterwards.** Delete the branch once merged. If the update showed a template bug or a confusing conflict, tell the engineer so it can go upstream; this skill and the guide may need a line.
+
+## Done when
+
+- No conflict markers are left (`grep -rn '^<<<<<<<' . --exclude-dir=.git` finds nothing).
+- `./vibecad agents` and `./vibecad check` pass.
+- The PR body has the changelog entries, the conflicts and how each was resolved, and the `answers_diff.py` output; `checks` is green on the head commit.

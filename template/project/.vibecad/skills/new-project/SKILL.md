@@ -22,3 +22,9 @@ description: Kick off a VibeCAD project. Use right after `copier copy`, or when 
 12. Run `./vibecad decisions` and `./vibecad check`, and summarise what you wrote and what is still open. Commit only as `[workflow] commits` allows (by default, offer and wait).
 
 Do not pick vendors that contradict `project.toml`. If a choice there is wrong, propose changing it with a decision record.
+
+## Done when
+
+- `./vibecad decisions` and `./vibecad check` pass.
+- `docs/requirements.md`, `docs/architecture.md`, the discipline READMEs and `docs/next-steps.md` are filled in, not stubs.
+- You summarised what is written and what is still open.

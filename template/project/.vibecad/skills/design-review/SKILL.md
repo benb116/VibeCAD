@@ -15,3 +15,9 @@ Review the change as a design, not just as a diff. Start from what CI already pr
 6. **Release impact.** `./vibecad status`: does this PR break anything the next release needs?
 
 Report: the verdict first (ok to merge, merge after fixes, or needs discussion), then findings ordered by risk, each with the file or feature and the fix. Say what you did not check (anything needing a bench, a real distributor lookup, or a KiCad run that didn't happen). Don't post on the PR unless asked.
+
+## Done when
+
+- The report opens with a verdict, then findings by risk, each with the file or feature and the fix.
+- Every requirement the change could affect has a status you read (`./vibecad requirements`), and `./vibecad status` was read for release impact.
+- The report says what you did not check.

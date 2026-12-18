@@ -35,4 +35,8 @@ description: Lay out a board that the chosen fab can build and that works - stac
 
 **Thermal.** Know the power each part dissipates (datasheet, from `power-design`); give hot parts copper area and vias to a plane, and check the result against the part's limits rather than adding copper by habit.
 
-**Verify.** `./vibecad rules`, `./vibecad electrical` (DRC), `./vibecad check board-rules`, `./vibecad check solderability`, then read `board_top.png` and `board_bottom.png` as a person would. New DRC findings fail CI; accept one only in `src/electrical/checks.toml` with a reason.
+
+## Done when
+
+- `./vibecad rules`, `./vibecad electrical` (DRC), `./vibecad check board-rules` and `./vibecad check solderability` show no new findings (accept one only in `src/electrical/checks.toml` with a reason).
+- You read `board_top.png` and `board_bottom.png` as a person would.

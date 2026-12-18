@@ -34,3 +34,9 @@ caption = "The new regulator"
 - The walkthrough names the named features touched (`lid.snap_rib`) and the decisions and requirements involved, and says what was checked (fit rules, ERC/DRC) and what was not.
 
 A view that cannot be shown (a scene that didn't change) is reported in the PR comment, and the automatic pictures are used instead. `./vibecad check review` lints the file.
+
+## Done when
+
+- `./vibecad check review` passes.
+- You looked at each picture (`build/site/diff-N.png`) before keeping its view.
+- The walkthrough names the features, decisions and requirements touched, and what was and was not checked.
