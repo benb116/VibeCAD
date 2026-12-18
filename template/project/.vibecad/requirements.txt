@@ -1,4 +1,4 @@
-# Pinned Python dependencies for the tooling (dev container installs these).
+# Pinned Python dependencies for the tooling (`.vibecad/setup` installs these).
 build123d==0.14.0
 # Parametric screws, nuts, bearings, threads, gears. A commit, not a release: 0.4.0 caps build123d below 0.14
 # (pip then downgrades it). Go back to a version number once a release allows the build123d above.

@@ -25,7 +25,7 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | Copier template | `copier copy` asks the questions, writes the layout in [template-structure.md](template-structure.md), records answers for `copier update`. | Now |
 | `project.toml` schema + loader | One validated schema (pydantic or JSON Schema) for tool, vendor and workshop choices, read by `tools/build`, CI and skills. Clear errors for unknown vendors. | Now |
 | Docs scaffolding | `requirements.md`, `docs/decisions/` with a template file, overview stubs, `next-steps.md`, README status table, a short `AGENTS.md` (with a `CLAUDE.md` that imports it). | Now |
-| Dev environment | A pinned container image (KiCad, build123d/OCP, PlatformIO) used by CI, a devcontainer, and a setup script for Claude Code cloud sessions so Claude can run the same builds remotely. Replaces the prototype project's machine-specific setup notes. | Now |
+| Dev environment | A setup script (`.vibecad/setup`, with `.vibecad/doctor`) that installs the pinned tools locally, in CI and in Claude Code cloud sessions (CI uses KiCad's official image for the board) so Claude can run the same builds remotely. Replaces the prototype project's machine-specific setup notes. | Now |
 | Template self-test | Render the template with several answer sets and run the full build in CI. | Now |
 | `copier update` guide | How to pull template changes into a project and resolve conflicts, plus a skill that does it and explains the diff. Built: `template-update` skill, `docs/template/update.md`, `docs/template/changelog.md`. | Built |
 | Project restart / migrate | `copier recopy` flow and a skill that carries chosen source into a new major version. | Later |
@@ -211,7 +211,7 @@ Open work outside the numbered steps:
 The bar: The engineer runs one command, gets a repo, and in the first sessions Claude can write requirements and decisions, model parts, edit the board, and every PR builds and checks the whole system with committed documentation outputs.
 
 1. **Pick the dogfood project.** Decided: a Magic 8 ball with a round screen, microphone and a single-board computer that sends the question to a hosted or local model and shows a witty answer in an old-fashioned style. Original criteria: something small that touches all three domains (a board, two or three printed parts that must fit it, a little firmware) and that the maintainer actually wants built. Its choices set the first vendor profiles.
-2. **Dev environment and CI image.** Pinned container with KiCad 9 CLI, build123d, PlatformIO; devcontainer; setup script for Claude Code cloud sessions. Everything else depends on it.
+2. **Dev environment.** Setup script (`.vibecad/setup`) for KiCad 10 CLI, build123d, PlatformIO or avr-gcc, also for Claude Code cloud sessions. Everything else depends on it.
 3. **Copier template skeleton.** Layout, `copier.yml` with a deliberately short question list (name, board house, distributors, print service, firmware toolchain), `project.toml` schema and loader, short `CLAUDE.md`, docs scaffolding, PR template.
 4. **Template self-test and example project** in this repo, so every later item is tested as it lands.
 5. **`params` loader** and the firmware header generator.

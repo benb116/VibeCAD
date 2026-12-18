@@ -535,3 +535,23 @@ def test_update_converts_orders_toml_to_index_csv(tmp_path):
     assert not (proj / "docs/orders.toml").exists() and not (proj / ".vibecad-update-keep").exists()
     r = sh(proj, "orders")
     assert r.returncode == 0 and "O1" in r.stdout and "$18.40" in r.stdout, r.stdout + r.stderr
+
+
+def test_no_dev_container_left_in_docs_skills_or_messages():
+    """The dev container was removed in v0.2.x: tell people the real command (`.vibecad/setup`, `.vibecad/doctor`).
+    The changelog is history and may name it."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parent.parent
+    pat = re.compile(r"dev[ -]?container|devcontainer|\btools/setup\b", re.I)
+    hits = []
+    for base in (root / "docs", root / "template", root / "AGENTS.md", root / "README.md"):
+        for f in ([base] if base.is_file() else base.rglob("*")):
+            if not f.is_file() or f.name == "changelog.md" or f.suffix in (".png", ".svg", ".json", ".js", ".glb"):
+                continue
+            try:
+                text = f.read_text()
+            except UnicodeDecodeError:
+                continue
+            hits += [f"{f.relative_to(root)}:{n}" for n, line in enumerate(text.splitlines(), 1) if pat.search(line)]
+    assert not hits, "stale reference to the removed dev container or tools/ scripts:\n" + "\n".join(hits)
