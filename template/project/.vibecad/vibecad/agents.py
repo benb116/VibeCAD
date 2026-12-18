@@ -8,7 +8,7 @@ so the repo holds no folders for agents nobody uses:
 | harness  | instructions            | skills (copied from .vibecad/skills) | MCP servers          | session-start status |
 | claude   | CLAUDE.md (`@AGENTS.md`) | .claude/skills/                      | .mcp.json            | .claude/settings.json |
 | codex    | AGENTS.md               | .agents/skills/                      | .codex/config.toml   | .codex/config.toml    |
-| gemini   | AGENTS.md via .gemini/settings.json | .agents/skills/        | (not wired up)       | (not wired up)        |
+| gemini   | AGENTS.md via .gemini/settings.json | .agents/skills/        | .gemini/settings.json | (not wired up)       |
 | other    | AGENTS.md               | .agents/skills/                      | (not wired up)       | (none)                |
 
 Skills are copies, not symlinks: Claude Code does not read `.vibecad/` and Copier does not preserve symlinks.
@@ -73,8 +73,23 @@ def codex_config(names: list[str]) -> str:
     return "\n".join(out) + "\n"
 
 
-def gemini_settings() -> dict:
-    return {"context": {"fileName": ["AGENTS.md", "GEMINI.md"]}}
+def gemini_servers(names: list[str]) -> dict:
+    """`sourcing.mcp` in Gemini CLI's `mcpServers` shape: the same as `.mcp.json` except that a streamable-HTTP server is `httpUrl`
+    (Gemini's `url` means SSE). Command servers are identical, and `${VAR}` in `env` is expanded by Gemini like by Claude Code."""
+    out = {}
+    for n, cfg in mcp.render(names)["mcpServers"].items():
+        if "url" in cfg:
+            out[n] = {"httpUrl": cfg["url"]}
+        else:
+            out[n] = dict(cfg)
+    return out
+
+
+def gemini_settings(names: list[str] | None = None) -> dict:
+    out: dict = {"context": {"fileName": ["AGENTS.md", "GEMINI.md"]}}
+    if names:
+        out["mcpServers"] = gemini_servers(names)
+    return out
 
 
 def _dump(d: dict) -> str:
@@ -88,7 +103,7 @@ def harness_files(harness: str, mcp_names: list[str]) -> dict[str, str]:
     if harness == "codex":
         return {".codex/config.toml": codex_config(mcp_names)}
     if harness == "gemini":
-        return {".gemini/settings.json": _dump(gemini_settings())}
+        return {".gemini/settings.json": _dump(gemini_settings(mcp_names))}
     return {}
 
 
@@ -97,7 +112,7 @@ def block(root: Path, cfg) -> str:
     text = (root / BASE).read_text().replace("\r\n", "\n").strip("\n")
     hs = cfg.agents.harnesses
     hook = [h for h in ("claude", "codex") if h in hs]
-    mcp_files = [f for h, f in (("claude", "`.mcp.json`"), ("codex", "`.codex/config.toml`")) if h in hs]
+    mcp_files = [f for h, f in (("claude", "`.mcp.json`"), ("codex", "`.codex/config.toml`"), ("gemini", "`.gemini/settings.json`")) if h in hs]
     notes = {
         "hook_note": (f"A session-start hook prints `./vibecad status --brief` for {' and '.join(hook)}; for any other agent run it first"
                       if hook else "This project's agents have no session-start hook, so run `./vibecad status --brief` first"),

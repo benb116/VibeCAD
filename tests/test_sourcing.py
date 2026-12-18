@@ -155,6 +155,22 @@ def test_mcp_render_and_template_file(tmp_path):
     assert toml["partuno"]["env_vars"] == ["DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET", "MOUSER_API_KEY"]  # names, never values
 
 
+def test_gemini_mcp_servers(tmp_path):
+    """Gemini CLI reads mcpServers from .gemini/settings.json: a streamable-HTTP server is `httpUrl` (its `url` is SSE), command servers
+    are as in .mcp.json, secrets stay ${VAR} references."""
+    from conftest import ANSWER_SETS, render
+    from vibecad import agents
+    servers = agents.gemini_settings(["pcbparts", "partuno"])["mcpServers"]
+    assert servers["pcbparts"] == {"httpUrl": mcp.render(["pcbparts"])["mcpServers"]["pcbparts"]["url"]}
+    assert servers["partuno"] == mcp.render(["partuno"])["mcpServers"]["partuno"]
+    assert servers["partuno"]["env"]["MOUSER_API_KEY"] == "${MOUSER_API_KEY}"
+    dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "agent_harnesses": ["gemini"]})
+    written = json.loads((dst / ".gemini/settings.json").read_text())
+    assert written["mcpServers"] == agents.gemini_servers(["pcbparts"])
+    assert written["context"]["fileName"][0] == "AGENTS.md"
+    assert "`.gemini/settings.json`" in (dst / "AGENTS.md").read_text()
+
+
 def test_library_import(tmp_path):
     (tmp_path / "src" / "electrical").mkdir(parents=True)
     calls = []
