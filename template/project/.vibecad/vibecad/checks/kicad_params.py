@@ -28,6 +28,7 @@ def check(root: Path, params: Table, tol: float = TOL_MM) -> list[Finding]:
     if pcb is None:
         return [Finding(NAME, "no src/electrical/*.kicad_pcb to check")]
     info = read_board(pcb)
+    rel = pcb.relative_to(root).as_posix()
     out: list[Finding] = []
     mech = boardsync.source(board) == "mechanical"
     # with "mechanical" the sync owns outline, holes and thickness: compare the whole outline, not just its size
@@ -35,7 +36,7 @@ def check(root: Path, params: Table, tol: float = TOL_MM) -> list[Finding]:
 
     def cmp(what, want, got):
         if want is not None and abs(want - got) > tol:
-            out.append(Finding(NAME, f"{what}: params say {want} mm, {pcb.name} has {got:.3f} mm"))
+            out.append(Finding(NAME, f"{what}: params say {want} mm, {pcb.name} has {got:.3f} mm", file=rel))
 
     if not mech:
         cmp("board.width_mm", board.get("width_mm"), info.width)
@@ -46,25 +47,25 @@ def check(root: Path, params: Table, tol: float = TOL_MM) -> list[Finding]:
     want_holes = None if mech else board.get("mount_holes_mm")
     if want_holes is not None:
         if len(want_holes) != len(info.holes):
-            out.append(Finding(NAME, f"board.mount_holes_mm lists {len(want_holes)} holes, board has {len(info.holes)}"))
+            out.append(Finding(NAME, f"board.mount_holes_mm lists {len(want_holes)} holes, board has {len(info.holes)}", file=rel))
         else:
             left = list(info.holes)
             for hx, hy in want_holes:
                 best = min(left, key=lambda h: (h.x - hx) ** 2 + (h.y - hy) ** 2, default=None)
                 if best is None or abs(best.x - hx) > tol or abs(best.y - hy) > tol:
-                    out.append(Finding(NAME, f"no mounting hole at ({hx}, {hy}) mm in {pcb.name}"))
+                    out.append(Finding(NAME, f"no mounting hole at ({hx}, {hy}) mm in {pcb.name}", file=rel))
                 else:
                     left.remove(best)
                     d = board.get("mount_hole_d_mm")
                     if d is not None and abs(best.d - d) > tol:
-                        out.append(Finding(NAME, f"mounting hole at ({hx}, {hy}): params say {d} mm drill, board has {best.d} mm"))
+                        out.append(Finding(NAME, f"mounting hole at ({hx}, {hy}): params say {d} mm drill, board has {best.d} mm", file=rel))
 
     tagged = {t.key: t for t in info.tagged}
     for name, conn in (p.get("connectors") or {}).items():
         key = f"connectors.{name}"
         fp = tagged.get(key)
         if fp is None:
-            out.append(Finding(NAME, f"{key}: no footprint with property ParamsKey = \"{key}\" in {pcb.name}"))
+            out.append(Finding(NAME, f"{key}: no footprint with property ParamsKey = \"{key}\" in {pcb.name}", file=rel))
             continue
         edge = conn.get("edge")
         if edge in ("top", "bottom") and "x_mm" in conn:

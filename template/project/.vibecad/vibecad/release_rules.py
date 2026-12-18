@@ -1,6 +1,6 @@
 """.github/release-rules.toml: stage-specific release rules the project adds to the built-in guarantees.
 
-The built-in rules (tag, branch, checks, fab, bom-upload, marking, stale-outputs, mpn, stock) are in
+The built-in rules (tag, branch, checks, requirements, fab, bom-upload, marking, stale-outputs, mpn, stock) are in
 .vibecad/vibecad/release.py and docs/change-and-release.md. This file is where the engineer decides how
 strict each stage is. Everything in it is optional; delete the file for the built-in rules only.
 
@@ -48,7 +48,8 @@ from .report import Finding
 from .sourcing import bom as bom_mod
 
 FILE = ".github/release-rules.toml"
-BUILTIN = ("tag", "branch", "checks", "fab", "bom-upload", "marking", "stale-outputs", "mpn", "stock")
+BUILTIN = ("tag", "branch", "checks", "fab", "bom-upload", "marking", "stale-outputs", "mpn", "stock", "requirements")
+DEFAULT_FROM = {"requirements": "evt"}  # built-ins that start later than the first stage unless [builtin.<id>] says otherwise
 SCOPABLE = tuple(r for r in BUILTIN if r not in ("tag", "branch"))  # a tag that is not a version has no stage
 STAGES = (*versions.STAGES, "release")
 LIFECYCLES = ("nrnd", "eol", "obsolete")
@@ -112,7 +113,7 @@ class RuleFile(_M):
 
 @dataclass
 class Loaded:
-    builtin: dict[str, str] = field(default_factory=dict)   # built-in id -> first stage it refuses
+    builtin: dict[str, str] = field(default_factory=lambda: dict(DEFAULT_FROM))   # built-in id -> first stage it refuses
     rules: list[Rule] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
 

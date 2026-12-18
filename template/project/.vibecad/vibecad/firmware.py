@@ -44,7 +44,7 @@ def run(root: Path, cfg: Config) -> list[Finding]:
         return _run_commands(root, cfg)
     pio = shutil.which("pio") or shutil.which("platformio") or next((str(p) for p in (Path(sys.prefix) / "bin" / "pio", Path(sys.prefix) / "Scripts" / "pio.exe") if p.exists()), None)
     if not pio:
-        return [Finding(NAME, "platformio not found. Run inside the dev container.")]
+        return [Finding(NAME, "platformio not found. Run `.vibecad/setup --add firmware` (`.vibecad/doctor` shows what is installed).")]
     fw = layout.firmware(root)
     has = lambda d: any(p.is_file() for p in (fw / d).rglob("*"))
     if not has("src"):

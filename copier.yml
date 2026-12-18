@@ -9,7 +9,7 @@ _envops:
 _min_copier_version: "9.4.0"
 _message_after_copy: |
   Project "[[ project_name ]]" created in [[ _copier_conf.dst_path ]].
-  Next: git init, commit, push, then open Claude Code and run /new-project.
+  Next: git init, commit, push, run .vibecad/setup, then open [% if 'claude' in agent_harnesses %]Claude Code[% else %]your coding agent ([[ agent_harnesses | join(', ') ]])[% endif %] and run the new-project skill ([% if 'claude' in agent_harnesses %]/new-project[% else %]ask it to follow .vibecad/skills/new-project/SKILL.md[% endif %]).
   Then do the one-time GitHub setup in README.md ("After generating"): Pages, Actions permissions, secrets.
   Every choice is a starting point: change it later in project.toml (see .vibecad/docs/update.md).
 

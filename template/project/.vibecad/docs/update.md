@@ -52,7 +52,7 @@ Copier regenerates the old template version and the new one from your recorded a
 ## Steps
 
 1. **Read the changelog** for the versions between yours and the target ([`changelog.md`](changelog.md) after the update, or upstream before it). Look for entries marked **action needed**.
-2. **Clean tree, new branch from up-to-date `main`:** `git switch -c template-update-<version>`.
+2. **Clean tree, new branch from up-to-date `main`:** `git switch -c template-update-<version>`. Run `./vibecad check template` too: it warns about files in `.vibecad/` you changed by hand (against the hashes in `.vibecad/manifest.json`), which the update would overwrite or conflict on.
 3. **Run it:** `copier update --skip-answered --trust --vcs-ref <tag>`. Your saved answers are kept and not asked again; Copier asks only the questions that are new or whose saved answer the new template no longer accepts. In a script or an agent session (no terminal) add `--defaults`: those few questions then take the template's default, and `python3 .vibecad/answers_diff.py` lists which. To set an answer yourself, add `-d question=value` (a new default for an old question is *not* applied: your saved answer wins). `--pretend` shows the plan without writing. See "Setup questions" below.
 4. **Resolve conflicts.** Files with `<<<<<<<` markers (`git status` shows `UU`). Rule of thumb:
    - Files that are yours (`project.toml`, `src/system.toml`, `docs/requirements.md`, decisions, KiCad, `src/mechanical/`, `src/firmware/`): keep your content, take any new keys or sections.

@@ -33,6 +33,7 @@ class Requirement:
     id: str
     text: str
     evidence: list[str]
+    line: int = 0               # in docs/requirements.md
 
 
 @dataclass
@@ -51,7 +52,7 @@ def parse(root: Path) -> list[Requirement]:
     if not f.exists():
         return []
     out = []
-    for line in f.read_text().splitlines():
+    for n, line in enumerate(f.read_text().splitlines(), 1):
         if not line.lstrip().startswith("|"):
             continue
         c = _cells(line)
@@ -60,7 +61,7 @@ def parse(root: Path) -> list[Requirement]:
         ev = [t.strip("` ").lower() if not t.strip("` ").lower().startswith("bench:") else t.strip("` ")
               for t in re.split(r"[,;]", c[2])]
         ev = [t for t in ev if t and t not in ("none", "-", "tbd")]
-        out.append(Requirement(c[0].strip("` *"), c[1], ev))
+        out.append(Requirement(c[0].strip("` *"), c[1], ev, n))
     return out
 
 
@@ -81,13 +82,13 @@ def lint(root: Path) -> list[Finding]:
     seen: set[str] = set()
     for r in reqs:
         if r.id in seen:
-            out.append(Finding(NAME, f"{r.id} appears twice in {FILE}"))
+            out.append(Finding(NAME, f"{r.id} appears twice in {FILE}", file=FILE, line=r.line))
         seen.add(r.id)
         for t in r.evidence:
             if p := token_problem(root, t):
-                out.append(Finding(NAME, f"{r.id}: {p}"))
+                out.append(Finding(NAME, f"{r.id}: {p}", file=FILE, line=r.line))
         if not r.evidence:
-            out.append(Finding(NAME, f"{r.id} has no verification yet (name a check, a budget or a bench note)", "warning"))
+            out.append(Finding(NAME, f"{r.id} has no verification yet (name a check, a budget or a bench note)", "warning", FILE, r.line))
     return out
 
 
@@ -127,6 +128,17 @@ def evaluate(root: Path, cfg: Config, run_check: Callable[[str], list[Finding]],
                   else "manual" if "manual" in sts else "pass")
         results.append(Result(r, status, [d for _, d in parts]))
     return results, budgets
+
+
+def to_json(results: list[Result], budgets: dict[str, budget_mod.Budget]) -> str:
+    """`./vibecad requirements --json`: one entry per requirement and budget, for an agent to read without parsing the table."""
+    import json
+
+    return json.dumps({
+        "requirements": [{"id": r.req.id, "text": r.req.text, "status": r.status, "evidence": r.req.evidence, "details": r.details,
+                          "file": FILE, "line": r.req.line} for r in results],
+        "budgets": {k: {"status": b.status, "unit": b.unit, "target": b.target, "total": b.total, "note": b.note} for k, b in budgets.items()},
+    }, indent=2)
 
 
 def markdown(results: list[Result], budgets: dict[str, budget_mod.Budget]) -> str:

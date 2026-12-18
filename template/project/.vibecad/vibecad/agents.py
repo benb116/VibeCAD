@@ -29,8 +29,10 @@ from .sourcing import mcp
 HARNESSES = ("claude", "codex", "gemini", "other")
 CANON = ".vibecad/skills"
 SKILL_DIRS = {"claude": ".claude/skills", "codex": ".agents/skills", "gemini": ".agents/skills", "other": ".agents/skills"}
-STATUS_CMD = 'python3 "$(git rev-parse --show-toplevel)/vibecad" status --brief 2>/dev/null || true'
-CLAUDE_STATUS_CMD = 'python3 "$CLAUDE_PROJECT_DIR/vibecad" status --brief 2>/dev/null || true'
+STATUS_CMD = 'python3 "$(git rev-parse --show-toplevel)/vibecad" status --brief || true'
+CLAUDE_GUARD_CMD = 'python3 "$CLAUDE_PROJECT_DIR/vibecad" guard'
+CLAUDE_EDIT_MATCHER = "Edit|Write|MultiEdit|NotebookEdit"
+CLAUDE_STATUS_CMD = 'python3 "$CLAUDE_PROJECT_DIR/vibecad" status --brief || true'
 MATCHER = "startup|resume|clear"
 CLAUDE_MD = "@AGENTS.md\n"
 BEGIN = "<!-- vibecad:begin -->"
@@ -44,8 +46,16 @@ LEGACY_BULLETS = ("- **Source**", "- **Generated**", "- **Template-owned**", "- 
 LEGACY_INTRO = "a mechatronic project (board, printed/machined parts, firmware) in one repo, built by CI."
 
 
+# What Claude Code may run without asking: the project's own entry point and its setup scripts. Nothing else.
+CLAUDE_ALLOW = ["Bash(./vibecad:*)", "Bash(python3 ./vibecad:*)", "Bash(python3 vibecad:*)", "Bash(.vibecad/setup:*)", "Bash(.vibecad/doctor:*)",
+                "Bash(python3 .vibecad/answers_diff.py:*)"]
+
+
 def claude_settings() -> dict:
-    return {"hooks": {"SessionStart": [{"matcher": MATCHER, "hooks": [{"type": "command", "command": CLAUDE_STATUS_CMD}]}]}}
+    return {"permissions": {"allow": CLAUDE_ALLOW}, "hooks": {
+        "SessionStart": [{"matcher": MATCHER, "hooks": [{"type": "command", "command": CLAUDE_STATUS_CMD}]}],
+        "PreToolUse": [{"matcher": CLAUDE_EDIT_MATCHER, "hooks": [{"type": "command", "command": CLAUDE_GUARD_CMD}]}],
+        "PostToolUse": [{"matcher": CLAUDE_EDIT_MATCHER, "hooks": [{"type": "command", "command": CLAUDE_GUARD_CMD + " --after"}]}]}}
 
 
 def codex_config(names: list[str]) -> str:
@@ -85,7 +95,17 @@ def harness_files(harness: str, mcp_names: list[str]) -> dict[str, str]:
 def block(root: Path, cfg) -> str:
     """The managed block, markers included, from `.vibecad/agents-base.md` and the project's own choices."""
     text = (root / BASE).read_text().replace("\r\n", "\n").strip("\n")
-    for key, val in {"distributors": ", ".join(cfg.sourcing.distributors), "print_service": cfg.sourcing.print_service,
+    hs = cfg.agents.harnesses
+    hook = [h for h in ("claude", "codex") if h in hs]
+    mcp_files = [f for h, f in (("claude", "`.mcp.json`"), ("codex", "`.codex/config.toml`")) if h in hs]
+    notes = {
+        "hook_note": (f"A session-start hook prints `./vibecad status --brief` for {' and '.join(hook)}; for any other agent run it first"
+                      if hook else "This project's agents have no session-start hook, so run `./vibecad status --brief` first"),
+        "mcp_note": " and ".join(mcp_files) if mcp_files else "not wired up for this project's agents",
+        "guard_note": (" Claude Code's `PreToolUse` hook (`./vibecad guard`) refuses Edit and Write on `.vibecad/`, `generated/` folders, the template's skill copies, "
+                       "`CLAUDE.md` and `.mcp.json`, and says which file to edit instead." if "claude" in hs else ""),
+    }
+    for key, val in {**notes, "distributors": ", ".join(cfg.sourcing.distributors), "print_service": cfg.sourcing.print_service,
                      "firmware_toolchain": cfg.firmware.toolchain, "harnesses": ", ".join(cfg.agents.harnesses)}.items():
         text = text.replace("{" + key + "}", val)
     return f"{BEGIN}\n{text}\n{END}"
@@ -237,14 +257,14 @@ def check(root: Path, cfg) -> list[Finding]:
     for rel, text in generated(cfg).items():
         f = root / rel
         if not f.exists() or f.read_text().replace("\r\n", "\n") != text:
-            out.append(Finding("agents", f"{rel} is out of step with its source ({fix})"))
+            out.append(Finding("agents", f"{rel} is out of step with its source ({fix})", file=rel))
     for t in skill_targets(cfg.agents.harnesses):
         for n in _skill_names(root):
             a = _skill_files(root / CANON / n)
             b = _skill_files(root / t / n) if (root / t / n).is_dir() else {}
             for k in sorted(set(a) | set(b)):
                 if a.get(k) != b.get(k):
-                    out.append(Finding("agents", f"{t}/{n}/{k} differs from {CANON}/{n}/{k}; the template owns the skills ({fix})"))
+                    out.append(Finding("agents", f"{t}/{n}/{k} differs from {CANON}/{n}/{k}; the template owns the skills ({fix})", file=f"{t}/{n}/{k}"))
     return out
 
 

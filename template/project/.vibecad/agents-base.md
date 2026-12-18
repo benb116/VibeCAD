@@ -7,11 +7,11 @@ A mechatronic project (board, printed/machined parts, firmware) in one repo, bui
 ### Rules that are easy to break
 
 1. **Edit only source.** Source is `src/` (`system.toml`, `electrical/*.kicad_*` and `lib/`, `mechanical/parts|assemblies/*.py`, `firmware/`) and `docs/`. Never hand-edit `src/*/generated/` (committed outputs, rebuilt by CI's bot) or `build/` (git-ignored).
-2. **`.vibecad/` is the template's.** Never edit it; `copier update --skip-answered --trust` replaces it and `python3 .vibecad/answers_diff.py` lists any answer it had to change. The skills and agent files (`CLAUDE.md`, `.claude/`, `.codex/`, `.gemini/`, `.agents/skills/`, `.mcp.json`) are generated: run `./vibecad agents` after changing `[agents]` or `sourcing.mcp`.
+2. **`.vibecad/` is the template's.** Never edit it (`./vibecad check template` warns about a hand-patched copy); `copier update --skip-answered --trust` replaces it and `python3 .vibecad/answers_diff.py` lists any answer it had to change. The skills and agent files (`CLAUDE.md`, `.claude/`, `.codex/`, `.gemini/`, `.agents/skills/`, `.mcp.json`) are generated: run `./vibecad agents` after changing `[agents]` or `sourcing.mcp`.{guard_note}
 3. **Shared numbers live in `src/system.toml`**, with units in the key names. Parts `import params`, firmware gets `params.h`, and `./vibecad check kicad-params` compares the KiCad board with it. The KiCad files stay the source for the board itself.
 4. **Decisions are append-only.** One file each in `docs/decisions/`; never silently change an accepted one, supersede it (skill `decision-record`). Requirements R1..Rn in `docs/requirements.md` each name their evidence (a check, `budget:mass|cost`, `bench:<note>`, `manual`); `./vibecad requirements` reports each.
 5. **Parts** (`src/mechanical/parts/<name>.py`) have a docstring design-intent note, a `build()` returning a build123d shape, and named features (`lid.snap_rib`) named in the note and returned by `features()`.
-6. **Never invent a part number.** Electronic and mechanical parts (screws, magnets, bearings, stock) come from `sourcing.distributors` through the `part-selection` skill; bought mechanical hardware is recorded next to its STEP file in `src/mechanical/purchased/`.
+6. **Never invent a part number.** Electronic and mechanical parts (screws, magnets, bearings, stock) come from `sourcing.distributors` through the `part-selection` skill; bought mechanical hardware is recorded next to its STEP file in `src/mechanical/purchased/`. Supplier MCP servers: {mcp_note} (see `docs/vendors/sourcing.md`).
 7. **New ERC/DRC findings fail CI.** Accept one only in `src/electrical/checks.toml` with a reason (same file for `solderability.accepted`).
 8. **Design to the `[workshop]`** in `project.toml` (its tools and what it can hand-solder) and to `[project] description` (what the engineer wants to build).
 9. **Follow `[workflow]` in `project.toml`**: `autonomy` says how self-directed to be, `commits` when to commit (default `ask`: do not commit unless told, never push to `main` or merge unasked). Every change is a PR to `main`.
@@ -19,7 +19,7 @@ A mechatronic project (board, printed/machined parts, firmware) in one repo, bui
 
 ### What to run
 
-Run `./vibecad status --brief` first where no session-start hook prints it (`python3 vibecad ...` on Windows). Run `./vibecad check` before committing; CI only calls `./vibecad` commands, so anything it does you can do locally.
+{hook_note} (`python3 vibecad ...` on Windows). `./vibecad --help` lists every command and `./vibecad check --list` every check; `check --json`, `requirements --json` and `status --json` print machine-readable results. Run `./vibecad check` before committing; CI only calls `./vibecad` commands, so anything it does you can do locally.
 
 | You changed or want | Run |
 |---|---|
@@ -33,8 +33,9 @@ Run `./vibecad status --brief` first where no session-start hook prints it (`pyt
 | a project-specific check | a script plus a `checks.project` table in `project.toml` (`name`, `run`, optional `inputs`, `description`); it runs from the project root with the tooling's `python` and `VIBECAD_ROOT` set, exits non-zero to fail, and `docs/requirements.md` can cite its name |
 | a stock, price or lifecycle check | `./vibecad bom-refresh`; `./vibecad part-import C<LCSC#>` brings in a symbol, footprint and 3D model |
 | an indicative quote | `./vibecad quote [--for <profile>] [--qty N]` (never orders anything); logging: `./vibecad orders` |
-| a board added to a project without one | `./vibecad add-board` |
-| fab rules | `./vibecad rules` (from `.vibecad/capabilities/*.toml`) |
+| a board, fab rules | `./vibecad add-board` (a project without a board), `./vibecad board-sync`, `./vibecad rules` (from `.vibecad/capabilities/*.toml`) |
+| a part to buy | `./vibecad part-search`; `./vibecad fab` builds the order packages; `./vibecad release-next` suggests the next tag |
+| a live preview | `./vibecad watch`, `./vibecad viewer`, `./vibecad serve` |
 
 Packages beyond the tooling's go in `src/requirements.txt`; `.vibecad/setup` installs them. A release is a version tag (`v1.0.0-proto.2`, stages proto < evt < dvt < pvt < release).
 
