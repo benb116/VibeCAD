@@ -33,3 +33,10 @@ def test_find_root(tmp_path):
     sub = tmp_path / "a" / "b"
     sub.mkdir(parents=True)
     assert config.find_root(sub) == tmp_path.resolve()
+
+
+@pytest.mark.parametrize("backend", ["freecad", "hybrid"])
+def test_planned_backend_is_rejected_not_ignored(tmp_path, backend):
+    with pytest.raises(config.ConfigError) as e:
+        config.load(write(tmp_path, f'[project]\nname="x"\n[mechanical]\nbackend="{backend}"\n'))
+    assert "planned, not built" in str(e.value) and "build123d" in str(e.value)

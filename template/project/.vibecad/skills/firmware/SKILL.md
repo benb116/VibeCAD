@@ -5,7 +5,7 @@ description: Write or change firmware (PlatformIO or avr-gcc MCUs or a Linux sin
 
 # Firmware
 
-Hardware-independent logic goes in modules that build for the `native` env and are host-tested (`pio test -e native`); only a thin layer touches the hardware. Pins, timing and geometry come from `src/system.toml`, never from numbers typed into source.
+Hardware-independent logic goes in modules that build for the `native` env and are host-tested (the `test` command below; `pio test -e native` for PlatformIO); only a thin layer touches the hardware. Pins, timing and geometry come from `src/system.toml`, never from numbers typed into source.
 
 ## Toolchains: a contract, not a list of supported tools
 
@@ -25,7 +25,7 @@ The template cannot support every firmware tool, so it defines what it needs and
 2. **`[pins]` in `src/system.toml`**: `status_led = "GPIO5"`. The key is the net name in any case (a `PIN_` prefix on the net is fine); the value is the pin name exactly as the symbol shows it, and a valid C identifier.
 3. **Firmware** uses `PIN_STATUS_LED` from the generated `params.h` (`./vibecad firmware`). Do not redefine it or use a bare number.
 
-`./vibecad check pins` compares all three: a `[pins]` entry with no net, a net that lands on a different pin, two signals on one pin, a `PIN_X` in the sources that is not in `[pins]`, an entry no source uses (warning), and a stale `build/firmware/params.h`. It reads the schematic through `kicad-cli sch export netlist` (dev container). Without KiCad it falls back to the pad nets in the `.kicad_pcb` and says so; a pad function (`pinfunction`) is only present once the board was updated from the schematic.
+`./vibecad check pins` compares all three: a `[pins]` entry with no net, a net that lands on a different pin, two signals on one pin, a `PIN_X` in the sources that is not in `[pins]`, an entry no source uses (warning), and a stale `build/firmware/params.h`. It reads the schematic through `kicad-cli sch export netlist` (`.vibecad/setup --add kicad`). Without KiCad it falls back to the pad nets in the `.kicad_pcb` and says so; a pad function (`pinfunction`) is only present once the board was updated from the schematic.
 
 **Change a pin** in the same change everywhere: schematic (then update the board from it), `[pins]`, firmware. Run `./vibecad check pins kicad-params`. Pin choice has its own limits (boot-strapping pins, ADC2 with Wi-Fi on ESP32, input-only pins, 3.3 V logic, which GPIOs a Pi uses for I2C, UART or the HAT ID EEPROM): read the datasheet and write the reason in a decision record when it is not obvious.
 

@@ -18,4 +18,12 @@ A release is a tag on a cohesive build (the whole system or a whole subsystem yo
 6. Verify the release: assets are `<project>-<tag>-*` (fab zips, BOM uploads, stock snapshot, STEP and print files, firmware, changelog); the notes list the decisions and PRs since the previous tag in stage order, and any waivers. Open each fab package's `MANIFEST.json` and confirm the commit.
 7. Order notes (the `fab-handoff` skill has the full procedure): `./vibecad quote --for <package> --qty <N>` prints the order details, files and checklist; for each fab package, what to upload where (`upload` line in its MANIFEST.json), the quantity and options the engineer chose, and any warnings the build printed. Claude does not buy: the engineer uploads and orders. When the engineer says they ordered, add a row to `docs/orders/index.csv` (with `release` set to the tag) and save what was ordered as its own file in `docs/orders/` (a fab package's BOM upload works as is).
 
+The built-in rule ids, and what a decision can do with each (this table is the one place that says):
+
+| Rule | Waivable (`waives:`) | Scopable (`[builtin.<id>] from = "<stage>"`) |
+| --- | --- | --- |
+| `tag`, `branch` | yes | no (a tag that is not a version has no stage) |
+| `checks`, `fab`, `bom-upload`, `marking`, `stale-outputs`, `mpn`, `stock` | yes | yes |
+| a project rule from `.github/release-rules.toml` | yes, by its `id` | its own `from` |
+
 Stage-specific rules are the project's own, in `.github/release-rules.toml` (the template ships defaults: no NRND/EOL parts from `dvt`, stock margin from `pvt`). Read it before proposing a stage, since it says what that stage will refuse. Change it only when the engineer asks, in a PR with a decision explaining why; `./vibecad check release-rules` validates it. A rule defined there is waived like a built-in one (`waives: [<rule id>]`).

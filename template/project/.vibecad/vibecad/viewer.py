@@ -11,7 +11,7 @@ The viewer is view-only for now: orbit, hide and select parts, section (with fil
 feature (`features()` in a part file, see the mechanical-design skill). The Board and
 Schematic tabs show the KiCad files with KiCanvas (vendored, MIT), so nothing is fetched from a
 third party. Comments that
-become a GitHub review are the next step (docs/tooling-plan.md, step 21).
+become a GitHub review are the next step (docs/roadmap.md, anchored comments).
 """
 from __future__ import annotations
 

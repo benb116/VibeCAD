@@ -67,7 +67,7 @@ def build(pcb: Path, out_dir: Path, name: str = "ibom") -> list[Finding]:
                               "no interactive BOM written", "warning")]
     py = find_python()
     if py is None:
-        return [Finding(NAME, "no Python with KiCad's pcbnew module found (dev container has one; or set IBOM_PYTHON); "
+        return [Finding(NAME, "no Python with KiCad's pcbnew module found (installing KiCad with `.vibecad/setup --add kicad` gives one; or set IBOM_PYTHON); "
                               "no interactive BOM written", "warning")]
     out_dir.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "INTERACTIVE_HTML_BOM_NO_DISPLAY": "1",

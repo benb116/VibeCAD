@@ -10,7 +10,7 @@ commits = "ask"                 # ask (never commit unless told) | checkpoints (
 harnesses = [[ agent_harnesses | tojson ]]    # claude | codex | gemini | other: only these agents' files are generated (`./vibecad agents`)
 
 [mechanical]
-backend = "build123d"           # build123d (default) | freecad | hybrid
+backend = "build123d"           # the only backend built today (FreeCAD is planned, not built)
 
 [electrical]
 tool = "none"                   # none until the design needs a custom board: `./vibecad add-board` adds src/electrical/ and sets kicad
