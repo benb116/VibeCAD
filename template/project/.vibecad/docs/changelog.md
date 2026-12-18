@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- CI: the Build workflow now runs the full `./vibecad check` (every built-in check and every `[[checks.project]]`) on every run, after the documentation outputs are regenerated and before the bot step. Before, it ran only `check decisions kicad-params` and a bare `check` only when the bot pushed a commit, so on a PR whose outputs were already fresh, on pushes to `main` and on fork PRs checks such as `bom`, `features`, `budget`, `solderability`, `board-rules`, `printability` and project checks never ran while `checks` stayed green. The bot commit is now re-checked for `stale-outputs` only. **Action needed**: none; `copier update` brings the workflow. Expect checks that were silently skipped to start failing if they were already broken.
+
 ## v0.3.4
 
 - Fab: distributor BOM packages (`mcmaster-bom`, `amazon-bom`, ...) now include bought mechanical hardware listed in `src/mechanical/purchased/hardware.toml` (`[[part]]` with `distributor`, `part_number`, `qty`, `description`, optional `mpn` and `price_usd`), and are no longer skipped when the project has no board but has hardware for that distributor. The cost budget adds `price_usd` x `qty` of each part. The `part-selection` skill writes the file. **Action needed**: none; to get hardware into the order lists, add the file. (Issue #25.)
