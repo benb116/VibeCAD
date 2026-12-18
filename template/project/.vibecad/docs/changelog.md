@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Skill `new-project`: step 10 no longer says to redraw the board outline in KiCad; with the default `outline_source = "mechanical"` it says to run `./vibecad board-sync`. **Action needed**: none.
+
 ## v0.3.4
 
 - Fab: distributor BOM packages (`mcmaster-bom`, `amazon-bom`, ...) now include bought mechanical hardware listed in `src/mechanical/purchased/hardware.toml` (`[[part]]` with `distributor`, `part_number`, `qty`, `description`, optional `mpn` and `price_usd`), and are no longer skipped when the project has no board but has hardware for that distributor. The cost budget adds `price_usd` x `qty` of each part. The `part-selection` skill writes the file. **Action needed**: none; to get hardware into the order lists, add the file. (Issue #25.)
