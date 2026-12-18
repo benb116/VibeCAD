@@ -137,3 +137,21 @@ def test_check_template_ignores_line_endings(proj):
     f = proj / ".vibecad/vibecad/report.py"
     f.write_bytes(f.read_bytes().replace(b"\n", b"\r\n"))
     assert sh(proj, "check", "template").stdout.strip() == ""
+
+
+# ---------------------------------------------------------------- 4.3 discoverable CLI
+
+def test_every_command_has_a_help_line_and_the_light_ones_are_listed():
+    from vibecad import build
+    ap = build.build_parser()
+    sub = next(a for a in ap._actions if a.choices and a.dest == "cmd")
+    helped = {a.dest: a.help for a in sub._choices_actions}
+    assert set(helped) == set(sub.choices), f"no help= for {sorted(set(sub.choices) - set(helped))}"
+    assert all(h and len(h) > 10 for h in helped.values())
+    for light in ("setup", "ci-env", "release-next", "publish-preview", "cleanup-preview", "guard"):
+        assert light in helped
+
+
+def test_help_lists_the_light_commands(proj):
+    r = sh(proj, "--help")
+    assert r.returncode == 0 and "release-next" in r.stdout and "publish-preview" in r.stdout
