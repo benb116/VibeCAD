@@ -55,7 +55,13 @@ def view_dir(view: str) -> np.ndarray:
 
 def mesh(shape) -> tuple[np.ndarray, np.ndarray]:
     """(vertices Nx3, triangles Mx3) of a build123d shape; empty arrays for an empty shape."""
-    verts, tris = shape.tessellate(0.1, 0.3)
+    # One explicit tolerance whatever the shape's history: tessellate() reuses a finer mesh left by an STL
+    # export on a fresh build, but a shape read back from the STEP cache has none and would get a coarse one.
+    from OCP.BRepTools import BRepTools
+
+    BRepTools.Clean_s(shape.wrapped)
+    size = shape.bounding_box().diagonal
+    verts, tris = shape.tessellate(min(0.1, max(0.005, size / 2000)), 0.1)
     if not len(tris):
         return np.zeros((0, 3)), np.zeros((0, 3), dtype=int)
     return np.array([(p.X, p.Y, p.Z) for p in verts]), np.array(tris)
