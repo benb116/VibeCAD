@@ -63,6 +63,9 @@ def render(dst: Path, data: dict) -> Path:
         pristine = Path(tempfile.mkdtemp(prefix="vibecad-render-")) / "p"
         run_copy(str(REPO), str(pristine), data=data, defaults=True, unsafe=True,
                  vcs_ref="HEAD", quiet=True)
+        # the real manifest is generated into the tagged release commit only (.github/workflows/release.yml)
+        from vibecad import templatecheck
+        templatecheck.write(pristine / ".vibecad")
         if add_board:
             cmd = [sys.executable, "./vibecad", "add-board"] + (["--house", add_board] if isinstance(add_board, str) else [])
             subprocess.run(cmd, cwd=pristine, check=True, capture_output=True)

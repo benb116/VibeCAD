@@ -1,7 +1,7 @@
 # Cut a template release from the Actions tab: Run workflow, pick patch, minor or major (default patch)
 # to bump the latest vX.Y.Z tag, or type a version like 0.2.0 to use that instead (see tools/release_version.py).
 # Compiles changelog.d/ fragments (and any old "Unreleased" lines) in the template changelog under the new version, commits that to main,
-# tags the commit vX.Y.Z and creates a GitHub Release with those notes.
+# tags a commit that also holds the generated .vibecad/manifest.json (vX.Y.Z) and creates a GitHub Release with those notes.
 # If main is protected, allow github-actions to push, or run this with a PAT in secrets.RELEASE_TOKEN.
 name: Release
 on:
@@ -62,7 +62,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A changelog.d template/project/.vibecad/docs/changelog.md
           git commit -m "Release v$VERSION"
+          git push origin HEAD:main
+          # The manifest (hashes of .vibecad/, read by `./vibecad check template`) must match the tagged files, changelog included,
+          # so it is generated here and committed only under the tag: main never carries it, so no PR can conflict on it.
+          python3 tools/vibecad_manifest.py
+          git add -f template/project/.vibecad/manifest.json
+          git commit -m "Manifest for v$VERSION (tagged commit only)"
           git tag -a "v$VERSION" -m "VibeCAD template v$VERSION"
-          git push origin HEAD:main "v$VERSION"
+          git push origin "v$VERSION"
           flags=(); [ "$PRE" = "true" ] && flags+=(--prerelease)
           gh release create "v$VERSION" --title "v$VERSION" --notes-file /tmp/notes.md --verify-tag "${flags[@]}"
