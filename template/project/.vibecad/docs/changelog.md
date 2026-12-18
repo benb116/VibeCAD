@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Template tests only (`tests/test_docs_commands.py`): every `./vibecad <command>` and `./vibecad check <name>` in a skill, a template doc or the generated `AGENTS.md` must exist, and the `AGENTS.md` command list must cover the CLI. Nothing changes for projects.
+
 - Config: `[mechanical] backend = "freecad"` or `"hybrid"` is now rejected with "planned, not built" instead of being accepted and ignored (only build123d ever built parts). **Action needed**: a project that set either value must set `backend = "build123d"` (it was building with build123d anyway), or `./vibecad` stops with that message after the update.
 
 - Template repo docs only (no change for projects): `docs/tooling-plan.md`, a log with stale statuses, is now `docs/history.md` (marked as a log), and what is still open is in the new `docs/roadmap.md`, which `AGENTS.md` points to.
