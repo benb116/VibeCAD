@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import agents, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, mechanical, orders, outputs, projectchecks, quote, release, release_rules, requirements, review, solderability, templatecheck
+from . import agents, checkinfo, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, mechanical, orders, outputs, projectchecks, quote, release, release_rules, requirements, review, solderability, templatecheck
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
@@ -19,6 +19,17 @@ CHECKS = config.BUILTIN_CHECKS
 def all_checks(root: Path, cfg, files: list[str] | None = None) -> list[str]:
     """Every built-in check, then the project's own (`[[checks.project]]`); `files` (CI with a base) drops project checks whose inputs did not change."""
     return [*CHECKS, *(c.name for c in cfg.checks.project if projectchecks.affected(c, files))]
+
+
+def list_checks(cfg) -> str:
+    """`./vibecad check --list`: every name `check` takes, with what it does and whether it is in the default set."""
+    rows = [(n, checkinfo.INFO.get(n, ""), "default") for n in CHECKS]
+    rows += [(n, d, "opt-in") for n, d in checkinfo.EXTRA.items()]
+    rows += [(c.name, c.description or c.run, "project") for c in cfg.checks.project]
+    w = max(len(n) for n, _, _ in rows)
+    out = [f"{n.ljust(w)}  [{kind}] {desc}" for n, desc, kind in rows]
+    out += ["", "./vibecad check            runs the default and project checks; ./vibecad check NAME... runs only those named"]
+    return "\n".join(out) + "\n"
 
 
 def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
@@ -64,7 +75,7 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
         elif n in projectchecks.names(root):
             findings += projectchecks.run(root, config.load(root), n)
         else:
-            raise SystemExit(f"unknown check {n!r}; known: {', '.join((*CHECKS, 'fit', *projectchecks.names(root)))}")
+            raise SystemExit(f"unknown check {n!r}; known: {', '.join((*CHECKS, 'fit', *projectchecks.names(root)))} (`./vibecad check --list` says what each does; `fit` runs only when named)")
     return findings
 
 
@@ -226,7 +237,8 @@ def build_parser() -> argparse.ArgumentParser:
     q0.add_argument("--qty", type=int, help="units to order (default: [quote] quantity, else [sourcing] build_quantity)")
     q0.add_argument("--rebuild", action="store_true", help="always rebuild the fab packages (default: reuse ones built from this commit with nothing uncommitted)")
     c = sub.add_parser("check", help="run checks: all of them, or those named; `check --list` shows each one and what it does")
-    c.add_argument("names", nargs="*")
+    c.add_argument("names", nargs="*", help="checks to run (default: every built-in check and the project's own)")
+    c.add_argument("--list", action="store_true", help="list the checks with a line on what each does, and exit")
     sub.add_parser("all", help="everything: electrical, docs (forced), firmware and every check")
     ci = sub.add_parser("ci", help="everything the Build workflow runs, locally: checks, the builds that changed, outputs, all checks")
     ci.add_argument("--base", help="git ref to compare against (e.g. origin/main): rebuild only what changed since; default: everything")
@@ -369,6 +381,9 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd in ("mcp", "agents"):
             print("wrote: " + (", ".join(agents.sync(root, cfg)) or "nothing to change"))
         elif a.cmd == "check":
+            if a.list:
+                print(list_checks(cfg), end="")
+                return 0
             findings = run_checks(root, a.names or all_checks(root, cfg))
         elif a.cmd == "changes":
             for k, v in changes.run(root, a.base, a.all).items():

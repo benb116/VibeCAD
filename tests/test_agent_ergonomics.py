@@ -155,3 +155,20 @@ def test_every_command_has_a_help_line_and_the_light_ones_are_listed():
 def test_help_lists_the_light_commands(proj):
     r = sh(proj, "--help")
     assert r.returncode == 0 and "release-next" in r.stdout and "publish-preview" in r.stdout
+
+
+def test_every_builtin_check_has_a_description():
+    from vibecad import checkinfo, config
+    assert set(checkinfo.INFO) == set(config.BUILTIN_CHECKS)
+    assert all(len(d) > 15 for d in checkinfo.INFO.values())
+
+
+def test_check_list_names_every_check_and_the_projects_own(proj):
+    from vibecad import config
+    toml = proj / "project.toml"
+    toml.write_text(toml.read_text() + '\n[[checks.project]]\nname = "topple"\nrun = "true"\ndescription = "Lands on a face"\n')
+    r = sh(proj, "check", "--list")
+    assert r.returncode == 0, r.stderr
+    for name in (*config.BUILTIN_CHECKS, "fit", "topple"):
+        assert any(line.startswith(name + " ") for line in r.stdout.splitlines()), name
+    assert "[opt-in] mating parts" in r.stdout and "[project] Lands on a face" in r.stdout
