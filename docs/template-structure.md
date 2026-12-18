@@ -65,7 +65,7 @@ Three kinds of folder, so it is always clear what to edit: **`src/` is the desig
 ```
 my-widget/
   README.md                 what it is, status table, where things are, links
-  AGENTS.md                 short: where things live, source vs generated, commands, easy-to-break constraints (any agent)
+  AGENTS.md                 managed block (from .vibecad/agents-base.md: easy-to-break rules, what to run, skills) + the project's own rules (any agent)
   project.toml              tool, vendor, workshop and agent choices (above)
   vibecad                   the one command: ./vibecad {check|ci|status|mechanical|electrical|firmware|docs|fab|release|...}
 

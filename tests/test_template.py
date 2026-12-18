@@ -195,7 +195,7 @@ def test_part_selection_covers_mechanical_parts_and_is_reachable(tmp_path):
         assert "`part-selection` skill" in mech, root
         assert "part-selection" in (dst / root / "trade-study/SKILL.md").read_text(), root
     agents_md = (dst / "AGENTS.md").read_text()
-    assert "part-selection" in agents_md and "mechanical" in agents_md.split("part-selection")[0].split("**Sourcing**")[-1]
+    assert "`part-selection` skill" in agents_md and "screws, magnets, bearings" in agents_md
     assert "part-selection" in (dst / "src/mechanical/README.md").read_text()
 
 
@@ -534,3 +534,65 @@ def test_update_converts_orders_toml_to_index_csv(tmp_path):
     assert not (proj / "docs/orders.toml").exists() and not (proj / ".vibecad-update-keep").exists()
     r = sh(proj, "orders")
     assert r.returncode == 0 and "O1" in r.stdout and "$18.40" in r.stdout, r.stdout + r.stderr
+
+
+def test_agents_md_block_is_managed_and_project_text_survives(tmp_path):
+    from vibecad import agents
+
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    cfg = config.load(dst)
+    text = (dst / "AGENTS.md").read_text()
+    assert text.count(agents.BEGIN) == 1 and text.count(agents.END) == 1 and "## Project rules" in text
+    assert "{distributors}" not in text and "[[" not in text
+    assert agents.check(dst, cfg) == []
+    # every template skill is named in the block
+    for n in agents._skill_names(dst):
+        assert f"`{n}`" in text, n
+    # the project's own text outside the markers is untouched by regeneration and by a template change to the block
+    (dst / "AGENTS.md").write_text(text.replace("## Project rules", "## Project rules\n\n- Keep the weight under 5 g.", 1))
+    (dst / ".vibecad/agents-base.md").write_text((dst / ".vibecad/agents-base.md").read_text() + "\nNew template rule.\n")
+    assert any("out of step" in f.message for f in agents.check(dst, cfg))
+    assert sh(dst, "agents").returncode == 0
+    new = (dst / "AGENTS.md").read_text()
+    assert "New template rule." in new and "- Keep the weight under 5 g." in new
+    assert agents.check(dst, cfg) == []
+    # a hand edit inside the block fails the check; a damaged marker stops the writer without touching the file
+    (dst / "AGENTS.md").write_text(new.replace("New template rule.", "My own rule."))
+    assert any("edited by hand" in f.message for f in agents.check(dst, cfg))
+    broken = new.replace(agents.END, "")
+    (dst / "AGENTS.md").write_text(broken)
+    r = sh(dst, "agents")
+    assert r.returncode == 1 and "exactly one" in r.stdout and (dst / "AGENTS.md").read_text() == broken
+
+
+def test_agents_md_from_before_the_block_is_migrated(tmp_path):
+    """A project from v0.3.x: the template's bullets are replaced by the block; its own lines and bullets stay."""
+    from vibecad import agents
+
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    cfg = config.load(dst)
+    legacy = """# AGENTS.md
+
+Widget: a mechatronic project (board, printed/machined parts, firmware) in one repo, built by CI.
+
+- **Source** (edit these): `src/` and `docs/`.
+- **Generated** (never hand-edit): `build/`.
+- **Commands**: `./vibecad {electrical|mechanical}`
+- Choices: `project.toml` (digikey, jlcpcb).
+- **Template docs** are in `.vibecad/docs/`.
+
+## Widget
+
+- Keep the lid symmetric.
+"""
+    (dst / "AGENTS.md").write_text(legacy)
+    assert agents.check(dst, cfg)
+    assert sh(dst, "agents").returncode == 0
+    new = (dst / "AGENTS.md").read_text()
+    assert agents.check(dst, cfg) == [] and new.count(agents.BEGIN) == 1
+    assert "- **Source**" not in new and "built by CI.\n\n- **" not in new
+    assert new.index(agents.BEGIN) < new.index("## Widget") and "- Keep the lid symmetric." in new
+    # with neither markers nor old bullets there is nothing to anchor on: say so, change nothing
+    (dst / "AGENTS.md").write_text("# AGENTS.md\n\nJust mine.\n")
+    r = sh(dst, "agents")
+    assert r.returncode == 1 and agents.BEGIN in r.stdout and (dst / "AGENTS.md").read_text() == "# AGENTS.md\n\nJust mine.\n"

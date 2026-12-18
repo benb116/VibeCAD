@@ -336,7 +336,11 @@ def main(argv: list[str] | None = None) -> int:
             print(orders.table(root, cfg))
             findings = orders.check(root)
         elif a.cmd in ("mcp", "agents"):
-            print("wrote: " + (", ".join(agents.sync(root, cfg)) or "nothing to change"))
+            try:
+                print("wrote: " + (", ".join(agents.sync(root, cfg)) or "nothing to change"))
+            except ValueError as ex:
+                print(ex)
+                return 1
         elif a.cmd == "check":
             findings = run_checks(root, a.names or all_checks(root, cfg))
         elif a.cmd == "changes":

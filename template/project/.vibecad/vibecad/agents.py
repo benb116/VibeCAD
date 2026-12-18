@@ -1,7 +1,8 @@
 """Agent-specific files for the harnesses the engineer chose (`[agents] harnesses` in project.toml).
 
-Canonical (edit these): `AGENTS.md`, `.vibecad/skills/<name>/SKILL.md` (the template's skills), `project.toml`
-(`sourcing.mcp`, `agents.harnesses`). Everything below is generated from them and only for the chosen harnesses,
+Canonical (edit these): `AGENTS.md` outside its managed block, `.vibecad/skills/<name>/SKILL.md` (the template's skills),
+`project.toml` (`sourcing.mcp`, `agents.harnesses`). The block between `<!-- vibecad:begin -->` and `<!-- vibecad:end -->` in
+`AGENTS.md` is the template's: it is generated from `.vibecad/agents-base.md`, and the rest of the file is the project's. Everything below is generated from them and only for the chosen harnesses,
 so the repo holds no folders for agents nobody uses:
 
 | harness  | instructions            | skills (copied from .vibecad/skills) | MCP servers          | session-start status |
@@ -18,6 +19,7 @@ Only the template's own skill folders are managed; a skill you add yourself next
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -31,6 +33,15 @@ STATUS_CMD = 'python3 "$(git rev-parse --show-toplevel)/vibecad" status --brief 
 CLAUDE_STATUS_CMD = 'python3 "$CLAUDE_PROJECT_DIR/vibecad" status --brief 2>/dev/null || true'
 MATCHER = "startup|resume|clear"
 CLAUDE_MD = "@AGENTS.md\n"
+BEGIN = "<!-- vibecad:begin -->"
+END = "<!-- vibecad:end -->"
+BASE = ".vibecad/agents-base.md"
+# Bullets of the AGENTS.md that templates before v0.4.0 wrote in full (they start the line, so a project's own bullets are never matched).
+LEGACY_BULLETS = ("- **Source**", "- **Generated**", "- **Template-owned**", "- **Shared parameters**", "- **Decisions**", "- **Project checks**",
+                  "- **Parts**", "- **Commands**", "- **Quotes**", "- **Change and release**", "- **Sourcing**", "- **ERC/DRC**", "- **Hand soldering**",
+                  "- Choices:", "- How the system fits together", "- **Working agreement**", "- **Orders and costs**", "- **next-steps.md**",
+                  "- **Agent files**", "- **Template docs**", "- A custom board is added")
+LEGACY_INTRO = "a mechatronic project (board, printed/machined parts, firmware) in one repo, built by CI."
 
 
 def claude_settings() -> dict:
@@ -71,6 +82,85 @@ def harness_files(harness: str, mcp_names: list[str]) -> dict[str, str]:
     return {}
 
 
+def block(root: Path, cfg) -> str:
+    """The managed block, markers included, from `.vibecad/agents-base.md` and the project's own choices."""
+    text = (root / BASE).read_text().replace("\r\n", "\n").strip("\n")
+    for key, val in {"distributors": ", ".join(cfg.sourcing.distributors), "print_service": cfg.sourcing.print_service,
+                     "firmware_toolchain": cfg.firmware.toolchain, "harnesses": ", ".join(cfg.agents.harnesses)}.items():
+        text = text.replace("{" + key + "}", val)
+    return f"{BEGIN}\n{text}\n{END}"
+
+
+def _span(text: str) -> tuple[int, int] | None:
+    """Offsets of the managed block (begin marker to end of end marker), None when there is none; ValueError when the markers are damaged."""
+    nb, ne = text.count(BEGIN), text.count(END)
+    if nb == 0 and ne == 0:
+        return None
+    a, b = text.find(BEGIN), text.find(END)
+    if nb != 1 or ne != 1 or b < a:
+        raise ValueError(f"AGENTS.md must hold exactly one `{BEGIN}` followed by one `{END}`")
+    return a, b + len(END)
+
+
+def migrate_legacy(text: str, new_block: str) -> str | None:
+    """An AGENTS.md written before the managed block: drop the template's bullets, keep everything else, put the block where the first
+    bullet was. None when none of the template's bullets are there (nothing to anchor the block on)."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    out, placed = [], False
+    for ln in lines:
+        if ln.startswith(LEGACY_BULLETS):
+            if not placed:
+                out.append(new_block)
+                placed = True
+            continue
+        if ln.split(": ", 1)[-1] == LEGACY_INTRO:
+            continue
+        out.append(ln)
+    if not placed:
+        return None
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).rstrip("\n") + "\n"
+
+
+def sync_agents_md(root: Path, cfg) -> str | None:
+    """Rewrite the managed block of AGENTS.md. Returns what was done, None for no change; ValueError says why it cannot."""
+    f = root / "AGENTS.md"
+    new = block(root, cfg)
+    if not f.exists():
+        f.write_text(f"# AGENTS.md\n\n{new}\n", newline="\n")
+        return "AGENTS.md"
+    text = f.read_text().replace("\r\n", "\n")
+    span = _span(text)
+    if span is None:
+        out = migrate_legacy(text, new)
+        if out is None:
+            raise ValueError(f"AGENTS.md has no `{BEGIN}` ... `{END}` block and none of the template's old bullets to replace; "
+                             f"add the two marker lines where the template's guidance should go, then run `./vibecad agents`")
+        f.write_text(out, newline="\n")
+        return "AGENTS.md (moved the template's bullets into the managed block; review the rest)"
+    out = text[:span[0]] + new + text[span[1]:]
+    if out == text:
+        return None
+    f.write_text(out, newline="\n")
+    return "AGENTS.md"
+
+
+def check_agents_md(root: Path, cfg) -> list[Finding]:
+    f = root / "AGENTS.md"
+    fix = "run `./vibecad agents`"
+    if not f.exists():
+        return [Finding("agents", f"AGENTS.md is missing ({fix})")]
+    text = f.read_text().replace("\r\n", "\n")
+    try:
+        span = _span(text)
+    except ValueError as ex:
+        return [Finding("agents", str(ex))]
+    if span is None:
+        return [Finding("agents", f"AGENTS.md has no managed block ({fix}; see .vibecad/docs/agents.md)")]
+    if text[span[0]:span[1]] != block(root, cfg):
+        return [Finding("agents", f"the managed block of AGENTS.md is out of step with {BASE}, project.toml or was edited by hand ({fix}; put your own text outside the markers)")]
+    return []
+
+
 def generated(cfg) -> dict[str, str]:
     files: dict[str, str] = {}
     for h in cfg.agents.harnesses:
@@ -101,6 +191,9 @@ def _prune_empty(root: Path, rel: str) -> None:
 
 def sync(root: Path, cfg) -> list[str]:
     wrote = []
+    done = sync_agents_md(root, cfg)
+    if done:
+        wrote.append(done)
     want = generated(cfg)
     for rel, text in want.items():
         f = root / rel
@@ -140,7 +233,7 @@ def sync(root: Path, cfg) -> list[str]:
 
 def check(root: Path, cfg) -> list[Finding]:
     fix = "run `./vibecad agents`"
-    out = []
+    out = check_agents_md(root, cfg)
     for rel, text in generated(cfg).items():
         f = root / rel
         if not f.exists() or f.read_text().replace("\r\n", "\n") != text:
@@ -167,5 +260,10 @@ def light_main(root: Path) -> int:
     except config.ConfigError as ex:  # same message the full CLI prints
         print(ex)
         return 1
-    print("wrote: " + (", ".join(sync(root, cfg)) or "nothing to change"))
+    try:
+        wrote = sync(root, cfg)
+    except ValueError as ex:
+        print(ex)
+        return 1
+    print("wrote: " + (", ".join(wrote) or "nothing to change"))
     return 0
