@@ -557,3 +557,16 @@ def test_fab_workflow_gates_its_first_job_on_the_label(tmp_path):
     jobs = yaml.safe_load((dst / ".github/workflows/fab.yml").read_text())["jobs"]
     assert "'fab'" in jobs["env"]["if"] and "workflow_dispatch" in jobs["env"]["if"]
     assert "if" not in jobs["fab"] and jobs["fab"]["needs"] == "env" and jobs["comment"]["needs"] == "fab"
+
+
+def test_mechanical_job_restores_the_built_parts_between_runs(tmp_path):
+    """The part stamps in build/.cache/mechanical only help if the cache outlives the run; helpers and tooling must bust it."""
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
+    steps = yaml.safe_load((dst / ".github/workflows/build.yml").read_text())["jobs"]["mechanical"]["steps"]
+    cache = next(s for s in steps if "actions/cache" in str(s.get("uses")))
+    assert "build/.cache/mechanical" in cache["with"]["path"] and "build/mechanical" in cache["with"]["path"]
+    # the exact key covers parts, helpers and tooling; the fallback drops only the parts, so one edited part rebuilds alone
+    assert "src/mechanical/parts/**" in cache["with"]["key"] and "!src/mechanical/parts/**" in cache["with"]["restore-keys"]
+    assert ".vibecad/vibecad/**" in cache["with"]["restore-keys"] and "src/system.toml" not in cache["with"]["restore-keys"]
+    assert steps.index(cache) < next(i for i, s in enumerate(steps) if "vibecad mechanical" in s.get("run", ""))

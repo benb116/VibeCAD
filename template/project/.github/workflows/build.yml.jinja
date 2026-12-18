@@ -120,6 +120,18 @@ jobs:
         if: needs.electrical.result == 'success'
         run: tar -xf build/ci-in/electrical.tar
       - uses: ./.github/actions/tool-cache
+      # The built parts (STEP, STL) and their stamps, kept between runs, so a PR rebuilds only the parts it changed.
+      # A part's own stamp covers its source, system.toml and the board outline; the key below also covers everything
+      # else a part can import (the helper modules in src/mechanical/ outside parts/, and the tooling, which does the
+      # export), so a change to any of those starts from empty. The fallback key reuses the cache when only parts changed.
+      - name: Restore the built parts
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/mechanical
+            build/.cache/mechanical
+          key: mech-${{ runner.os }}-${{ hashFiles('.vibecad/requirements*.txt', 'src/requirements.txt') }}-${{ hashFiles('.vibecad/vibecad/**', 'src/mechanical/**', '!src/mechanical/parts/**', '!src/mechanical/generated/**') }}-${{ hashFiles('src/mechanical/parts/**', 'src/system.toml') }}
+          restore-keys: mech-${{ runner.os }}-${{ hashFiles('.vibecad/requirements*.txt', 'src/requirements.txt') }}-${{ hashFiles('.vibecad/vibecad/**', 'src/mechanical/**', '!src/mechanical/parts/**', '!src/mechanical/generated/**') }}-
       - name: Install the tools
         run: ./vibecad setup --yes --domain mechanical
       - name: Mechanical (build, fit checks, renders)
