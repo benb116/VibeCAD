@@ -35,6 +35,7 @@ def test_rendered_workflows_reference_existing_paths(tmp_path):
         text = "\n".join(l for l in wf.read_text().splitlines() if ".vibecad/" in l or ".github/" in l or "src/" in l)
         bad = [p for p in missing(dst, text) if p.startswith((".vibecad/", ".github/workflows/")) or p.startswith("src/")]
         bad = [p for p in bad if not p.startswith((".github/outputs-manifest", ".github/review"))]
+        bad = [p for p in bad if p != "src/requirements.txt"]   # the project's own packages: optional, a cache key hashes it if present
         assert not bad, f"{wf.name} references paths that do not exist: {bad}"
 
 

@@ -308,7 +308,8 @@ def test_build_workflow_has_a_job_per_discipline(tmp_path):
     import yaml
     dst = render(tmp_path / "p", ANSWER_SETS["board"])
     jobs = yaml.safe_load((dst / ".github/workflows/build.yml").read_text())["jobs"]
-    assert {"env", "changes", "electrical", "mechanical", "firmware", "build", "checks"} <= set(jobs)
+    assert {"env", "electrical", "mechanical", "firmware", "build", "checks"} <= set(jobs)
+    assert "changes" not in jobs and {"mech", "firmware", "kicad", "container"} <= set(jobs["env"]["outputs"])   # one bootstrap job, not two in series
     assert "container" in jobs["electrical"] and not any("container" in jobs[j] for j in ("mechanical", "firmware", "build"))
     assert "--domain firmware" in str(jobs["firmware"]["steps"]) and "--domain electrical" in str(jobs["electrical"]["steps"])
     assert set(jobs["checks"]["needs"]) >= {"electrical", "mechanical", "firmware", "build"}
@@ -552,6 +553,41 @@ def test_update_converts_orders_toml_to_index_csv(tmp_path):
     r = sh(proj, "orders")
     assert r.returncode == 0 and "O1" in r.stdout and "$18.40" in r.stdout, r.stdout + r.stderr
 
+
+def test_every_job_that_installs_the_tools_restores_the_uv_cache_first(tmp_path):
+    """`./vibecad setup` downloads Python and the CAD wheels: each job restores uv's cache (the tool-cache action) before it."""
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
+    action = yaml.safe_load((dst / ".github/actions/tool-cache/action.yml").read_text())
+    assert any("actions/cache" in str(s.get("uses")) for s in action["runs"]["steps"])
+    for w in (dst / ".github/workflows").glob("*.yml"):
+        for name, job in yaml.safe_load(w.read_text())["jobs"].items():
+            steps = job.get("steps", [])
+            setups = [i for i, s in enumerate(steps) if "vibecad setup" in s.get("run", "")]
+            for i in setups:
+                assert any(s.get("uses") == "./.github/actions/tool-cache" for s in steps[:i]), (w.name, name)
+
+
+def test_fab_workflow_gates_its_first_job_on_the_label(tmp_path):
+    """A push to a PR without the `fab` label must not start the `env` job (a runner, a checkout and a skipped-check entry)."""
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
+    jobs = yaml.safe_load((dst / ".github/workflows/fab.yml").read_text())["jobs"]
+    assert "'fab'" in jobs["env"]["if"] and "workflow_dispatch" in jobs["env"]["if"]
+    assert "if" not in jobs["fab"] and jobs["fab"]["needs"] == "env" and jobs["comment"]["needs"] == "fab"
+
+
+def test_mechanical_job_restores_the_built_parts_between_runs(tmp_path):
+    """The part stamps in build/.cache/mechanical only help if the cache outlives the run; helpers and tooling must bust it."""
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
+    steps = yaml.safe_load((dst / ".github/workflows/build.yml").read_text())["jobs"]["mechanical"]["steps"]
+    cache = next(s for s in steps if "actions/cache" in str(s.get("uses")))
+    assert "build/.cache/mechanical" in cache["with"]["path"] and "build/mechanical" in cache["with"]["path"]
+    # the exact key covers parts, helpers and tooling; the fallback drops only the parts, so one edited part rebuilds alone
+    assert "src/mechanical/parts/**" in cache["with"]["key"] and "!src/mechanical/parts/**" in cache["with"]["restore-keys"]
+    assert ".vibecad/vibecad/**" in cache["with"]["restore-keys"] and "src/system.toml" not in cache["with"]["restore-keys"]
+    assert steps.index(cache) < next(i for i, s in enumerate(steps) if "vibecad mechanical" in s.get("run", ""))
 
 def test_no_dev_container_left_in_docs_skills_or_messages():
     """The dev container was removed in v0.2.x: tell people the real command (`.vibecad/setup`, `.vibecad/doctor`).

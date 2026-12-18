@@ -131,6 +131,7 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: ./.github/actions/tool-cache
       - name: Install the tools
         run: ./vibecad setup --yes${{ needs.env.outputs.container != 'null' && ' --system-deps' || '' }}
 
