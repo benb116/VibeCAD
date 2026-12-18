@@ -1,6 +1,6 @@
 {
  "files": {
-  "agents-base.md": "d7dfabfd407e48fbe4c138d973f594ace3e088b4960296e702c70e9e6ffb1223",
+  "agents-base.md": "c2bae69e9814124cc9e1b719c76cd7be44c4b2d9f40eeee1b14fc27eee595a2c",
   "answers_diff.py": "119160045fa66953e405588d3c313e311bcd6581b10dd0f36acc050ccff4cac8",
   "capabilities/craftcloud.toml": "705c67ef34c3b18df6574f0fc5ff4e68efe49cac6aa723e3d4fbd442d8cc3909",
   "capabilities/home-fdm.toml": "810cc25bf35eba7b4212896b490171b042f7c77d9ce942e9d64650ddb99fc5a2",
@@ -10,7 +10,7 @@
   "capabilities/pcbway.toml": "cd90ff063b15557279c79c3fd13741463b89289e96a1087042b627064a98f150",
   "docs/README.md": "d7d3ac551464271bd9cf8f7bcf099f0f91caec2c7a70386c53cc037a22a1680a",
   "docs/agents.md": "711cecb637725114af82ee4a09f8b506d0b91a6d08682d5f00f947005aecd415",
-  "docs/changelog.md": "32a8d5f284561b12b9818313bdedc1d7191ec65779b4838e7922239e13542880",
+  "docs/changelog.md": "5d20d03ad3dbf3977fdb2fcd62274e5170a2299f4f36e99693c18ffe8522289a",
   "docs/update.md": "95c509cb490c30ab78db0f90aee4af64effcf52830c97eae46ad8d8641b4d8d9",
   "doctor": "90a654a35511a03e72405224b76f764898ee406926ff635a5564e9a32bc96c56",
   "params.py": "9181147ea872609c1253a59d73bfafb7c3943055a68683fcfbfa72617e018289",
