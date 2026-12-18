@@ -156,16 +156,31 @@ def _git(root: Path) -> dict:
     return {"commit": g("rev-parse", "HEAD"), "dirty": bool(g("status", "--porcelain", "--", ".", ":!build"))}
 
 
+BOARD_STEPS = ("gerbers", "drill", "pos", "bom", "ibom")
+
+
+def has_board(root: Path) -> bool:
+    d = electrical.layout.electrical(root)
+    return any(d.glob("*.kicad_sch")) and any(d.glob("*.kicad_pcb"))
+
+
 def build_profile(root: Path, prof: P.Profile) -> list[Finding]:
     base = root / OUT / prof.name
     shutil.rmtree(base, ignore_errors=True)
     base.mkdir(parents=True)
     findings: list[Finding] = []
     exe = sch = pcb = None
-    if any(s.type in ("gerbers", "drill", "pos", "bom") for s in prof.steps):
+    steps = prof.steps
+    if not has_board(root):
+        skipped = [s for s in steps if s.type in BOARD_STEPS]
+        steps = [s for s in steps if s.type not in BOARD_STEPS]
+        if skipped:
+            print(f"fab: no board yet (src/electrical/ has no .kicad_sch and .kicad_pcb): skipping "
+                  f"{', '.join(sorted({s.type for s in skipped}))}")
+    if any(s.type in ("gerbers", "drill", "pos", "bom") for s in steps):
         exe = electrical.kicad_cli()
         sch, pcb = electrical.project_files(root)
-    for s in prof.steps:
+    for s in steps:
         out = base / s.dir if s.dir else base
         if s.type == "gerbers":
             findings += _gerbers(exe, pcb, out, s)
@@ -200,6 +215,10 @@ def run(root: Path, cfg, requested: list[str] | None) -> list[Finding]:
     for n in names:
         prof = P.load(n)
         print(f"fab: {n}: {prof.title}")
+        if not has_board(root) and all(s.type in BOARD_STEPS for s in prof.steps):
+            print(f"fab: {n}: skipped, it only holds board files and the project has no board yet "
+                  "(`./vibecad add-board` adds one)")
+            continue
         f = build_profile(root, prof)
         findings += f
         if not any(x.severity == "error" for x in f):

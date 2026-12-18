@@ -175,3 +175,11 @@ def test_interactive_bom_missing_pcbnew_is_a_warning(proj, tmp_path, monkeypatch
 def test_hand_assembly_is_in_the_defaults_for_hand_assembly(proj):
     r = subprocess.run([sys.executable, "./vibecad", "fab", "--list"], cwd=proj, capture_output=True, text=True)
     assert "* hand-assembly" in r.stdout
+
+
+def test_board_steps_are_skipped_when_there_is_no_board(proj):
+    for f in (proj / "src" / "electrical").glob("*.kicad_*"):
+        f.unlink()
+    r = fab(proj, "--for", "digikey-bom")
+    assert r.returncode == 0, r.stderr + r.stdout
+    assert "no board yet" in r.stdout or "skipped" in r.stdout
