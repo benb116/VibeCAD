@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import agents, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, mechanical, orders, outputs, projectchecks, quote, release, release_rules, requirements, review, solderability
+from . import agents, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, mechanical, orders, outputs, projectchecks, quote, release, release_rules, requirements, review, solderability, templatecheck
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
@@ -42,6 +42,8 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
             findings += orders.check(root)
         elif n == "agents":
             findings += agents.check(root, config.load(root))
+        elif n == "template":
+            findings += templatecheck.check(root)
         elif n == "budget":
             findings += budget.check(root, config.load(root))
         elif n == "review":

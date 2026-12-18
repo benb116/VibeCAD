@@ -111,3 +111,29 @@ def test_guard_after_is_silent_for_other_files(proj):
     assert r.returncode == 0 and r.stdout == ""
     post = json.loads((proj / ".claude/settings.json").read_text())["hooks"]["PostToolUse"][0]
     assert post["hooks"][0]["command"].endswith("guard --after")
+
+
+def test_template_manifest_is_current():
+    """Every change under template/project/.vibecad/ needs `python3 tools/vibecad_manifest.py`."""
+    from conftest import TOOLS
+    from vibecad import templatecheck
+    shipped = json.loads((TOOLS / "manifest.json").read_text())["files"]
+    assert shipped == templatecheck.compute(TOOLS), "run `python3 tools/vibecad_manifest.py` and commit the manifest"
+
+
+def test_check_template_warns_about_a_hand_patched_tooling(proj):
+    r = sh(proj, "check", "template")
+    assert r.returncode == 0 and r.stdout.strip() == "", r.stdout + r.stderr
+    (proj / ".vibecad/vibecad/status.py").write_text("# patched\n")
+    (proj / ".vibecad/stray.txt").write_text("x")
+    (proj / ".vibecad/doctor").unlink()
+    r = sh(proj, "check", "template")
+    assert r.returncode == 0  # a warning, never a failure
+    assert "[warning] template: .vibecad/vibecad/status.py was changed locally" in r.stdout
+    assert ".vibecad/stray.txt is not part of the template" in r.stdout and ".vibecad/doctor is missing locally" in r.stdout
+
+
+def test_check_template_ignores_line_endings(proj):
+    f = proj / ".vibecad/vibecad/report.py"
+    f.write_bytes(f.read_bytes().replace(b"\n", b"\r\n"))
+    assert sh(proj, "check", "template").stdout.strip() == ""
