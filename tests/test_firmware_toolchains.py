@@ -40,7 +40,7 @@ def test_platformio_ci_caches_packages_and_objects(tmp_path):
     assert any("actions/cache" in str(s.get("uses")) for s in steps)
     assert any("PLATFORMIO_BUILD_CACHE_DIR" in (s.get("env") or {}) for s in steps)
     other = render(tmp_path / "q", {**ANSWER_SETS["defaults"], "firmware_toolchain": "none"})
-    assert "actions/cache" not in (other / ".github/workflows/build.yml").read_text()
+    assert ".platformio" not in (other / ".github/workflows/build.yml").read_text()   # no PlatformIO cache without PlatformIO
 
 
 def test_no_toolchain_needs_nothing(tmp_path):

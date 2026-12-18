@@ -15,7 +15,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import boardsync, layout
+from . import layout
 from .report import Finding
 
 NAME = "mechanical"
@@ -34,11 +34,40 @@ def _load_module(path: Path, prefix: str):
     return mod
 
 
-def _key(root: Path, src: Path, extra: list[Path]) -> str:
-    h = hashlib.sha256()
-    for f in [src, layout.params_file(root), *extra]:
-        if f.exists():
-            h.update(f.read_bytes())
+def _tool_version() -> str:
+    """The installed build123d (a new release can change geometry) and the tooling that builds and exports parts."""
+    try:
+        from importlib.metadata import version
+        b123d = version("build123d")
+    except Exception:  # not installed as a distribution: the build would fail anyway, the key just must not crash
+        b123d = "unknown"
+    h = hashlib.sha256(b123d.encode())
+    for name in ("mechanical.py", "render_common.py"):
+        h.update((Path(__file__).parent / name).read_bytes())
+    return h.hexdigest()
+
+
+def key_inputs(root: Path) -> list[Path]:
+    """Everything a part's geometry can depend on besides its own file: `system.toml`, every helper module under
+    src/mechanical/ (skeleton.py, _helpers.py, board_outline.py, other parts) and the supplier files in purchased/.
+    Not generated/ (outputs) and not assemblies/ (they are built after the parts and cannot change them)."""
+    mech = layout.mechanical(root)
+    skip = {"generated", "assemblies", "__pycache__"}
+    files = [layout.params_file(root)]
+    files += (p for p in mech.rglob("*.py") if not skip & set(p.relative_to(mech).parts))
+    purchased = mech / "purchased"
+    if purchased.is_dir():
+        files += (p for p in purchased.rglob("*") if p.is_file())
+    return sorted(set(p for p in files if p.is_file()))
+
+
+def _key(root: Path, src: Path) -> str:
+    """Cache key of one part: it changes when anything in key_inputs does, or the part file itself, or the tooling."""
+    h = hashlib.sha256(_tool_version().encode())
+    mech = layout.mechanical(root)
+    for f in sorted({src, *key_inputs(root)}):
+        h.update(str(f.relative_to(root) if f.is_relative_to(root) else f.name).encode() + b"\0")
+        h.update(f.read_bytes())
     return h.hexdigest()
 
 
@@ -84,7 +113,7 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
     findings: list[Finding] = []
     for f in part_files(root):
         name = f.stem
-        key = _key(root, f, [boardsync.outline_file(root)])  # parts may import board_outline
+        key = _key(root, f)
         stamp = cache / f"{name}.json"
         step, stl = out / f"{name}.step", out / f"{name}.stl"
         mod = _load_module(f, "part")
@@ -178,26 +207,27 @@ def check_features(root: Path) -> list[Finding]:
     out: list[Finding] = []
     for f in part_files(root):
         rel = f.relative_to(root)
+        at = rel.as_posix()
         tree = ast.parse(f.read_text())
         doc = ast.get_docstring(tree)
         if not doc:
-            out.append(Finding("features", f"{rel} has no design-intent note (module docstring: what the part does, its features, what drives them)", "warning"))
+            out.append(Finding("features", f"{rel} has no design-intent note (module docstring: what the part does, its features, what drives them)", "warning", at))
             continue
         declared = declared_features(doc, f.stem)
         keys = _features_keys(tree) if has_features_function(tree) else None
         if declared and not has_features_function(tree):
             out.append(Finding("features", f"{rel} names features ({', '.join(declared)}) but has no features(): "
-                               "add `def features(): return {name: shape}` so the viewer can highlight them", "warning"))
+                               "add `def features(): return {name: shape}` so the viewer can highlight them", "warning", at))
         elif keys is not None:
             for k in keys:
                 if not k.startswith(f"{f.stem}."):
-                    out.append(Finding("features", f"{rel}: feature {k!r} should be named {f.stem}.<feature>", "warning"))
+                    out.append(Finding("features", f"{rel}: feature {k!r} should be named {f.stem}.<feature>", "warning", at))
             for n in declared:
                 if n not in keys:
-                    out.append(Finding("features", f"{rel}: the note names {n} but features() does not return it", "warning"))
+                    out.append(Finding("features", f"{rel}: the note names {n} but features() does not return it", "warning", at))
             for k in keys:
                 if k not in declared:
-                    out.append(Finding("features", f"{rel}: features() returns {k} but the note's `Features:` line does not name it", "warning"))
+                    out.append(Finding("features", f"{rel}: features() returns {k} but the note's `Features:` line does not name it", "warning", at))
     return out
 
 

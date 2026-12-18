@@ -28,6 +28,6 @@ The prototype project (a 2 cm LED toy: ATtiny1616 + LSM303AGR on a 16 mm board, 
 - **Parameters lived in `mechanical/params.py`**, so only Python could read them and the board dimensions were duplicated there by hand. Move cross-domain values to a neutral file and check KiCad against it.
 - **CLAUDE.md (now AGENTS.md) grew long** and mixed setup, constraints and history. Keep it short and point to overview docs.
 - **Before/after PR images were made by hand** (committed, linked by SHA, then deleted). Automate with a diff bot.
-- **Machine-specific setup** (KiCad paths on macOS, a Homebrew Python venv symlink) belongs in a dev container or a setup script, not in the docs.
+- **Machine-specific setup** (KiCad paths on macOS, a Homebrew Python venv symlink) belongs in a setup script, not in the docs.
 - **Requirements weren't linked to checks.** Add a "verified by" column and a traceability report.
 - **Sourcing was snapshotted by hand** (stock notes in `bom.md`). Refresh stock and price from distributor APIs in CI and at release time.

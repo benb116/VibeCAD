@@ -5,7 +5,7 @@ description: Report where the project stands on change and release management - 
 
 # Status
 
-Run `./vibecad status` (add `--for v1.0.0-evt.2` to check against a specific tag, `--json` to parse it). The session-start hook already prints the brief form; run the full one when the question is about a release.
+Run `./vibecad status` (add `--for v1.0.0-evt.2` to check against a specific tag, `--json` to parse it). Where the agent has a session-start hook (claude and codex, see `.vibecad/docs/agents.md`) it already prints the brief form; otherwise run `./vibecad status --brief` first. Run the full one when the question is about a release.
 
 It answers only these questions:
 
