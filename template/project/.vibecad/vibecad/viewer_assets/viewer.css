@@ -7,9 +7,10 @@ main { flex:1; min-width:0; display:flex; flex-direction:column; }
 #tabs { display:flex; border-bottom:1px solid var(--line); background:var(--panel); } #tabs[hidden] { display:none; }
 #tabs button { width:auto; border:0; border-bottom:2px solid transparent; border-radius:0; padding:8px 16px; background:none; }
 #tabs button.on { border-bottom-color:var(--acc); background:none; color:var(--acc); }
-.pane { flex:1; position:relative; min-height:0; } .pane[hidden] { display:none; }
+#stage { flex:1; position:relative; min-height:0; }
+.pane { position:absolute; inset:0; } .pane[hidden] { display:none; }
 kicanvas-embed { display:block; width:100%; height:100%; }
-body.ecad aside .only3d { display:none; }
+body.ecad .only3d { display:none !important; }
 canvas { display:block; width:100%; height:100%; }
 h1 { font-size:15px; margin:0; } h2 { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--mut); margin:0 0 6px; }
 select, button, input[type=range] { width:100%; font:inherit; color:inherit; }
@@ -38,3 +39,8 @@ body.ecad #cube { display:none; }
 #calib { position:fixed; inset:0; background:rgba(0,0,0,.45); display:grid; place-items:center; z-index:30; } #calib[hidden] { display:none; }
 #calib .box { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px; max-width:90vw; display:flex; flex-direction:column; gap:10px; }
 #calcard { border:2px solid var(--acc); border-radius:3mm; background:rgba(9,105,218,.12); max-width:none; }
+#viewbar { position:absolute; top:10px; left:10px; z-index:5; background:color-mix(in srgb, var(--panel) 92%, transparent); border:1px solid var(--line); border-radius:8px; padding:6px; display:flex; flex-direction:column; gap:6px; box-shadow:0 2px 8px rgba(0,0,0,.15); }
+#viewbar button { width:auto; padding:3px 8px; } #viewbar .vbhead { text-align:left; border:0; background:none; font-weight:600; padding:0 2px; }
+#viewbar.collapsed #vbbody { display:none; } #vbbody { display:flex; flex-direction:column; gap:6px; }
+#viewbar .vbrow { display:flex; gap:4px; align-items:center; flex-wrap:wrap; } #viewbar .seg button { flex:1; }
+#viewbar label.row { padding:0 4px 0 0; }

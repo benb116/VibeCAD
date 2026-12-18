@@ -52,3 +52,12 @@ def test_controls_are_wired():
     main = (ASSETS / "js/main.js").read_text()
     assert "actual.js" in main and "updateScale" in main
     assert "localStorage" in (ASSETS / "js/actual.js").read_text()
+
+
+def test_view_controls_float_over_the_viewport_not_in_the_sidebar():
+    html = (ASSETS / "index.html").read_text()
+    side, rest = html.split("</aside>")
+    bar = rest.split('id="viewbar"')[1].split('id="p3d"')[0]
+    for el in ("proj", "edges", "measure", "reset", "actual", "calibrate", "units", "views"):
+        assert f'id="{el}"' not in side and f'id="{el}"' in bar
+    assert 'id="axis"' in side                     # the section slider and the model tree stay in the sidebar
