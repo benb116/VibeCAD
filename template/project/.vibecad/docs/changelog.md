@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- Fab: distributor BOM packages (`mcmaster-bom`, `amazon-bom`, ...) now include bought mechanical hardware listed in `src/mechanical/purchased/hardware.toml` (`[[part]]` with `distributor`, `part_number`, `qty`, `description`, optional `mpn` and `price_usd`), and are no longer skipped when the project has no board but has hardware for that distributor. The cost budget adds `price_usd` x `qty` of each part. The `part-selection` skill writes the file. **Action needed**: none; to get hardware into the order lists, add the file. (Issue #25.)
+
 ## v0.3.3
 
 - Skill `mechanical-design`: a section on a skeleton module (the "master sketch" pattern) for complex parts and assemblies: one frozen dataclass of shared planes, locations, wires and derived dimensions, fed by `system.toml`, read by every part and assembly, with joints placing parts. build123d has no feature tree or sketch solver, so this is how to keep parts referencing the same geometry. **Action needed**: none; `copier update` brings it and `./vibecad agents` copies it to the chosen agents.

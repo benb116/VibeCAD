@@ -116,6 +116,9 @@ def cost(root: Path, cfg: Config, data: dict) -> Budget:
     for it in sec.get("item", []):
         qty = int(it.get("qty", 1))
         lines.append(Line(it["name"] if qty == 1 else f"{it['name']} x{qty}", float(it["usd"]) * qty, it.get("note", "")))
+    from . import hardware
+    for desc, price, qty in hardware.cost_lines(root):
+        lines.append(Line(desc if qty == 1 else f"{desc} x{qty}", price * qty, "src/mechanical/purchased/hardware.toml"))
     if total is not None:
         total = sum(l.value for l in lines)
     if target is None and not sec and total is None:

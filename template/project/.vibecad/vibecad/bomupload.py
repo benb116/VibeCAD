@@ -34,7 +34,7 @@ def _total_qty(path: Path) -> int | None:
         return None
 
 
-def check(root: Path, step: Bom, csv_path: Path, profile: str = "") -> list[Finding]:
+def check(root: Path, step: Bom, csv_path: Path, profile: str = "", extra_qty: int = 0) -> list[Finding]:
     name = f"{profile}/{csv_path.name}" if profile else csv_path.name
     want = [c.header for c in step.columns]
     with csv_path.open(newline="") as f:
@@ -58,8 +58,8 @@ def check(root: Path, step: Bom, csv_path: Path, profile: str = "") -> list[Find
             except ValueError:
                 out.append(Finding(NAME, f"{name} line {n}: quantity {r[q]!r} is not a positive whole number"))
         expected = _total_qty(layout.generated(root, "electrical") / "bom.csv")
-        if expected is not None and total != expected and not any(f.severity == "error" for f in out):
-            out.append(Finding(NAME, f"{name}: quantities add up to {total}, the schematic BOM (src/electrical/generated/bom.csv) has {expected} "
+        if expected is not None and total - extra_qty != expected and not any(f.severity == "error" for f in out):
+            out.append(Finding(NAME, f"{name}: quantities add up to {total - extra_qty} (without bought hardware), the schematic BOM (src/electrical/generated/bom.csv) has {expected} "
                                "(expected when parts are marked do-not-populate; otherwise a line was lost)", "warning"))
     # a line's identity: the columns that name the part, not the quantity or designators
     ident = [i for h, i in idx.items() if h not in qty_cols and h not in {c.header for c in step.columns if c.field in ("Reference", "${REFERENCE}")}]

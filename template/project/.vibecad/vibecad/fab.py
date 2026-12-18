@@ -16,7 +16,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from . import bomupload, electrical, ibom, mechanical
+from . import bomupload, electrical, hardware, ibom, mechanical
 from . import profiles as P
 from .pcb import _kid, _kids, parse_sexpr
 from .report import Finding
@@ -100,16 +100,50 @@ def _natural(ref: str):
     return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", ref)]
 
 
+def _hardware_rows(root: Path, s: P.Bom, profile: str) -> list[dict]:
+    """Bought hardware (src/mechanical/purchased/hardware.toml) for this distributor profile, as BOM rows."""
+    part_col = next((c for c in s.columns if c.required and c.field not in ("MPN", "${QUANTITY}")), None)
+    if part_col is None:
+        return []
+    names = {part_col.field.lower(), profile.removesuffix("-bom").lower()}
+    rows = []
+    for p in hardware.for_distributor(root, names):
+        row = {}
+        for c in s.columns:
+            if c.field == "${QUANTITY}":
+                row[c.header] = str(p["qty"])
+            elif c is part_col:
+                row[c.header] = str(p["part_number"])
+            elif c.field == "MPN":
+                row[c.header] = str(p.get("mpn", ""))
+            elif c.field in ("Reference", "${REFERENCE}"):
+                row[c.header] = "hardware"
+            elif c.field in ("Value", "${DESCRIPTION}"):
+                row[c.header] = str(p.get("description", ""))
+            else:
+                row[c.header] = ""
+        rows.append(row)
+    return rows
+
+
 def _bom(root: Path, exe, sch, out: Path, s: P.Bom, profile: str = "") -> list[Finding]:
     out.mkdir(parents=True, exist_ok=True)
     f = out / s.filename
-    cmd = [*exe, "sch", "export", "bom", "--fields", ",".join(c.field for c in s.columns),
-           "--labels", ",".join(c.header for c in s.columns), "--group-by", ",".join(s.group_by),
-           "--sort-field", "Reference", "--ref-delimiter", ",", "--ref-range-delimiter", "", "-o", str(f)]
-    if s.exclude_dnp:
-        cmd.append("--exclude-dnp")
-    _run([*cmd, str(sch)])
-    return bomupload.check(root, s, f, profile)
+    extra = _hardware_rows(root, s, profile)
+    if sch is not None:
+        cmd = [*exe, "sch", "export", "bom", "--fields", ",".join(c.field for c in s.columns),
+               "--labels", ",".join(c.header for c in s.columns), "--group-by", ",".join(s.group_by),
+               "--sort-field", "Reference", "--ref-delimiter", ",", "--ref-range-delimiter", "", "-o", str(f)]
+        if s.exclude_dnp:
+            cmd.append("--exclude-dnp")
+        _run([*cmd, str(sch)])
+    else:
+        f.write_text(",".join(c.header for c in s.columns) + "\n")
+    if extra:
+        with f.open("a", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=[c.header for c in s.columns])
+            w.writerows(extra)
+    return bomupload.check(root, s, f, profile, sum(int(r[next(c.header for c in s.columns if c.field == '${QUANTITY}')]) for r in extra) if extra and any(c.field == '${QUANTITY}' for c in s.columns) else 0)
 
 
 def _mechanical(root: Path, out: Path, s: P.Mechanical) -> list[Finding]:
@@ -156,7 +190,7 @@ def _git(root: Path) -> dict:
     return {"commit": g("rev-parse", "HEAD"), "dirty": bool(g("status", "--porcelain", "--", ".", ":!build"))}
 
 
-BOARD_STEPS = ("gerbers", "drill", "pos", "bom", "ibom")
+BOARD_STEPS = ("gerbers", "drill", "pos", "bom", "ibom")  # a bom step also runs with no board when hardware.toml has lines for it
 
 
 def has_board(root: Path) -> bool:
@@ -171,13 +205,14 @@ def build_profile(root: Path, prof: P.Profile) -> list[Finding]:
     findings: list[Finding] = []
     exe = sch = pcb = None
     steps = prof.steps
-    if not has_board(root):
-        skipped = [s for s in steps if s.type in BOARD_STEPS]
-        steps = [s for s in steps if s.type not in BOARD_STEPS]
+    board = has_board(root)
+    if not board:
+        skipped = [s for s in steps if s.type in BOARD_STEPS and not (s.type == "bom" and _hardware_rows(root, s, prof.name))]
+        steps = [s for s in steps if s not in skipped]
         if skipped:
             print(f"fab: no board yet (src/electrical/ has no .kicad_sch and .kicad_pcb): skipping "
                   f"{', '.join(sorted({s.type for s in skipped}))}")
-    if any(s.type in ("gerbers", "drill", "pos", "bom") for s in steps):
+    if any(s.type in ("gerbers", "drill", "pos") or (s.type == "bom" and board) for s in steps):
         exe = electrical.kicad_cli()
         sch, pcb = electrical.project_files(root)
     for s in steps:
@@ -189,7 +224,7 @@ def build_profile(root: Path, prof: P.Profile) -> list[Finding]:
         elif s.type == "pos":
             findings += _pos(exe, pcb, out, s)
         elif s.type == "bom":
-            findings += _bom(root, exe, sch, out, s, prof.name)
+            findings += _bom(root, exe, sch if board else None, out, s, prof.name)
         elif s.type == "ibom":
             findings += ibom.build(electrical.project_files(root)[1], out, Path(s.filename).stem)
         elif s.type == "mechanical":
@@ -215,9 +250,10 @@ def run(root: Path, cfg, requested: list[str] | None) -> list[Finding]:
     for n in names:
         prof = P.load(n)
         print(f"fab: {n}: {prof.title}")
-        if not has_board(root) and all(s.type in BOARD_STEPS for s in prof.steps):
+        if not has_board(root) and all(s.type in BOARD_STEPS and not (s.type == "bom" and _hardware_rows(root, s, n))
+                                       for s in prof.steps):
             print(f"fab: {n}: skipped, it only holds board files and the project has no board yet "
-                  "(`./vibecad add-board` adds one)")
+                  "(`./vibecad add-board` adds one) or bought hardware for it (src/mechanical/purchased/hardware.toml)")
             continue
         f = build_profile(root, prof)
         findings += f
