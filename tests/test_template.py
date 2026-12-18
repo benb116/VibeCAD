@@ -307,7 +307,8 @@ def test_build_workflow_has_a_job_per_discipline(tmp_path):
     import yaml
     dst = render(tmp_path / "p", ANSWER_SETS["board"])
     jobs = yaml.safe_load((dst / ".github/workflows/build.yml").read_text())["jobs"]
-    assert {"env", "changes", "electrical", "mechanical", "firmware", "build", "checks"} <= set(jobs)
+    assert {"env", "electrical", "mechanical", "firmware", "build", "checks"} <= set(jobs)
+    assert "changes" not in jobs and {"mech", "firmware", "kicad", "container"} <= set(jobs["env"]["outputs"])   # one bootstrap job, not two in series
     assert "container" in jobs["electrical"] and not any("container" in jobs[j] for j in ("mechanical", "firmware", "build"))
     assert "--domain firmware" in str(jobs["firmware"]["steps"]) and "--domain electrical" in str(jobs["electrical"]["steps"])
     assert set(jobs["checks"]["needs"]) >= {"electrical", "mechanical", "firmware", "build"}

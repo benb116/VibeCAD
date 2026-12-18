@@ -40,30 +40,22 @@ permissions:
   contents: read
 
 jobs:
-  # Picks where the job runs: KiCad's own image for a project with a board, the plain runner otherwise
-  # (decided from what is in src/electrical/, so adding a board later needs no workflow change).
+  # Picks where the jobs run (KiCad's own image for a project with a board, the plain runner otherwise: decided from
+  # what is in src/electrical/, so adding a board later needs no workflow change) and which disciplines the change
+  # touches. One job, so one runner start and one checkout before any work.
   env:
     runs-on: ubuntu-24.04
     outputs:
       container: ${{ steps.e.outputs.container }}
       kicad: ${{ steps.e.outputs.kicad }}
-    steps:
-      - uses: actions/checkout@v5
-      - id: e
-        run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
-
-  # What changed decides which of the discipline jobs below run.
-  changes:
-    needs: env
-    runs-on: ubuntu-24.04
-    outputs:
-      kicad: ${{ steps.c.outputs.kicad }}
       mech: ${{ steps.c.outputs.mech }}
       firmware: ${{ steps.c.outputs.firmware }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - id: e
+        run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
       - name: What changed
         id: c
         env:
@@ -73,10 +65,11 @@ jobs:
           base="$BASE"
           if [ "${{ github.event_name }}" = pull_request ]; then base=$(git merge-base "$BASE" HEAD); fi
           flag=""; [ "$ALL" = true ] && flag="--all"
-          ./vibecad changes --base "$base" $flag | tee -a "$GITHUB_OUTPUT"
+          # `kicad` is already ci-env's (the project has a board): only the domains the jobs below read
+          ./vibecad changes --base "$base" $flag | grep -E '^(mech|firmware)=' | tee -a "$GITHUB_OUTPUT"
 
   electrical:
-    needs: [env, changes]
+    needs: env
     # Always with a board: the requirements' ERC/DRC evidence and the pin check read its reports.
     if: needs.env.outputs.kicad == 'true'
     runs-on: ubuntu-24.04
@@ -105,8 +98,8 @@ jobs:
           if-no-files-found: ignore
 
   mechanical:
-    needs: [changes, electrical]
-    if: always() && needs.changes.result == 'success' && needs.changes.outputs.mech == 'true' && (needs.electrical.result == 'success' || needs.electrical.result == 'skipped')
+    needs: [env, electrical]
+    if: always() && needs.env.result == 'success' && needs.env.outputs.mech == 'true' && (needs.electrical.result == 'success' || needs.electrical.result == 'skipped')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -150,8 +143,8 @@ jobs:
           if-no-files-found: ignore
 
   firmware:
-    needs: changes
-    if: needs.changes.outputs.firmware == 'true'
+    needs: env
+    if: needs.env.outputs.firmware == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -186,7 +179,7 @@ jobs:
 
   build:
     # Publishes the run: merges what the jobs above generated, regenerates the rest, the preview, the bot commit.
-    needs: [env, changes, electrical, mechanical, firmware]
+    needs: [env, electrical, mechanical, firmware]
     if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
     permissions:
@@ -280,7 +273,7 @@ jobs:
   checks:
     # The single required status check. Skipped jobs count as passing. If the bot pushed, its
     # commit gets a "checks" status with this result, since no run starts for that commit.
-    needs: [changes, electrical, mechanical, firmware, build]
+    needs: [env, electrical, mechanical, firmware, build]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
