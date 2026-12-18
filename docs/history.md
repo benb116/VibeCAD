@@ -1,4 +1,6 @@
-# Tooling plan
+# Tooling history
+
+> **This is a log of how the template was built, not a plan, and it is not kept up to date.** Its statuses and "as of" dates, its tool names and its step numbers are from the time it was written (December 2026). For what is open now, read [roadmap.md](roadmap.md); for what changed since, the template changelog (`template/project/.vibecad/docs/changelog.md`).
 
 > Paths in this plan (`tools/build`, `electrical/`, `docs/overview/`) are from before the `src/` layout: today the tooling is `./vibecad` and `.vibecad/`, and the design is in `src/`. See [template-structure.md](template-structure.md).
 

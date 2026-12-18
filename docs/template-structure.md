@@ -209,7 +209,7 @@ motor_pwm = "GPIO12"
 
 ## Dependencies between repos
 
-A monorepo by default. **Planned, not built** (tooling-plan step 29 is waiting): when a team does split out a subsystem (a motor driver board reused across products, a parts library), the dependency is a **git submodule under `vendor/`, pinned to one of that repo's release tags**:
+A monorepo by default. **Planned, not built** (roadmap: submodule dependencies): when a team does split out a subsystem (a motor driver board reused across products, a parts library), the dependency is a **git submodule under `vendor/`, pinned to one of that repo's release tags**:
 
 - A check (planned) fails if a submodule points at a commit that isn't a release tag, so a project only ever depends on something that was released.
 - Updating is a PR that moves the pin from one tag to another; CI re-runs every check against the new version, and the diff bot shows what changed in it.
