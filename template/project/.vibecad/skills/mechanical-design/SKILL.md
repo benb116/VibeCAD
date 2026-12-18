@@ -42,33 +42,7 @@ Write one module, `src/mechanical/skeleton.py` (or one per product when there ar
 - A part cuts and extrudes from the skeleton's wires and planes. An assembly places parts at the skeleton's `Location`s, or with joints (`RigidJoint`, `RevoluteJoint`, ...) defined on the parts at skeleton locations and joined with `connect_to`; label the result as a `Compound` so names carry into the viewer.
 - Name skeleton members for what they are (`shell_profile`, `usb_axis`), and say in each part's design-intent note which skeleton members drive it.
 
-```python
-# src/mechanical/skeleton.py
-from dataclasses import dataclass
-from functools import cache
-from build123d import Location, Plane, Polyline, Pos, Wire
-import params
-
-@dataclass(frozen=True)
-class Skeleton:
-    split: Plane            # parting plane between base and lid
-    profile: Wire           # outer plan outline, shared by base, lid and gasket
-    usb: Location           # connector axis, shared by the cutout and the board
-
-@cache
-def skeleton() -> Skeleton:
-    w, d = params.enclosure.width_mm, params.enclosure.depth_mm
-    z = params.enclosure.split_height_mm
-    profile = Polyline((-w/2, -d/2), (w/2, -d/2), (w/2, d/2), (-w/2, d/2), close=True)
-    return Skeleton(Plane.XY.offset(z), profile, Pos(w/2, 0, z/2))
-
-# src/mechanical/parts/lid.py
-from skeleton import skeleton
-
-def build():
-    s = skeleton()
-    # extrude s.profile from s.split; cut the connector at s.usb
-```
+A worked example (the dataclass, `@cache`, and a part reading it) is in [references/skeleton.md](references/skeleton.md); read it when you write the first skeleton.
 
 **Board outline** (`[board] outline_source = "mechanical"`, the default for new projects). The mechanical side owns the board's outline, mounting holes and thickness. A rectangle is `width_mm`, `height_mm` and optionally `corner_radius_mm` in `src/system.toml [board]`, with `mount_holes_mm` and `mount_hole_d_mm`. For any other shape (notches, cutouts, curves) add `src/mechanical/board_outline.py` with `def outline():` returning a build123d `Face` or `Sketch` (outer boundary plus cutouts; it may `import params` but must not use assemblies or the board STEP, so the build stays acyclic). Its size must equal `width_mm` x `height_mm`. Parts can `import board_outline` to cut the enclosure pocket from the same shape. Then run `./vibecad board-sync` to write it into the KiCad board (`--check` only reports); `./vibecad check kicad-params` fails when the board is stale. Connector positions are only checked, not moved. Set `outline_source = "kicad"` when the board is the source (designed or imported first).
 
