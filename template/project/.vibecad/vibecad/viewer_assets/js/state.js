@@ -18,6 +18,7 @@ export const parallel = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100000);
 for (const c of [perspective, parallel]) c.up.set(0, 0, 1);                        // CAD frame: Z up
 export const controls = new OrbitControls(perspective, renderer.domElement);
 controls.enableDamping = true;
+controls.zoomToCursor = true;                 // wheel zooms toward the pointer, as in SolidWorks (both cameras)
 scene.add(new THREE.HemisphereLight(0xffffff, 0x778899, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(0.5, -0.8, 1); scene.add(sun);
 export const loader = new GLTFLoader();
