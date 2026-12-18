@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import layout
-from . import electrical, fab, firmware, history, mechanical, outputs, pcb, release_rules, versions
+from . import config, electrical, fab, firmware, history, mechanical, outputs, pcb, release_rules, requirements, versions
 from .config import Config
 from .report import Finding
 from .sourcing import bom as bom_mod
@@ -95,9 +95,20 @@ def check_marking(root: Path, v: Version, cfg: Config, firmware_built: bool = Tr
     return out
 
 
+# Checks `verify` does not run through the `checks` rule because another rule already covers them (so a waiver
+# of that rule is not undone by a duplicate finding here): stale outputs, MPNs (strict, below), release rules.
+_OWN_RULE = ("stale-outputs", "bom", "release-rules")
+
+
+def release_checks(cfg: Config) -> list[str]:
+    """Every built-in check and every `[[checks.project]]` check (inputs ignored: a release runs them all), then `fit`."""
+    return [*(c for c in config.BUILTIN_CHECKS if c not in _OWN_RULE), *(c.name for c in cfg.checks.project), "fit"]
+
+
 def verify(root: Path, cfg: Config, tag: str, ref: str = "HEAD", *, run_checks, online: bool = True,
-           rebuild: bool = True) -> Result:
-    """Run every guarantee. run_checks(root, names) is ./vibecad's check runner (passed in to avoid a cycle)."""
+           rebuild: bool = True, run_evidence=None) -> Result:
+    """Run every guarantee. run_checks(root, names) is ./vibecad's check runner and run_evidence(name) runs one piece
+    of requirement evidence (both passed in to avoid a cycle)."""
     try:
         v = versions.parse(tag)
     except versions.VersionError as e:
@@ -120,7 +131,9 @@ def verify(root: Path, cfg: Config, tag: str, ref: str = "HEAD", *, run_checks, 
             _, asms, mf = mechanical.build_all(root)
             f += _retag("checks", mf)
             f += _retag("checks", firmware.run(root, cfg))
-            f += _retag("checks", run_checks(root, ["decisions", "kicad-params", "pins", "fit", "board-rules", "printability"], asms))
+            f += _retag("checks", run_checks(root, release_checks(cfg), asms))
+            if run_evidence:
+                f += _requirements(root, cfg, run_evidence)
         except electrical.KiCadMissing as e:
             f.append(Finding("checks", str(e)))
         f += _retag("fab", fab.run(root, cfg, None), keep=("bom-upload",))
@@ -136,6 +149,16 @@ def verify(root: Path, cfg: Config, tag: str, ref: str = "HEAD", *, run_checks, 
     f += release_rules.evaluate(root, v, rules, online)
     res.findings = _apply_waivers(root, res, tag, release_rules.scope_builtin(f, v, rules))
     return res
+
+
+def _requirements(root: Path, cfg: Config, run_evidence) -> list[Finding]:
+    """A requirement (or mass/cost budget) that fails is a `requirements` finding; open and manual ones are not."""
+    results, budgets = requirements.evaluate(root, cfg, run_evidence)
+    out = [Finding("requirements", f"{r.req.id} fails: {'; '.join(r.details) or r.req.text}")
+           for r in results if r.status == "fail"]
+    out += [Finding("requirements", f"budget:{k} fails: {b.total:.1f} of {b.target:g} {b.unit}")
+            for k, b in budgets.items() if b.status == "fail"]
+    return out
 
 
 def _retag(rule: str, findings: list[Finding], keep: tuple[str, ...] = ()) -> list[Finding]:
