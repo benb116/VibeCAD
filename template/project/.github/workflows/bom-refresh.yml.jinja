@@ -32,12 +32,16 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       container: ${{ steps.e.outputs.container }}
+      bom: ${{ steps.e.outputs.bom }}
     steps:
       - uses: actions/checkout@v5
       - id: e
         run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
 
+  # A project with no board has no BOM to look up (the refresh reads the schematic's BOM): the job, and the issue
+  # job that needs it, are skipped, so the weekly run costs one small job instead of a full install.
   refresh:
+    if: needs.env.outputs.bom == 'true'
     runs-on: ubuntu-24.04
     needs: env
     container: ${{ fromJSON(needs.env.outputs.container) }}
