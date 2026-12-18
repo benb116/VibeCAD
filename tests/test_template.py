@@ -256,8 +256,9 @@ def test_ci_command_runs_the_same_steps_locally(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
 
 
-def test_workflows_only_call_the_vibecad_command(tmp_path):
-    """Everything CI builds must be runnable locally: workflow steps call ./vibecad, never the tools it wraps."""
+def test_workflows_do_not_call_the_wrapped_tools(tmp_path):
+    """Everything CI builds must be runnable locally: workflow steps call ./vibecad, never the tools it wraps.
+    This is a banned-word list; inline GitHub plumbing (template update, PR comments, release publish) is allowed."""
     import re
 
     import yaml

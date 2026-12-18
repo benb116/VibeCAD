@@ -5,7 +5,7 @@ description: Write or change firmware (PlatformIO or avr-gcc MCUs or a Linux sin
 
 # Firmware
 
-Hardware-independent logic goes in modules that build for the `native` env and are host-tested (`pio test -e native`); only a thin layer touches the hardware. Pins, timing and geometry come from `src/system.toml`, never from numbers typed into source.
+Hardware-independent logic goes in modules that build for the `native` env and are host-tested (the `test` command below; `pio test -e native` for PlatformIO); only a thin layer touches the hardware. Pins, timing and geometry come from `src/system.toml`, never from numbers typed into source.
 
 ## Toolchains: a contract, not a list of supported tools
 
