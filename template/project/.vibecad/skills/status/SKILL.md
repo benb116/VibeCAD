@@ -15,3 +15,8 @@ It answers only these questions:
 4. **Fixes on a release branch that main does not have.**
 
 Report the output in plain words: what is unreleased, what blocks the next tag, and the one next step that clears the biggest blocker. Do not turn status into a plan for the project: what to design or when to build is the engineer's call.
+
+## Done when
+
+- You ran `./vibecad status` and reported what is unreleased, what blocks the next tag and the one step that clears the biggest blocker.
+- Nothing was changed.

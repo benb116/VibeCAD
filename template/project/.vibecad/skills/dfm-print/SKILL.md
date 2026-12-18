@@ -22,3 +22,9 @@ The limits are data, not memory: `project.toml` `sourcing.print_service` (and `s
 8. **Mass and fill.** If the design has a mass budget (`docs/budget.toml`), set the part's `material` and `fill` there, since a real print is rarely solid.
 
 **Loop.** Edit the part, run `./vibecad mechanical --render`, then `./vibecad check printability` and `./vibecad check fit`. For anything the checks cannot see (overhangs, thin letters), look at the render and say what you checked. When a real print differs from the model, record it with `bench-results` and change the parameter, not the part file.
+
+## Done when
+
+- `./vibecad mechanical --render` builds.
+- `./vibecad check printability` and `./vibecad check fit` pass.
+- You looked at the render for what the checks cannot see, and said what you checked.

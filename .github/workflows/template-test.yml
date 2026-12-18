@@ -23,12 +23,17 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            template/project/.vibecad/requirements.txt
-            template/project/.vibecad/requirements-nodeps.txt
-            template/project/.vibecad/requirements-firmware.txt
-      - run: pip install -r template/project/.vibecad/requirements.txt -r template/project/.vibecad/requirements-firmware.txt && pip install --no-deps -r template/project/.vibecad/requirements-nodeps.txt && pip install copier==9.19.1 pytest pytest-xdist playwright
+      # uv resolves and installs in seconds where pip took minutes; its download cache is keyed on the requirement files.
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            requirements-dev.txt
+            template/project/.vibecad/requirements*.txt
+      # requirements-dev.txt pins copier and pulls in the tooling's requirements.txt
+      - run: |
+          uv pip install --system -r requirements-dev.txt -r template/project/.vibecad/requirements-firmware.txt playwright
+          uv pip install --system --no-deps -r template/project/.vibecad/requirements-nodeps.txt
       # The viewer's browser tests use the runner's own Chrome, so nothing is downloaded or apt-installed.
       - run: python -m pytest ${{ matrix.args }} -q -n auto --durations=15
         env:
@@ -55,6 +60,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-dev.txt
+      - uses: astral-sh/setup-uv@v7
+      - run: uv pip install --system -r requirements-dev.txt
       - run: bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
       - run: PATH="$PWD:$PATH" REQUIRE_ACTIONLINT=1 python -m pytest tests/test_workflow_paths.py -q -k actionlint

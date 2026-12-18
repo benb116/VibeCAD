@@ -21,3 +21,9 @@ Do the arithmetic first and keep it in the repo, so a later change can be checke
 - Cite the budget row in `docs/requirements.md` and name its evidence: a project check that recomputes battery life from the table (see "Project checks" in `AGENTS.md` and the `[[checks.project]]` example in `project.toml`), or `bench:<note>` with a measured current.
 - Measure on the bench before believing it (`bench-results`): supply current in each mode with a source meter, and the supply voltage during the peak pulse. Update the table with measured values and the requirement's evidence.
 - Mass and cost of the cell and parts belong in `docs/budget.toml`.
+
+## Done when
+
+- The budget table is in the docs, its limits and key currents are in `src/system.toml`, and `./vibecad check` passes.
+- The requirement that depends on it names its evidence (a project check or `bench:<note>`).
+- Mass and cost of the supply parts are in `docs/budget.toml`.

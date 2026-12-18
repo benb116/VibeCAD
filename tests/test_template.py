@@ -296,11 +296,21 @@ def test_ci_env_picks_the_container_from_the_project(tmp_path, has_pcb):
     box = json.loads(out["container"])
     assert bool(box and box["image"].startswith("kicad/kicad:") and box["options"].startswith("--user root")) == has_pcb
     assert out["kicad"] == str(has_pcb).lower()
+    assert out["bom"] == str(has_pcb).lower()   # bom-refresh reads the schematic's BOM: no board, nothing to look up
     import yaml
     for w in (dst / ".github/workflows").glob("*.yml"):
         for name, job in yaml.safe_load(w.read_text())["jobs"].items():
             if "container" in job:
                 assert "env" in ([job["needs"]] if isinstance(job["needs"], str) else job["needs"]) and "env" in yaml.safe_load(w.read_text())["jobs"], (w.name, name)
+
+
+def test_bom_refresh_is_skipped_without_a_bom(tmp_path):
+    """The weekly refresh job (and the issue job after it) does not start for a project with no board."""
+    import yaml
+    dst = render(tmp_path / "p", {"project_name": "Widget", "add_board": False})
+    jobs = yaml.safe_load((dst / ".github/workflows/bom-refresh.yml").read_text())["jobs"]
+    assert "bom" in jobs["env"]["outputs"] and jobs["refresh"]["if"] == "needs.env.outputs.bom == 'true'"
+    assert jobs["issue"]["needs"] == "refresh" and "if" not in jobs["issue"]   # skipped with its dependency
 
 
 def test_build_workflow_has_a_job_per_discipline(tmp_path):

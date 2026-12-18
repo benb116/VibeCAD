@@ -18,3 +18,9 @@ One file per decision: `docs/decisions/NNNN-kebab-slug.md`, `NNNN` zero-padded a
 - Never delete a decision or rewrite its reasons to look different in hindsight.
 
 After any change run `./vibecad decisions` (regenerates the index `docs/decisions/README.md`) and `./vibecad check decisions`.
+
+## Done when
+
+- `./vibecad decisions` has regenerated the index.
+- `./vibecad check decisions` passes (both sides of a supersede agree).
+- The History line says what changed and why; no reason was rewritten.
