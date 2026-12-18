@@ -55,8 +55,8 @@ def test_answer_sets_cover_the_workflow_branches(tmp_path):
 def _actionlint():
     exe = shutil.which("actionlint") or (REPO / "actionlint" if (REPO / "actionlint").exists() else None)
     if not exe:
-        if os.environ.get("CI"):
-            pytest.fail("actionlint is not installed in CI")
+        if os.environ.get("REQUIRE_ACTIONLINT"):   # set by the CI job that installs it; the other jobs skip
+            pytest.fail("actionlint is not installed")
         pytest.skip("actionlint not installed (https://github.com/rhysd/actionlint)")
     return str(exe)
 
