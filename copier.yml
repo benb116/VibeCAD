@@ -120,6 +120,11 @@ _migrations:
             if not any(keep.iterdir()):
                 shutil.rmtree(keep)
 
+# AGENTS.md is the project's file after it is created: the template's text lives in a managed block that `./vibecad agents` rewrites
+# (the `_tasks` entry below), so a template update must never merge into the file itself.
+_skip_if_exists:
+  - AGENTS.md
+
 _tasks:
   # Writes the files of the chosen agent harnesses (skills, hooks, MCP servers) from .vibecad/skills and project.toml.
   # Needs Python 3.11+; if it cannot run here, run `./vibecad agents` in the project.
