@@ -4,6 +4,7 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- CI: in the Fab packages workflow the `fab` label condition now sits on its first job (`env`), not on `fab`. Before, every push to every PR (and every label added) started `env`: a runner, a checkout and a skipped-check entry, even with no `fab` label; now nothing starts. `fab` and `comment` need `env`, so they are skipped with it. **Action needed**: none; `copier update` brings it. (Review finding 3.4.)
 - CI: every job that runs `./vibecad setup` (`electrical`, `mechanical`, `build` and, with PlatformIO, `firmware` in Build, plus Fab packages, Release and BOM refresh) now restores uv's downloads and the Python 3.12 it fetches from a new local action, `.github/actions/tool-cache`, keyed on `.vibecad/requirements*.txt` and `src/requirements.txt`, before the "Install the tools" step. The cache lives under the runner's temp dir (`UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR`), so it is the same path in KiCad's container and never inside the repository. The PlatformIO cache no longer lists `~/.cache/uv`. Measured on DreideLED (`setup --domain mechanical`, local, fast network): 19.0 s with an empty cache, 3.9 s with a warm one; a GitHub runner's network is slower, so expect more saved there. **Action needed**: none; `copier update` brings the action and the workflows. A project with its own edited workflows adds `- uses: ./.github/actions/tool-cache` before each `Install the tools` step. (Review finding 3.1.)
 
 ## v0.3.4

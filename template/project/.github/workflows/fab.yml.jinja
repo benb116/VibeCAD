@@ -34,6 +34,13 @@ jobs:
   # Picks where the job runs: KiCad's own image for a project with a board, the plain runner otherwise
   # (decided from what is in src/electrical/, so adding a board later needs no workflow change).
   env:
+    # The condition is here, not on `fab`: a push to a PR without the label (or a fork's) starts no runner at all.
+    # `fab` and `comment` need it, so they are skipped with it.
+    # on a PR: only with the label (a new push keeps rebuilding while the label stays)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       contains(github.event.pull_request.labels.*.name, 'fab'))
     runs-on: ubuntu-24.04
     outputs:
       container: ${{ steps.e.outputs.container }}
@@ -45,11 +52,6 @@ jobs:
         run: ./vibecad ci-env | tee -a "$GITHUB_OUTPUT"
 
   fab:
-    # on a PR: only with the label (a new push keeps rebuilding while the label stays)
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.head.repo.full_name == github.repository &&
-       contains(github.event.pull_request.labels.*.name, 'fab'))
     runs-on: ubuntu-24.04
     needs: env
     container: ${{ fromJSON(needs.env.outputs.container) }}

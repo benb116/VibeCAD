@@ -548,3 +548,12 @@ def test_every_job_that_installs_the_tools_restores_the_uv_cache_first(tmp_path)
             setups = [i for i, s in enumerate(steps) if "vibecad setup" in s.get("run", "")]
             for i in setups:
                 assert any(s.get("uses") == "./.github/actions/tool-cache" for s in steps[:i]), (w.name, name)
+
+
+def test_fab_workflow_gates_its_first_job_on_the_label(tmp_path):
+    """A push to a PR without the `fab` label must not start the `env` job (a runner, a checkout and a skipped-check entry)."""
+    import yaml
+    dst = render(tmp_path / "p", ANSWER_SETS["board"])
+    jobs = yaml.safe_load((dst / ".github/workflows/fab.yml").read_text())["jobs"]
+    assert "'fab'" in jobs["env"]["if"] and "workflow_dispatch" in jobs["env"]["if"]
+    assert "if" not in jobs["fab"] and jobs["fab"]["needs"] == "env" and jobs["comment"]["needs"] == "fab"
