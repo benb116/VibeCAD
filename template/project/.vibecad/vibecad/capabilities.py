@@ -5,7 +5,7 @@ process (print services). They feed three things:
   * `./vibecad rules` writes `src/electrical/<project>.kicad_dru`, so KiCad's DRC checks what the chosen
     fab can make, and `docs/vendors/capabilities.md`, the human-readable table;
   * `./vibecad check board-rules` compares the board (copper layers, size, thickness) with the class;
-  * `./vibecad check printability` compares walls in src/system.toml and part sizes with the process.
+  * `./vibecad check printability` compares walls in src/system.toml, the measured thinnest walls of the built parts and part sizes with the process.
 Each file says where its numbers came from (`source`, `as_of`) and whether anyone has compared them
 with the vendor's page (`verified`). Treat `verified = false` numbers as a starting point.
 """
@@ -70,6 +70,7 @@ class Process(_M):
     price_min_order_usd: float = 0.0
     min_wall_mm: float
     min_feature_mm: float
+    min_protrusion_wall_mm: float | None = None  # stricter wall for bosses and fastener features, when the service says so
     hole_tolerance_mm: float
     build_volume_mm: tuple[float, float, float]
     # Vendor guideline numbers kept as data (not enforced by a check yet)
@@ -289,9 +290,11 @@ def check_board_against(pcb_file: Path, cap: Capability, c: BoardClass) -> list[
     return out
 
 
-def check_printability(root: Path, cfg: Config, part_sizes: dict[str, tuple[float, float, float]] | None = None) -> list[Finding]:
+def check_printability(root: Path, cfg: Config, part_sizes: dict[str, tuple[float, float, float]] | None = None,
+                       measure: bool = True) -> list[Finding]:
     """Walls and sizes against the print process. Every `*wall_mm` value in src/system.toml is a wall
-    that will be printed (convention: name it so); part_sizes (bounding boxes, mm) are compared with the build volume."""
+    that will be printed (convention: name it so); the built parts' thinnest walls are measured from build/mechanical/*.stl
+    (wallthickness.py, warnings); part_sizes (bounding boxes, mm) are compared with the build volume."""
     from . import params as params_mod
 
     try:
@@ -325,6 +328,10 @@ def check_printability(root: Path, cfg: Config, part_sizes: dict[str, tuple[floa
             out.append(Finding("printability", f"part {name} is {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm and does not fit "
                                f"the {proc.name} build volume of {proc.build_volume_mm[0]:g} x {proc.build_volume_mm[1]:g} x "
                                f"{proc.build_volume_mm[2]:g} mm"))
+    if measure:
+        from . import mechanical, wallthickness
+
+        out += wallthickness.check(root, proc, cap.vendor, mechanical.part_files(root))
     return out
 
 
