@@ -1,1 +1,0 @@
-- Renders no longer differ between a part built fresh and one read from the build cache: the mesh is cleaned and tessellated at one explicit tolerance (scaled to the part's size, 0.1 rad angular), so large curved parts stay smooth and committed PNGs stop changing with the state of `build/`. **Action needed:** none; `copier update` brings it.
