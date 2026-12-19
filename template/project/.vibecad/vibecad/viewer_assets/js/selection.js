@@ -29,7 +29,9 @@ export function updateEdges() {
 export function select(name) {
   state.selected = name === state.selected ? null : name;
   applySelection();
-  document.querySelector("#parts .row.sel")?.scrollIntoView({ block: "nearest" });
+  const row = document.querySelector("#parts .row.sel");
+  for (let g = row?.closest(".asm"); g; g = g.parentElement.closest(".asm")) g.setOpen(true);   // picked in the model: open its subassemblies
+  row?.scrollIntoView({ block: "nearest" });
 }
 export function applySelection() {
   const { selected, axis, box } = state;

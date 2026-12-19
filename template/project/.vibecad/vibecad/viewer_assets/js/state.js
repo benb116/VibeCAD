@@ -43,6 +43,7 @@ export const state = {
   camera: perspective,
   halfH: 1,                                   // half the parallel view's height at zoom 1
   hidden: new Set(),                          // part names
+  collapsed: new Set(),                       // closed subassemblies in the parts list, by path ("cap/latch")
   selected: null,                             // part name
   featureSel: null,                           // name of the highlighted feature
   measuring: false,

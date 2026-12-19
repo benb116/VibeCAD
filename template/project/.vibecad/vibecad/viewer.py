@@ -7,7 +7,7 @@ publishes it to GitHub Pages per PR (see .github/workflows/build.yml). With a ba
 (./vibecad diff) it also holds the "before" models and, for every changed scene, a model of the
 geometric diff (added volume green, removed red), which the page shows in its Changes mode.
 
-The viewer is view-only for now: orbit, hide and select parts, section (with filled cut faces), measure, before/after, and highlight a named
+The viewer is view-only for now: orbit, hide and select parts (grouped by subassembly when the assembly is nested), section (with filled cut faces), measure, before/after, and highlight a named
 feature (`features()` in a part file, see the mechanical-design skill). The Board and
 Schematic tabs show the KiCad files with KiCanvas (vendored, MIT), so nothing is fetched from a
 third party. Comments that
@@ -82,6 +82,30 @@ def _write_ecad_diff(out: Path, ecad: dict, base_label: str, head: dict) -> dict
                      "images": sorted(ecad.get("images", {}))}}
 
 
+def _leaves(tree: list) -> set:
+    return {leaf for n in tree for leaf in (_leaves(n["children"]) if isinstance(n, dict) else {n})}
+
+
+def merge_trees(head: list, base: list) -> list:
+    """The head's tree plus the parts only the base has, each in the subassembly it was in, because the page lists both."""
+    have = _leaves(head)
+
+    def add(out: list, extra: list) -> list:
+        groups = {n["name"]: n for n in out if isinstance(n, dict)}
+        for n in extra:
+            if not isinstance(n, dict):
+                if n not in have:
+                    out.append(n)
+            elif _leaves([n]) - have:
+                if n["name"] not in groups:
+                    groups[n["name"]] = {"name": n["name"], "children": []}
+                    out.append(groups[n["name"]])
+                add(groups[n["name"]]["children"], n["children"])
+        return out
+
+    return add(json.loads(json.dumps(head)), base)
+
+
 def _models_hash(models: Path) -> str:
     """Short content hash of every model, so the page can cache-bust model URLs (Pages caches for minutes)."""
     h = hashlib.sha256()
@@ -104,6 +128,9 @@ def build_site(root: Path, out: Path, head_scenes: dict, base_scenes: dict | Non
     for name in sorted(set(head_scenes) | set(base_scenes)):
         entry = {"name": name, "kind": "assembly" if name.startswith("assembly-") else "part",
                  "nodes": sorted(set(head_scenes.get(name, {})) | set(base_scenes.get(name, {})))}
+        trees = [getattr(s.get(name), "tree", None) for s in (head_scenes, base_scenes)]
+        if any(trees):  # a flat side's tree is its list of parts
+            entry["tree"] = merge_trees(*(t or sorted(s.get(name, {})) for t, s in zip(trees, (head_scenes, base_scenes))))
         if name in head_scenes:
             _glb(models / "head" / f"{name}.glb", name, head_scenes[name])
             entry["head"] = True
