@@ -147,3 +147,24 @@ def test_jlcpcb_copper_to_edge_matches_published_routed_limit():
         assert c.min_copper_to_edge_mm == 0.2
         assert c.min_board_mm == [3, 3] or tuple(c.min_board_mm) == (3, 3)
     assert "edge_clearance (min 0.2mm)" in capabilities.kicad_dru(cap, cap.classes[0])
+
+
+def test_printability_measures_built_walls(tmp_path):
+    """A boss whose hole leaves 0.5 mm of wall fails no `*wall_mm` parameter but is found in the geometry."""
+    import numpy as np
+    from build123d import Box, Cylinder, export_stl
+
+    from vibecad import wallthickness
+
+    def mesh(shape, name):
+        f = tmp_path / f"{name}.stl"
+        export_stl(shape, str(f))
+        return f
+
+    thin = Cylinder(2.5, 6) - Cylinder(2.0, 6)  # 0.5 mm wall
+    ok = Cylinder(2.5, 6) - Cylinder(1.0, 6)  # 1.5 mm wall
+    r = wallthickness.measure(tmp_path, "boss", mesh(thin, "thin"), 0.6, None, {})
+    assert r and abs(r[0].thickness - 0.5) < 0.05 and r[0].area > 10
+    assert wallthickness.measure(tmp_path, "boss", mesh(ok, "ok"), 0.6, None, {}) == []
+    # a solid block's sharp edges are thin only in a sliver: no region
+    assert wallthickness.measure(tmp_path, "box", mesh(Box(10, 10, 10), "box"), 0.6, None, {}) == []

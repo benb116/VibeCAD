@@ -11,7 +11,7 @@ INFO: dict[str, str] = {
     "stale-outputs": "committed documentation outputs are rebuilt from their current inputs (fix: ./vibecad docs)",
     "bom": "every part has a manufacturer part number ([sourcing] require_mpn)",
     "board-rules": "the board stays inside the chosen board house's limits (trace, drill, annular ring, clearance)",
-    "printability": "printed parts stay inside the print service's limits (walls, features, size)",
+    "printability": "printed parts stay inside the print service's limits (walls in params and as built, features, size)",
     "solderability": "footprints the [workshop] in project.toml cannot assemble (0201, QFN, BGA, bottom pads, fine pitch)",
     "features": "every part has a design-intent note, and the features it names match features() (so the viewer can highlight them)",
     "review": ".github/review.toml (the PR walkthrough) parses and its views are well formed",
