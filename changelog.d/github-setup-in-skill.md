@@ -1,0 +1,1 @@
+- The one-time GitHub setup (Pages, Actions permissions, secrets, `BOT_TOKEN`, branch protection) moved out of the generated README into the `new-project` skill, which walks the engineer through it. **Action needed:** none; `copier update` brings it (delete the section from your README if you kept it).
