@@ -28,6 +28,14 @@ from .report import Finding
 NAME = "fit"
 
 
+def overlap_volume(a, b) -> float:
+    """Shared volume in mm3. build123d >= 0.14 returns a ShapeList (no .volume) from intersect()."""
+    inter = a.intersect(b)
+    if inter is None:
+        return 0.0
+    return float(sum(s.volume for s in inter.solids()))
+
+
 def check(root: Path, assemblies: dict) -> list[Finding]:
     cfg_file = layout.mechanical(root) / "checks" / "fit.toml"
     cfg = tomllib.loads(cfg_file.read_text()) if cfg_file.exists() else {}
@@ -43,10 +51,10 @@ def check(root: Path, assemblies: dict) -> list[Finding]:
         for a, b in itertools.combinations(sorted(shapes), 2):
             spec = pairs.get(frozenset((a, b)), {})
             try:
-                inter = shapes[a].intersect(shapes[b])
-                vol = inter.volume if inter is not None else 0.0
-            except Exception:
-                vol = 0.0
+                vol = overlap_volume(shapes[a], shapes[b])
+            except Exception as e:  # a pair we cannot measure is a finding, never "no overlap"
+                out.append(Finding(NAME, f"{asm}: could not measure the overlap of {a} and {b}: {type(e).__name__}: {e}"))
+                continue
             if vol > max_int:
                 out.append(Finding(NAME, f"{asm}: {a} and {b} interfere by {vol:.3f} mm3"))
                 continue
