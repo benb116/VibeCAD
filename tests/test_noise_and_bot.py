@@ -45,6 +45,7 @@ def test_classify():
     assert c["kicad"] and c["mech"] and not c["firmware"]
     assert all(changes.classify(["vibecad"]).values())
     assert all(changes.classify([".github/workflows/build.yml"]).values())
+    assert not any(changes.classify([".github/outputs-manifest.json"]).values())
 
 
 def git(cwd, *a):

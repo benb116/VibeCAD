@@ -5,8 +5,9 @@ import re
 import subprocess
 from pathlib import Path
 
-# the PR review file only feeds the visual diff comment: it must not make CI rebuild everything
-ALL = r"^(\.vibecad/|vibecad$|\.github/(?!review\.toml$)|project\.toml$)"
+# the PR review file only feeds the visual diff comment, and the outputs manifest is written by the bot
+# (a hash of the generated files): neither must make CI rebuild everything
+ALL = r"^(\.vibecad/|vibecad$|\.github/(?!review\.toml$|outputs-manifest\.json$)|project\.toml$)"
 DOMAINS = {
     "kicad": r"^(src/electrical/(?!generated/)|src/system\.toml$|src/mechanical/board_outline\.py$)",
     "mech": r"^(src/mechanical/(?!generated/)|src/system\.toml$|src/electrical/(?!generated/))",

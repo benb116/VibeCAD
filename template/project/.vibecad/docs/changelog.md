@@ -4,6 +4,8 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+- A change to `.github/outputs-manifest.json` alone no longer makes CI rebuild every domain (`./vibecad changes` ignored only `review.toml` before, so a firmware-only PR that also touched the manifest ran the mechanical job). **Action needed:** none; `copier update` brings it.
+
 ## v0.4.1
 
 - An assembly can have subassemblies: `build(ctx)` in `src/mechanical/assemblies/<name>.py` may return nested dicts (`{"cap": {"shell": ..., "magnets": ...}, "base": ...}`), to any depth. The viewer's Parts list shows each as a group that collapses and that shows or hides as one; picking a part in the model opens its group. Fit rules, diffs and renders still see the flat list of parts, so part names must be unique across the assembly (two with the same name is an error) and `fit.toml` does not change. Assemblies that return a flat dict look and work as before. **Action needed:** none; `copier update` brings it. To use it, nest the dict your assembly returns.
