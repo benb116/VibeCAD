@@ -86,10 +86,19 @@ class Firmware(_Model):
     artifacts: list[str] = []  # globs, relative to the project root, of files a release attaches
 
 
+class PrintLimits(_Model):
+    """Per-project overrides of the print process's numbers (`.vibecad/` is the template's, so a stale value is fixed here)."""
+    min_wall_mm: float | None = Field(default=None, gt=0)
+    min_feature_mm: float | None = Field(default=None, gt=0)
+    hole_tolerance_mm: float | None = Field(default=None, gt=0)
+    build_volume_mm: tuple[float, float, float] | None = None
+
+
 class Sourcing(_Model):
     distributors: Annotated[list[str], _each("distributor", DISTRIBUTORS)] = ["digikey"]
     print_service: Annotated[str, _one_of("print service", PRINT_SERVICES)] = "home-fdm"
     print_process: str | None = None  # a process in .vibecad/capabilities/<print service>.toml; default: the first
+    print_limits: PrintLimits = PrintLimits()  # `[sourcing.print_limits]`: override the chosen process's numbers for this project
     cost_target_usd: float | None = None
     build_quantity: int = Field(default=1, ge=1)  # boards per order, for stock and price checks
     require_mpn: bool = False  # true: BOM lines without an MPN fail `./vibecad check` (turn on before the first order)

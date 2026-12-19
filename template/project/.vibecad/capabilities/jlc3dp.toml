@@ -22,10 +22,19 @@ price_min_order_usd = 2
 [[process]]
 name = "sla-resin"
 description = "Resin (SLA): fine detail, smooth surface, more brittle"
-min_wall_mm = 0.6
-min_feature_mm = 0.3
-hole_tolerance_mm = 0.15
-build_volume_mm = [400, 400, 300]
+# Compared with JLC3DP's pages on 2026-12-18 (the file stays verified = false: the other processes are not):
+# https://jlc3dp.com/capabilities/3d-printing-service/stereolithography and
+# https://jlc3dp.com/help/article/212-3D-Printing-Design-Guideline
+# Wall: 0.8 minimum, 1.5 for protrusions, snaps and fasteners, 2.0 or more recommended, 3.5 preferred.
+min_wall_mm = 0.8
+min_feature_mm = 0.8  # embossed or engraved features: 0.8 deep and 0.8 wide
+hole_tolerance_mm = 0.3
+build_volume_mm = [580, 580, 380]  # the smallest of JLC3DP's resin volumes (780 x 780 x 530 for most resins)
+min_hole_mm = 1.0
+assembly_clearance_mm = 0.2
+moving_clearance_mm = 0.5
+escape_hole_mm = 3.0  # 5.0 recommended
+general_tolerance_mm = 0.2  # +-0.2 under 100 mm, +-0.3 % above
 price_per_cm3_usd = 0.12
 price_min_order_usd = 2
 

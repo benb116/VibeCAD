@@ -73,6 +73,13 @@ class Process(_M):
     min_protrusion_wall_mm: float | None = None  # stricter wall for bosses and fastener features, when the service says so
     hole_tolerance_mm: float
     build_volume_mm: tuple[float, float, float]
+    # Vendor guideline numbers kept as data (not enforced by a check yet)
+    min_hole_mm: float | None = None
+    assembly_clearance_mm: float | None = None
+    moving_clearance_mm: float | None = None
+    escape_hole_mm: float | None = None
+    general_tolerance_mm: float | None = None
+    notes: str = ""
 
 
 class Capability(_M):
@@ -296,6 +303,13 @@ def check_printability(root: Path, cfg: Config, part_sizes: dict[str, tuple[floa
     except CapabilityError as e:
         return [Finding("printability", str(e))]
     out: list[Finding] = []
+    over = cfg.sourcing.print_limits.model_dump(exclude_none=True)
+    if over:
+        proc = proc.model_copy(update=over)
+    if not cap.verified and not over:
+        out.append(Finding("printability", f"{cap.vendor}'s {proc.name} limits are unverified (.vibecad/capabilities/{cap.name}.toml, as of "
+                           f"{cap.as_of}): compare them with {cap.source} or override them in [sourcing.print_limits] in project.toml",
+                           severity="warning"))
 
     def walk(d: dict, prefix: str = ""):
         for k, v in d.items():

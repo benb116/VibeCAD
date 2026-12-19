@@ -107,6 +107,19 @@ def test_printability(proj):
     assert sh(proj, "check", "printability").returncode == 0
 
 
+def test_print_limits_override_and_unverified_warning(proj):
+    pt = proj / "project.toml"
+    pt.write_text(pt.read_text().replace('print_service = "home-fdm"', 'print_service = "jlc3dp"') if 'print_service = "home-fdm"' in pt.read_text() else pt.read_text())
+    r = sh(proj, "check", "printability")
+    assert "unverified" in r.stdout
+    f = proj / "src/system.toml"
+    f.write_text(f.read_text().replace("wall_mm = 2.0", "wall_mm = 0.5"))
+    assert "thinner" in sh(proj, "check", "printability").stdout
+    pt.write_text(pt.read_text() + "\n[sourcing.print_limits]\nmin_wall_mm = 0.4\n")
+    r = sh(proj, "check", "printability")
+    assert "thinner" not in r.stdout and "unverified" not in r.stdout
+
+
 # ---------------------------------------------------------------- distributor BOM uploads
 
 def _write(path, header, rows):
