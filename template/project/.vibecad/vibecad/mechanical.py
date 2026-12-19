@@ -2,7 +2,8 @@
 
 A part module defines ``build()`` returning a build123d shape. An assembly module defines
 ``build(ctx)`` returning ``{name: shape}`` in one shared frame; ``ctx.part(name)`` gives a
-built part and ``ctx.board`` the board STEP from the electrical build (or None).
+built part and ``ctx.board`` the board STEP from the electrical build (or None). A value may
+itself be such a dict: a subassembly, to any depth, which the viewer shows as a collapsible group.
 """
 from __future__ import annotations
 
@@ -98,6 +99,31 @@ def assembly_files(root: Path) -> list[Path]:
     return sorted(p for p in (layout.mechanical(root) / "assemblies").glob("*.py") if not p.name.startswith("_"))
 
 
+TREE_FILE = "tree.json"  # beside an assembly's STEP files, only when it has subassemblies
+
+
+def flatten(built: dict) -> tuple[dict, list]:
+    """What an assembly's build() returned, as ({part: shape}, tree). Fit rules, diffs and renders use the flat dict,
+    so a part's name is unique in the whole assembly; a subassembly may share its name with a part.
+    The tree lists part names, and {"name": ..., "children": [...]} for each subassembly, in the order given."""
+    flat: dict = {}
+
+    def walk(level: dict) -> list:
+        out: list = []
+        for name, value in level.items():
+            if isinstance(value, dict):
+                out.append({"name": name, "children": walk(value)})
+            elif name in flat:
+                raise ValueError(f"two parts are named {name!r}: part names must be unique in the whole assembly, subassemblies included")
+            else:
+                flat[name] = value
+                out.append(name)
+        return out
+
+    tree = walk(built)
+    return flat, tree
+
+
 def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, list[Finding]]:
     """Returns (parts, assemblies, findings). Parts are exported to build/mechanical/ and cached."""
     from build123d import export_step, export_stl
@@ -138,7 +164,10 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
     assemblies: dict = {}
     for f in assembly_files(root):
         mod = _load_module(f, "assembly")
-        shapes = mod.build(ctx)
+        try:
+            shapes, tree = flatten(mod.build(ctx))
+        except ValueError as e:
+            raise ValueError(f"{f.relative_to(root)}: {e}") from e
         assemblies[f.stem] = shapes = {k: for_export(s) for k, s in shapes.items()}
         from build123d import Compound
 
@@ -149,6 +178,8 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
         nodes.mkdir(parents=True)
         for key, shape in shapes.items():
             export_step(shape, str(nodes / f"{key}.step"))
+        if any(isinstance(n, dict) for n in tree):
+            (nodes / TREE_FILE).write_text(json.dumps(tree))
         log(f"mechanical: assembly {f.stem} built")
     return parts, assemblies, findings
 

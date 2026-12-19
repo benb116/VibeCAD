@@ -1,9 +1,10 @@
-// Loading the model on show, the parts list, and choosing the scene and version.
+// Loading the model on show, and choosing the scene and version.
 import * as THREE from "three";
 import { $, MM, clip, group, caps, edges, xray, loader, state, nameOf, hash } from "./state.js";
 import { fitView } from "./camera.js";
-import { buildEdges, select, applySelection } from "./selection.js";
-import { buildCaps, placeCaps, updateClip } from "./section.js";
+import { buildEdges } from "./selection.js";
+import { drawParts } from "./parts.js";
+import { buildCaps, updateClip } from "./section.js";
 import { drawFeatures, applyFeature } from "./features.js";
 import { clearMeasure } from "./pointer.js";
 import { restoreView } from "./watch.js";
@@ -48,22 +49,9 @@ async function load() {
   root.updateMatrixWorld(true);
   state.box = new THREE.Box3().setFromObject(root);
   if (fitted !== s.name) { fitView(); fitted = s.name; }   // After / Before / Changes keep the view
-  drawParts(); buildCaps(); buildEdges(); updateClip(); drawFeatures(); applyFeature(); restoreView();
-}
-
-function drawParts() {
-  const { mode, current, hidden } = state;
-  const el = $("parts"); el.innerHTML = "";
-  const names = mode === "diff" ? ["context", "added", "removed"] : current.nodes;
-  names.forEach((n, i) => {
-    const l = document.createElement("div"); l.className = "row"; l.dataset.part = n;
-    const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: !hidden.has(n) });
-    cb.onchange = () => { cb.checked ? hidden.delete(n) : hidden.add(n); group.traverse((o) => { if (o.userData.node === n) o.visible = cb.checked; }); placeCaps(); applySelection(); };
-    const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = nodeColor(n, i);
-    const t = Object.assign(document.createElement("span"), { className: "pname", textContent: n });
-    t.onclick = sw.onclick = () => select(n);
-    l.append(cb, sw, t); el.append(l);
-  });
+  if (mode === "diff") { const groups = ["context", "added", "removed"]; drawParts(groups, (n) => nodeColor(n, groups.indexOf(n))); }
+  else drawParts(s.tree || s.nodes, (n) => nodeColor(n, s.nodes.indexOf(n)));
+  buildCaps(); buildEdges(); updateClip(); drawFeatures(); applyFeature(); restoreView();
 }
 
 export function setMode(m) {
@@ -81,7 +69,7 @@ export function setMode(m) {
 export function setScene(name) {
   const { manifest } = state;
   const current = state.current = manifest.scenes.find((s) => s.name === name) || manifest.scenes[0];
-  $("scene").value = current.name; state.hidden.clear(); state.selected = null;
+  $("scene").value = current.name; state.hidden.clear(); state.collapsed.clear(); state.selected = null;
   if (!(current.features || []).some((f) => f.name === state.featureSel)) state.featureSel = null;
   const ch = current.changes || [];
   $("changes").innerHTML = ch.length ? `<h2>Changes since ${manifest.base || "the base"}</h2>` + ch.map((c) =>

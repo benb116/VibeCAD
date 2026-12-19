@@ -37,6 +37,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from . import ecaddiff, layout
+from .mechanical import TREE_FILE
 from . import render as rnd  # noqa: E402
 from . import review as review_mod  # noqa: E402
 
@@ -138,6 +139,11 @@ def remove_worktree(root: Path, wt: Path) -> None:
 
 # ---------------------------------------------------------------- mechanical scenes
 
+class Scene(dict):
+    """{node: Shape}, plus the subassembly tree of an assembly that has one (see mechanical.flatten)."""
+    tree: list | None = None
+
+
 def load_scenes(root: Path) -> dict[str, dict]:
     """Scenes of a built tree: parts (one node each) and assemblies (a node per key), as STEP shapes.
     Returns {scene: {node: Shape}}; assemblies are named ``assembly-<name>`` like their renders."""
@@ -151,8 +157,10 @@ def load_scenes(root: Path) -> dict[str, dict]:
         if not f.name.startswith("_") and step.exists():
             scenes[f.stem] = {f.stem: _named(import_step(str(step)), f.stem)}
     for d in sorted((out / "assemblies").glob("*")) if (out / "assemblies").is_dir() else []:
-        nodes = {s.stem: _named(import_step(str(s)), s.stem) for s in sorted(d.glob("*.step"))}
+        nodes = Scene({s.stem: _named(import_step(str(s)), s.stem) for s in sorted(d.glob("*.step"))})
         if nodes:
+            if (d / TREE_FILE).exists():
+                nodes.tree = json.loads((d / TREE_FILE).read_text())
             scenes[f"assembly-{d.name}"] = nodes
     return scenes
 

@@ -7,7 +7,7 @@ let pendingView = JSON.parse(sessionStorage.getItem(VIEW_KEY) || "null");
 sessionStorage.removeItem(VIEW_KEY);
 function saveView() {
   sessionStorage.setItem(VIEW_KEY, JSON.stringify({ pos: state.camera.position.toArray(), up: state.camera.up.toArray(), target: controls.target.toArray(),
-    height: state.halfH / parallel.zoom, axis: state.axis, cut: $("cut").value, flip: $("flip").checked, selected: state.selected, hidden: [...state.hidden] }));
+    height: state.halfH / parallel.zoom, axis: state.axis, cut: $("cut").value, flip: $("flip").checked, selected: state.selected, hidden: [...state.hidden], collapsed: [...state.collapsed] }));
 }
 export function restoreView() {
   const v = pendingView; pendingView = null;
@@ -17,6 +17,7 @@ export function restoreView() {
   $("cut").value = v.cut; $("flip").checked = v.flip;
   if (v.axis) document.querySelector(`#axis button[data-axis="${v.axis}"]`).click();
   v.hidden.forEach((n) => document.querySelector(`#parts .row[data-part="${n}"] input`)?.click());
+  (v.collapsed || []).forEach((p) => document.querySelector(`#parts .asm[data-asm="${CSS.escape(p)}"]`)?.setOpen(false));
   if (v.selected) select(v.selected);
 }
 export function watchBuilds() {
