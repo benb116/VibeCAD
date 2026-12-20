@@ -33,7 +33,8 @@ run = "./vibecad electrical --only renders"
 [[output]]
 path = "src/mechanical/generated/*.png"
 kind = "docs"
-inputs = ["src/mechanical/**", "src/system.toml", "src/electrical/generated/board.step"]
+# only what can change a shape: Python, and supplier geometry in purchased/ (not notes, PDFs, hardware.toml, checks.toml, fit.toml)
+inputs = ["src/mechanical/**/*.py", "src/mechanical/purchased/**/*.step", "src/mechanical/purchased/**/*.stp", "src/mechanical/purchased/**/*.stl", "src/mechanical/purchased/**/*.brep", "src/mechanical/purchased/**/*.dxf", "src/mechanical/purchased/**/*.svg", "src/system.toml", "src/electrical/generated/board.step"]
 run = "./vibecad mechanical --render"
 
 [[output]]
@@ -59,5 +60,5 @@ run = "./vibecad rules"
 [[output]]
 path = "build/fab/"
 kind = "fab"
-inputs = ["src/electrical/*.kicad_pcb", "src/electrical/*.kicad_sch", "src/electrical/*.kicad_pro", "src/electrical/*.kicad_dru", "src/electrical/lib/**", "src/mechanical/**", "src/system.toml", "project.toml", ".vibecad/profiles/**"]
+inputs = ["src/electrical/*.kicad_pcb", "src/electrical/*.kicad_sch", "src/electrical/*.kicad_pro", "src/electrical/*.kicad_dru", "src/electrical/lib/**", "src/mechanical/**", "docs/fab/*.md", "src/system.toml", "project.toml", ".vibecad/profiles/**"]
 run = "./vibecad fab"

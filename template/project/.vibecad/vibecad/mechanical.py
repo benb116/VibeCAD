@@ -48,9 +48,13 @@ def _tool_version() -> str:
     return h.hexdigest()
 
 
+GEOMETRY_SUFFIXES = (".step", ".stp", ".stl", ".brep", ".dxf", ".svg")  # keep in step with outputs.toml
+
+
 def key_inputs(root: Path) -> list[Path]:
     """Everything a part's geometry can depend on besides its own file: `system.toml`, every helper module under
-    src/mechanical/ (skeleton.py, _helpers.py, board_outline.py, other parts) and the supplier files in purchased/.
+    src/mechanical/ (skeleton.py, _helpers.py, board_outline.py, other parts) and the supplier geometry files in purchased/
+    (not their notes, datasheets or hardware.toml: they cannot change a shape).
     Not generated/ (outputs) and not assemblies/ (they are built after the parts and cannot change them)."""
     mech = layout.mechanical(root)
     skip = {"generated", "assemblies", "__pycache__"}
@@ -58,7 +62,7 @@ def key_inputs(root: Path) -> list[Path]:
     files += (p for p in mech.rglob("*.py") if not skip & set(p.relative_to(mech).parts))
     purchased = mech / "purchased"
     if purchased.is_dir():
-        files += (p for p in purchased.rglob("*") if p.is_file())
+        files += (p for p in purchased.rglob("*") if p.is_file() and p.suffix.lower() in GEOMETRY_SUFFIXES)
     return sorted(set(p for p in files if p.is_file()))
 
 

@@ -222,7 +222,7 @@ def scaled_bom(base: Path, step: P.Bom, out: Path, qty: int, spares_pct: float) 
 
 # ---------------------------------------------------------------- one profile
 
-def checklist(prof: P.Profile, order: dict, files: list[str], cap: C.Capability | None, extra: list[str]) -> list[str]:
+def checklist(root: Path, prof: P.Profile, order: dict, files: list[str], cap: C.Capability | None, extra: list[str]) -> list[str]:
     items = [f"Files built from commit `{order.get('commit', '?')[:8]}`" + (" (uncommitted changes: commit before ordering)" if order.get("dirty") else ""),
              f"Upload: {prof.upload}"]
     if prof.kind in ("board", "assembly"):
@@ -241,6 +241,10 @@ def checklist(prof: P.Profile, order: dict, files: list[str], cap: C.Capability 
                   "Check substitutions it offers against the design's decision records before accepting them",
                   "Compare stock for the quantity here, not for one board"]
     items += extra
+    if (root / fab.OUT / prof.name / fab.ORDER_NOTES).is_file():
+        items.append(f"Follow `{fab.ORDER_NOTES}` (shown above): it holds this project's own instructions for the vendor")
+    elif prof.kind in ("print", "board", "assembly"):
+        items.append(f"No order notes: write `{fab.NOTES_DIR}/{prof.name}.md` (print orientation, supports, finish, colour, quantities, panel notes) and run `./vibecad fab`")
     if cap is not None and not cap.verified:
         items.append(f"The {cap.vendor} capability numbers are not verified against their page ({cap.source}, as of {cap.as_of}): compare them first")
     return items
@@ -250,14 +254,17 @@ def _fmt_usd(v) -> str:
     return "n/a" if v is None else f"${v:,.2f}"
 
 
-def _md(prof: P.Profile, order: dict, files: list[str], items: list[str], cost_lines: list[tuple[str, str]]) -> str:
+def _md(prof: P.Profile, order: dict, files: list[str], items: list[str], cost_lines: list[tuple[str, str]], notes: str = "") -> str:
     out = [f"# Quote: {prof.title}", "", f"Vendor: {prof.vendor} · profile `{prof.name}` · {order['quantity']} unit(s)", "",
            "## Order details", ""]
     for k, v in order["details"].items():
         out.append(f"- **{k}**: {v}")
     out += ["", "## Files to upload", "", *(f"- `{f}`" for f in files), "", "## Indicative price", ""]
     out += [f"- {k}: {v}" for k, v in cost_lines] or ["- no price data"]
-    out += ["", f"_{DISCLAIMER}_", "", "## Upload checklist", "", *(f"- [ ] {i}" for i in items), ""]
+    out += ["", f"_{DISCLAIMER}_", ""]
+    if notes.strip():
+        out += ["## Order notes", "", notes.strip(), ""]
+    out += ["## Upload checklist", "", *(f"- [ ] {i}" for i in items), ""]
     return "\n".join(out)
 
 
@@ -350,9 +357,11 @@ def quote_profile(root: Path, cfg: Config, prof: P.Profile, qty: int, status: di
 
     order = {"profile": prof.name, "vendor": prof.vendor, "kind": prof.kind, "quantity": qty, "details": details,
              "commit": git["commit"] or "", "dirty": git["dirty"], "files": files, "indicative_total_usd": total, "raw": raw}
-    items = checklist(prof, order, files, cap, extra)
+    items = checklist(root, prof, order, files, cap, extra)
+    notes_file = base / fab.ORDER_NOTES
+    notes_text = notes_file.read_text() if notes_file.is_file() else ""
     order["checklist"] = items
-    (out_dir / "QUOTE.md").write_text(_md(prof, order, files, items, cost))
+    (out_dir / "QUOTE.md").write_text(_md(prof, order, files, items, cost, notes_text))
     (out_dir / "quote.json").write_text(json.dumps(order, indent=2, default=str) + "\n")
     return order, findings
 

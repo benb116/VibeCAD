@@ -26,6 +26,17 @@ OUT = "build/fab"
 POS_FIELDS = {"ref": "Ref", "value": "Val", "package": "Package", "x": "PosX", "y": "PosY", "rot": "Rot", "side": "Side"}
 
 
+ORDER_NOTES = "ORDER-NOTES.md"
+NOTES_DIR = "docs/fab"
+
+
+def order_notes_file(root: Path, name: str) -> Path | None:
+    """The project's instructions for this package (print orientation, supports, finish, quantities, panel
+    notes): `docs/fab/<package>.md`. Copied into the package as ORDER-NOTES.md and attached to releases."""
+    f = root / NOTES_DIR / f"{name}.md"
+    return f if f.is_file() else None
+
+
 def _run(cmd: list[str]) -> None:
     print("+", " ".join(cmd))
     r = subprocess.run(cmd)
@@ -233,10 +244,14 @@ def build_profile(root: Path, prof: P.Profile) -> list[Finding]:
             findings += _copy(root, out, s)
     for zname, dirs in prof.zips.items():
         findings += _zip(base, zname, dirs)
+    notes = order_notes_file(root, prof.name)
+    if notes:
+        shutil.copy2(notes, base / ORDER_NOTES)
     files = {p.relative_to(base).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
              for p in sorted(base.rglob("*")) if p.is_file()}
     (base / "MANIFEST.json").write_text(json.dumps(
-        {"profile": prof.name, "title": prof.title, "upload": prof.upload, "git": _git(root), "files": files},
+        {"profile": prof.name, "title": prof.title, "upload": prof.upload, "order_notes": ORDER_NOTES if notes else None,
+         "git": _git(root), "files": files},
         indent=2) + "\n")
     return findings
 

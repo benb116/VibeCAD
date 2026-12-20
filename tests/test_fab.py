@@ -199,3 +199,38 @@ def test_hardware_toml_feeds_distributor_bom_without_a_board(proj):
     assert [(x["McMaster-Carr Part Number"], x["Quantity"]) for x in rows] == [("91290A115", "4")]
     r = fab(proj, "--for", "digikey-bom")
     assert "skipped" in r.stdout
+
+
+def test_order_notes_are_copied_into_the_package(proj, monkeypatch):
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    (proj / "docs" / "fab").mkdir(parents=True, exist_ok=True)
+    (proj / "docs" / "fab" / "home-fdm.md").write_text("Print the base flat, no supports on the show face.\n")
+    r = fab(proj, "--for", "home-fdm")
+    assert r.returncode == 0, r.stdout + r.stderr
+    base = proj / "build/fab/home-fdm"
+    assert "show face" in (base / "ORDER-NOTES.md").read_text()
+    m = json.loads((base / "MANIFEST.json").read_text())
+    assert m["order_notes"] == "ORDER-NOTES.md" and "ORDER-NOTES.md" in m["files"]
+
+
+def test_no_order_notes_means_none_in_the_manifest(proj, monkeypatch):
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    fab(proj, "--for", "home-fdm")
+    base = proj / "build/fab/home-fdm"
+    assert not (base / "ORDER-NOTES.md").exists()
+    assert json.loads((base / "MANIFEST.json").read_text())["order_notes"] is None
+
+
+def test_purchased_notes_do_not_change_part_cache_key(proj):
+    sys.path.insert(0, str(proj / ".vibecad"))
+    try:
+        from vibecad import mechanical
+    finally:
+        sys.path.pop(0)
+    purchased = proj / "src" / "mechanical" / "purchased"
+    purchased.mkdir(parents=True, exist_ok=True)
+    (purchased / "screw.step").write_text("ISO-10303-21;")
+    (purchased / "note.md").write_text("a")
+    (purchased / "hardware.toml").write_text("")
+    names = {p.name for p in mechanical.key_inputs(proj)}
+    assert "screw.step" in names and "note.md" not in names and "hardware.toml" not in names
