@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import agents, checkinfo, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, mechanical, orders, outputs, projectchecks, quote, release, release_rules, requirements, review, solderability, templatecheck
+from . import agents, checkinfo, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, mechanical, orders, outputs, projectchecks, quote, release, release_rules, requirements, review, solderability, templatecheck, tracking
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
@@ -265,6 +265,8 @@ def build_parser() -> argparse.ArgumentParser:
     ab = sub.add_parser("add-board", help="add the blank KiCad project (src/electrical/) once the design needs a custom board")
     ab.add_argument("--house", help="PCB fab house to start with (sets [electrical] board_house): jlcpcb | pcbway | oshpark")
     sub.add_parser("orders", help="orders and shipments from docs/orders/index.csv: status table and spend")
+    tr = sub.add_parser("track", help="latest carrier status of open orders (ordered/shipped with a tracking value) via Ship24; needs SHIP24_API_KEY, see docs/orders/README.md")
+    tr.add_argument("--update", action="store_true", help="record shipped / delivered status and dates in docs/orders/index.csv")
     sub.add_parser("rules", help="write src/electrical/<project>.kicad_dru and docs/vendors/capabilities.md from .vibecad/capabilities/*.toml")
     sub.add_parser("bom-refresh", help="look up stock, price and lifecycle at the configured distributors (needs network; keys per docs/vendors/sourcing.md)")
     ps = sub.add_parser("part-search", help="look one MPN up at the configured distributors, or those named with --provider (e.g. octopart); needs keys per docs/vendors/sourcing.md")
@@ -396,6 +398,8 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "orders":
             print(orders.table(root, cfg))
             findings = orders.check(root)
+        elif a.cmd == "track":
+            findings = tracking.run(root, a.update)
         elif a.cmd in ("mcp", "agents"):
             try:
                 print("wrote: " + (", ".join(agents.sync(root, cfg)) or "nothing to change"))

@@ -678,3 +678,30 @@ def test_no_dev_container_left_in_docs_skills_or_messages():
                 continue
             hits += [f"{f.relative_to(root)}:{n}" for n, line in enumerate(text.splitlines(), 1) if pat.search(line)]
     assert not hits, "stale reference to the removed dev container or tools/ scripts:\n" + "\n".join(hits)
+
+
+def test_track_parses_numbers_and_updates_index(tmp_path):
+    import sys
+    dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
+    sys.path.insert(0, str(dst / ".vibecad"))
+    from vibecad import tracking
+    assert tracking.parse_number("DHL 1234567890") == "1234567890"
+    assert tracking.parse_number("https://t.17track.net/en#nums=RR123456789CN") == "RR123456789CN"
+    assert tracking.parse_number("https://www.ups.com/track?tracknum=1Z999AA10123456784&loc=en") == "1Z999AA10123456784"
+    assert tracking.parse_number("pending") == ""
+    _orders(dst, HDR + "O1,jlcpcb,shipped,boards,2026-01-15,,,DHL 1234567890,,,,,12.5,\nO2,x,ordered,,2026-01-16,,,,,,,,,\nO3,x,delivered,,2026-01-01,,2026-01-05,1234567899,,,,,,\n")
+    calls = []
+
+    def http(method, url, headers, body):
+        calls.append(body["trackingNumber"])
+        return {"data": {"trackings": [{"shipment": {"statusMilestone": "delivered", "delivery": {"estimatedDeliveryDate": "2026-01-29T00:00:00Z"}},
+                                        "events": [{"status": "Delivered", "occurrenceDatetime": "2026-01-28T10:00:00Z", "location": "Home"},
+                                                   {"status": "In transit", "occurrenceDatetime": "2026-01-20T10:00:00Z"}]}]}}
+    out = []
+    f = tracking.run(dst, update=False, env={}, http=http, out=out.append)
+    assert calls == [] and f and f[0].severity == "warning"
+    f = tracking.run(dst, update=True, env={"SHIP24_API_KEY": "k"}, http=http, out=out.append)
+    assert calls == ["1234567890"] and not f
+    row = (dst / "docs/orders/index.csv").read_text().splitlines()[1]
+    assert ",delivered," in row and "2026-01-28" in row
+    assert sh(dst, "check", "orders").returncode == 0

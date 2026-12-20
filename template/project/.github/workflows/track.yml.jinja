@@ -1,0 +1,60 @@
+# Latest carrier status of the open orders in docs/orders/index.csv, checked daily and on demand.
+#
+# Keeps one issue titled "Shipments" up to date with the status table while an order is ordered or shipped,
+# and closes it when nothing is on its way. Does not commit: run `./vibecad track --update` locally (or ask Claude to)
+# to record shipped/delivered in index.csv. Needs the SHIP24_API_KEY secret of docs/orders/README.md; without it
+# the run only says so.
+
+name: Track shipments
+
+on:
+  schedule:
+    - cron: "43 7 * * *"      # daily, 07:43 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: track
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  track:
+    runs-on: ubuntu-24.04
+    env:
+      SHIP24_API_KEY: ${{ secrets.SHIP24_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/tool-cache
+      - name: Install the tools
+        run: ./vibecad setup --yes
+
+      - name: Look up the shipments
+        run: |
+          mkdir -p build
+          ./vibecad track | tee build/track.md
+
+      - name: Keep the Shipments issue current
+        run: |
+          set -euo pipefail
+          title="Shipments"
+          num=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+                  --jq "[.[] | select(.title == \"$title\" and (.pull_request | not))][0].number // empty")
+          if ! grep -q '^| id ' build/track.md; then
+            [ -n "$num" ] && gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$num" -f state=closed >/dev/null
+            exit 0
+          fi
+          { echo "Status of open orders on $(date -u +%F):"; echo; grep -E '^\||^[A-Za-z0-9_.]+: ' build/track.md
+            echo; echo "Record it with \`./vibecad track --update\`."; } > issue.md
+          if [ -n "$num" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$num" -F body=@issue.md >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -F body=@issue.md >/dev/null
+          fi
