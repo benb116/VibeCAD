@@ -11,7 +11,7 @@ Use [Copier](https://copier.readthedocs.io/) rather than a plain GitHub template
 - **Restart** a project (a new major revision, or a fresh start after a learning project) by running `copier copy` into a new repo and carrying over only the source you want, or by `copier recopy` in place.
 - Changing a choice later (switching print service, adding FreeCAD) is `copier update --skip-answered --trust -d question=value` with a new answer or an edit to `project.toml`, plus a decision record saying why.
 
-A Claude skill (`/new-project`) wraps this: it runs the kickoff conversation, answers the questions, and writes the first requirements and decisions.
+A Claude skill (`/new-project`) wraps this: it runs the kickoff conversation, answers the questions, and writes the first requirements and decisions. Only a project name is needed to start; for a vague idea, run `/concept-brainstorm` first (it questions the engineer and writes `docs/concept.md`, which `/new-project` reads).
 
 The template is in [`template/project/`](../template/project) (selected by `_subdirectory` in the root [`copier.yml`](../copier.yml)). Template files use `[[ ]]` for Jinja variables, so GitHub Actions `${{ }}` expressions in workflows pass through untouched. Tooling lives in the project's `.vibecad/` (the `.vibecad/vibecad/` Python package, `.vibecad/params.py` for `import params`), is run through `./vibecad`, and is pinned by `.vibecad/requirements.txt` (Python) and by `KICAD_SUPPORTED_MAJOR` / `KICAD_IMAGE` in `.vibecad/vibecad/env.py` (KiCad).
 
@@ -110,7 +110,7 @@ my-widget/
     capabilities/           what each board house and print service can make (classes, minimums, source and date);
                             feeds `src/electrical/<name>.kicad_dru`, `docs/vendors/capabilities.md` and the board and printability checks (the workshop-side `solderability` check uses `[workshop]` in `project.toml` and `.vibecad/vibecad/solderability.py`)
     scaffold/               the blank KiCad project that `./vibecad add-board` copies into src/electrical/
-    skills/                 the template's skills (Agent Skills): new-project, trade-study, part-selection, schematic-layout, mechanical-design,
+    skills/                 the template's skills (Agent Skills): concept-brainstorm, new-project, trade-study, part-selection, schematic-layout, mechanical-design,
                             firmware, design-review, release, bench-results, status, ...
     docs/                   about the template: update.md, changelog.md, agents.md
     requirements.txt        pinned Python dependencies; setup-cloud.sh installs the tools in a cloud session
