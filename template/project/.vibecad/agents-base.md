@@ -32,6 +32,7 @@ A mechatronic project (board, printed/machined parts, firmware) in one repo, bui
 | what is unreleased, what blocks a tag | `./vibecad status`; release with `./vibecad release check <tag>` |
 | a project-specific check | a script plus a `checks.project` table in `project.toml` (`name`, `run`, optional `inputs`, `description`); it runs from the project root with the tooling's `python` and `VIBECAD_ROOT` set, exits non-zero to fail, and `docs/requirements.md` can cite its name |
 | a stock, price or lifecycle check | `./vibecad bom-refresh`; `./vibecad part-import C<LCSC#>` brings in a symbol, footprint and 3D model |
+| the latest carrier status of open orders | `./vibecad track [--update]` (needs `SHIP24_API_KEY`, see `docs/orders/README.md`) |
 | an indicative quote | `./vibecad quote [--for <profile>] [--qty N]` (never orders anything); logging: `./vibecad orders` |
 | a board, fab rules | `./vibecad add-board` (a project without a board), `./vibecad board-sync`, `./vibecad rules` (from `.vibecad/capabilities/*.toml`) |
 | a part to buy | `./vibecad part-search`; `./vibecad fab` builds the order packages; `./vibecad release-next` suggests the next tag |
