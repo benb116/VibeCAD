@@ -54,6 +54,7 @@ jobs:
       - run: apt-get update -q && apt-get install -y -q --no-install-recommends git ca-certificates python3-venv python3-pip
       - uses: actions/checkout@v5
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE/.git"
       - run: |
           python3 -m venv /tmp/v && /tmp/v/bin/pip install -q -r requirements-dev.txt
           cfg="$HOME/.config/kicad/10.0" && mkdir -p "$cfg" && cp /usr/share/kicad/template/fp-lib-table /usr/share/kicad/template/sym-lib-table "$cfg/"
