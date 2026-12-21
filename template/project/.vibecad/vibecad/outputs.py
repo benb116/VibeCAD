@@ -21,6 +21,7 @@ class Output:
     inputs: list[str]
     run: str
     needs: str = ""
+    exclude: tuple[str, ...] = ()  # patterns taken out of inputs
 
 
 def manifest_file(root: Path) -> Path:
@@ -38,7 +39,7 @@ def load(root: Path) -> list[Output]:
             raise ValueError(f"{f}: output {o.get('path')!r} needs kind = \"docs\" or \"fab\"")
         if o.get("needs") == "electrical" and not board:
             continue
-        outs.append(Output(o["path"], o["kind"], list(o["inputs"]), o["run"], o.get("needs", "")))
+        outs.append(Output(o["path"], o["kind"], list(o["inputs"]), o["run"], o.get("needs", ""), tuple(o.get("exclude", ()))))
     return outs
 
 
@@ -59,7 +60,7 @@ def expand(root: Path, patterns: list[str]) -> list[Path]:
 def inputs_hash(root: Path, out: Output) -> str:
     h = hashlib.sha256()
     h.update(out.run.encode())
-    for f in expand(root, out.inputs):
+    for f in sorted(set(expand(root, out.inputs)) - set(expand(root, list(out.exclude)))):
         h.update(f.relative_to(root).as_posix().encode() + b"\0")
         h.update(hashlib.sha256(f.read_bytes()).digest())
     return h.hexdigest()
