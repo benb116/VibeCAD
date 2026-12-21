@@ -103,7 +103,7 @@ _migrations:
   - version: v0.2.9
     when: "[[ _stage == 'after' ]]"
     command:
-      - python3
+      - "[[ _copier_python ]]"  # reads TOML (3.11+): the system python3 may be older
       - -c
       - |
         import pathlib, shutil

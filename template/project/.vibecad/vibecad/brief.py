@@ -11,7 +11,6 @@ from __future__ import annotations
 import importlib.util
 import re
 import subprocess
-import tomllib
 from pathlib import Path
 
 ITEMS = 5
@@ -35,6 +34,10 @@ def tooling_installed(root: Path) -> bool:
 
 
 def _project_name(root: Path) -> str:
+    try:
+        import tomllib  # 3.11+: the session hook runs with the system python3, which may be older
+    except ImportError:
+        return root.name
     try:
         return tomllib.loads((root / "project.toml").read_text()).get("project", {}).get("name") or root.name
     except (OSError, tomllib.TOMLDecodeError):

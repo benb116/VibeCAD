@@ -48,8 +48,11 @@ elif feat["avr"]:
     bad |= bool(miss)
 else:
     print("firmware not needed")
-import tomllib
+try:
+    import tomllib  # 3.11+: without a .venv this is the system python3, and "core MISSING" above already says what to do
+except ImportError:
+    tomllib = None
 _t = root / "project.toml"
-if want_fw and _t.exists() and tomllib.loads(_t.read_text()).get("firmware", {}).get("install"):
+if tomllib and want_fw and _t.exists() and tomllib.loads(_t.read_text()).get("firmware", {}).get("install"):
     print("firmware install command set in project.toml: .vibecad/setup runs it (not checked here)")
 sys.exit(1 if bad else 0)

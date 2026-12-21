@@ -26,7 +26,8 @@ while [ $# -gt 0 ]; do
 done
 export PYTHONDONTWRITEBYTECODE=1
 want() { [ ${#domains[@]} = 0 ] || [[ " ${domains[*]} " == *" $1 "* ]]; }  # does this run cover the domain?
-feat() { (cd .vibecad && python3 -m vibecad.env "$@"); }
+# the .venv's Python (made in step 1), not the system python3: that may be too old (macOS ships 3.9, without tomllib)
+feat() { (cd .vibecad && ../.venv/bin/python -m vibecad.env "$@"); }
 
 # 0. system packages a bare Linux image lacks (CI containers): python venv/pip, git, a C compiler for firmware host tests
 if [ $sysdeps = 1 ] && command -v apt-get >/dev/null; then

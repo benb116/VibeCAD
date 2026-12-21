@@ -1,6 +1,6 @@
 """One-off: turn the entries of an old `docs/orders.toml` into rows of docs/orders/index.csv.
 
-Standard library only and loaded by file path, because the copier migration that calls it runs with the system Python,
+Standard library only and loaded by file path, because the copier migration that calls it runs with copier's Python,
 before the project's packages (pydantic, ...) are installed.
 """
 from __future__ import annotations
