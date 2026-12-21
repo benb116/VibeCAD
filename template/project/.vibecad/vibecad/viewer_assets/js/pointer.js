@@ -8,7 +8,7 @@ import { formatLength } from "./scale.js";
 // The first visible point of the model under the pointer. In a section, a first hit on a back face
 // means the click landed on that part's cut face.
 const ray = new THREE.Raycaster();
-function hitAt(e) {
+export function hitAt(e) {
   const r = renderer.domElement.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), state.camera);
   return ray.intersectObjects(group.children, true).find((h) => h.object.visible && (!state.axis || clip.distanceToPoint(h.point) >= 0));

@@ -2,16 +2,22 @@
 // OrbitControls still pans and zooms; its own rotation keeps Z up and stops at the poles.
 import * as THREE from "three";
 import { renderer, controls, state } from "./state.js";
+import { hitAt } from "./pointer.js";
 
 const canvas = renderer.domElement;
 const q = new THREE.Quaternion(), axis = new THREE.Vector3();
 controls.enableRotate = false;
 
-// Turn the camera, and its up direction, about an axis given in the camera's own frame, around the orbit target.
+// The centre of rotation: the model point under the pointer when the drag starts (as in SolidWorks), else the orbit target.
+const pivot = new THREE.Vector3();
+
+// Turn the camera, its up direction and the orbit target about an axis given in the camera's own frame, around the pivot.
+// The target turns with the camera, so it stays on the view axis and the view does not jump.
 function turn(x, y, z, angle) {
   const camera = state.camera;
   q.setFromAxisAngle(axis.set(x, y, z).applyQuaternion(camera.quaternion), angle);
-  camera.position.sub(controls.target).applyQuaternion(q).add(controls.target);
+  camera.position.sub(pivot).applyQuaternion(q).add(pivot);
+  controls.target.sub(pivot).applyQuaternion(q).add(pivot);
   camera.up.applyQuaternion(q);
   camera.lookAt(controls.target);
 }
@@ -22,6 +28,7 @@ canvas.addEventListener("pointerdown", (e) => {
   down.add(e.pointerId);
   const rotates = down.size === 1 && e.button === 0 && !(e.ctrlKey || e.metaKey || e.shiftKey);   // with a modifier: pan
   last = rotates ? [e.clientX, e.clientY] : null;
+  if (rotates) pivot.copy((hitAt(e) || { point: controls.target }).point);   // empty space: keep the current target
 });
 canvas.addEventListener("pointermove", (e) => {
   if (!last || !down.has(e.pointerId)) return;
