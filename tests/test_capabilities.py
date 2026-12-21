@@ -181,3 +181,24 @@ def test_printability_measures_built_walls(tmp_path):
     assert wallthickness.measure(tmp_path, "boss", mesh(ok, "ok"), 0.6, None, {}) == []
     # a solid block's sharp edges are thin only in a sliver: no region
     assert wallthickness.measure(tmp_path, "box", mesh(Box(10, 10, 10), "box"), 0.6, None, {}) == []
+
+
+def test_thickness_cutoff_matches_the_full_ray_cast(tmp_path):
+    """Capping rays at max_dist and testing only nearby triangles gives the same thickness wherever it is below the cap."""
+    import numpy as np
+    from build123d import Box, Cylinder, export_stl
+
+    from vibecad import wallthickness as w
+
+    shape = (Box(30, 20, 12) - Cylinder(6, 12)) + Cylinder(2.5, 20) - Cylinder(1.5, 20)
+    f = tmp_path / "part.stl"
+    export_stl(shape, str(f))
+    tris = w.read_stl(f)
+    pts, normals, _ = w.sample_surface(tris, np.random.default_rng(0))
+    full = w.thickness(tris, pts, normals)
+    cap = 2.5
+    fast = w.thickness(tris, pts, normals, max_dist=cap)
+    below = full < cap
+    assert below.any() and (~below).any()
+    assert np.allclose(fast[below], full[below], atol=1e-9)
+    assert np.all(fast[~below] >= cap - 1e-9)
