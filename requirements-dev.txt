@@ -2,3 +2,4 @@
 copier==9.19.1
 pytest
 pytest-xdist
+ty==1.5.0

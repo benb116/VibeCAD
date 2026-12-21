@@ -1,0 +1,10 @@
+# Tooling config for this repo only (the template does not ship it). Type checking: Astral's ty, `ty check`.
+[tool.ty.environment]
+# tools/ and tests/ import the tooling package by name.
+extra-paths = ["template/project/.vibecad"]
+python-version = "3.12"
+
+[tool.ty.src]
+# Only the tooling that every generated project runs. Generated projects' own parts (build123d scripts), examples and
+# tests are left out: they are dynamic or fixture-heavy and would only add noise.
+include = ["template/project/.vibecad/vibecad", "template/project/.vibecad/params.py", "template/project/.vibecad/answers_diff.py", "tools"]
