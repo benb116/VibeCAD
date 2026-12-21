@@ -67,15 +67,14 @@ export function setMode(m) {
   hash(); load();
 }
 
-// An assembly with configurations is one entry in the list and a row of pose buttons; each pose is a scene of its own
+// An assembly with configurations is one entry in the list and a dropdown of poses; each pose is a scene of its own
 // (same part names), so switching keeps the view, the hidden parts, the selection and the section.
 function drawPoses(current) {
   const box = $("poses"), poses = current.poses || [];
   box.hidden = poses.length < 2; box.innerHTML = "";
-  for (const p of poses) {
-    const b = document.createElement("button"); b.textContent = p.name; b.dataset.pose = p.name;
-    b.classList.toggle("on", p.name === current.pose); b.onclick = () => setScene(p.scene, true); box.append(b);
-  }
+  for (const p of poses) box.append(new Option(p.name, p.scene));
+  box.value = current.name;
+  box.onchange = () => setScene(box.value, true);
 }
 
 export function setScene(name, keep = false) {
