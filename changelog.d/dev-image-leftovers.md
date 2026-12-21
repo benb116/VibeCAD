@@ -1,0 +1,1 @@
+- Removed two leftover references to the removed dev container: the `template-update` skill no longer asks whether "the dev image" is available (`.vibecad/doctor` shows what is installed), and `docs/dev-environment.md` no longer says "without the container". **Action needed**: none; `copier update` brings it.

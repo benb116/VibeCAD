@@ -667,6 +667,7 @@ def test_no_dev_container_left_in_docs_skills_or_messages():
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent
     pat = re.compile(r"dev[ -]?container|devcontainer|\btools/setup\b", re.I)
+    image = re.compile(r"dev[ _-]image", re.I)  # history.md is the log and may name it
     hits = []
     for base in (root / "docs", root / "template", root / "AGENTS.md", root / "README.md"):
         for f in ([base] if base.is_file() else base.rglob("*")):
@@ -676,7 +677,8 @@ def test_no_dev_container_left_in_docs_skills_or_messages():
                 text = f.read_text()
             except UnicodeDecodeError:
                 continue
-            hits += [f"{f.relative_to(root)}:{n}" for n, line in enumerate(text.splitlines(), 1) if pat.search(line)]
+            hits += [f"{f.relative_to(root)}:{n}" for n, line in enumerate(text.splitlines(), 1)
+                     if pat.search(line) or (f.name != "history.md" and image.search(line))]
     assert not hits, "stale reference to the removed dev container or tools/ scripts:\n" + "\n".join(hits)
 
 
