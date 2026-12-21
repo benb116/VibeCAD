@@ -76,7 +76,7 @@ const manifest = state.manifest = await (await fetch("manifest.json", { cache: "
 if (manifest.watch) watchBuilds();
 const hasE = manifest.electrical && (manifest.electrical.board || (manifest.electrical.schematic || []).length);
 if (hasE) $("tabs").hidden = false;
-for (const s of manifest.scenes) $("scene").append(new Option(s.name + (s.diff ? "  •  changed" : ""), s.name));
+for (const s of manifest.scenes.filter((s) => !s.pose_of)) $("scene").append(new Option(s.name + (s.diff ? "  •  changed" : ""), s.name));
 const q = new URLSearchParams(location.hash.slice(1));
 state.featureSel = q.get("feature");
 state.emode = ["head", "base", "diff"].includes(q.get("emode")) ? q.get("emode") : (manifest.electrical && manifest.electrical.diff ? "diff" : "head");

@@ -13,6 +13,11 @@ src/mechanical/checks/fit.toml:
     a = "board"
     b = "lid"
     min_clearance_mm = 0.3
+    [[pair]]
+    a = "latch"
+    b = "base"
+    contact = true
+    configs = ["closed"]         # only in these configurations of an assembly with CONFIGS; default: all
 
 Pairs not listed must not interfere. Assemblies get the board under the key "board" if they place it.
 """
@@ -41,9 +46,12 @@ def check(root: Path, assemblies: dict) -> list[Finding]:
     cfg = tomllib.loads(cfg_file.read_text()) if cfg_file.exists() else {}
     max_int = cfg.get("defaults", {}).get("max_interference_mm3", 0.01)
     contact_tol = cfg.get("defaults", {}).get("contact_tolerance_mm", 0.01)
-    pairs = {frozenset((p["a"], p["b"])): p for p in cfg.get("pair", [])}
+    all_pairs = cfg.get("pair", [])
     out: list[Finding] = []
     for asm, shapes in assemblies.items():
+        config = getattr(shapes, "config", None)
+        # A pair with `configs` applies only to those configurations; a pair without it applies to all of them.
+        pairs = {frozenset((p["a"], p["b"])): p for p in all_pairs if "configs" not in p or config in p["configs"]}
         for k in pairs:
             for n in k:
                 if n not in shapes:

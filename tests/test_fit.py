@@ -28,3 +28,19 @@ def test_measuring_error_is_a_finding(tmp_path):
 
     f = run(tmp_path, Broken(), Box(1, 1, 1))
     assert len(f) == 1 and "could not measure" in f[0].message
+
+
+def test_pair_configs_filter(tmp_path):
+    from vibecad.mechanical import Shapes
+
+    (tmp_path / "src/mechanical/checks").mkdir(parents=True)
+    (tmp_path / "src/mechanical/checks/fit.toml").write_text(
+        '[[pair]]\na = "a"\nb = "b"\ncontact = true\nconfigs = ["closed"]\n')
+
+    def asm(config):
+        s = Shapes({"a": Box(10, 10, 10), "b": Pos(30, 0, 0) * Box(10, 10, 10)})
+        s.config = config
+        return s
+
+    assert len(fit.check(tmp_path, {"w": asm("closed")})) == 1   # must touch when closed, and does not
+    assert fit.check(tmp_path, {"w@open": asm("open")}) == []     # the rule does not apply when open

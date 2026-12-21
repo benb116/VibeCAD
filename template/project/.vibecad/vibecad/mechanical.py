@@ -103,6 +103,27 @@ def assembly_files(root: Path) -> list[Path]:
     return sorted(p for p in (layout.mechanical(root) / "assemblies").glob("*.py") if not p.name.startswith("_"))
 
 
+class Shapes(dict):
+    """An assembly's {part: shape}; ``config`` is the configuration it was built for, None when the module has no CONFIGS."""
+    config: str | None = None
+
+
+def assembly_configs(mod) -> list[str]:
+    """The configurations (poses) an assembly module declares with ``CONFIGS = ["closed", "open"]``; [] when it has none,
+    and build(ctx) is then called as before. With CONFIGS, build(ctx, config) is called once per name."""
+    configs = list(getattr(mod, "CONFIGS", None) or [])
+    bad = [c for c in configs if not isinstance(c, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", c)]
+    if bad or len(set(configs)) != len(configs):
+        raise ValueError(f"{mod.__name__}: CONFIGS must be unique names of letters, digits, _ and -, got {configs!r}")
+    return configs
+
+
+def scene_name(stem: str, config: str | None, index: int = 0) -> str:
+    """The first configuration keeps the assembly's own name, so its renders and diffs carry on; the others are ``<name>@<config>``."""
+    return stem if config is None or index == 0 else f"{stem}@{config}"
+
+
+CONFIG_FILE = "config.json"  # beside an assembly's STEP files, only when its module has CONFIGS: {"config": ..., "configs": [...]}
 TREE_FILE = "tree.json"  # beside an assembly's STEP files, only when it has subassemblies
 
 
@@ -168,23 +189,29 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
     assemblies: dict = {}
     for f in assembly_files(root):
         mod = _load_module(f, "assembly")
-        try:
-            shapes, tree = flatten(mod.build(ctx))
-        except ValueError as e:
-            raise ValueError(f"{f.relative_to(root)}: {e}") from e
-        assemblies[f.stem] = shapes = {k: for_export(s) for k, s in shapes.items()}
-        from build123d import Compound
+        configs = assembly_configs(mod)
+        for i, config in enumerate(configs or [None]):
+            scene = scene_name(f.stem, config, i)
+            try:
+                shapes, tree = flatten(mod.build(ctx, config) if config else mod.build(ctx))
+            except ValueError as e:
+                raise ValueError(f"{f.relative_to(root)}: {e}") from e
+            assemblies[scene] = shapes = Shapes({k: for_export(s) for k, s in shapes.items()})
+            shapes.config = config
+            from build123d import Compound
 
-        export_step(Compound(children=[s for s in shapes.values()]), str(out / f"{f.stem}.step"))
-        # One STEP per node, named by its key, so diffs and the viewer can match nodes across revisions.
-        nodes = out / "assemblies" / f.stem
-        shutil.rmtree(nodes, ignore_errors=True)
-        nodes.mkdir(parents=True)
-        for key, shape in shapes.items():
-            export_step(shape, str(nodes / f"{key}.step"))
-        if any(isinstance(n, dict) for n in tree):
-            (nodes / TREE_FILE).write_text(json.dumps(tree))
-        log(f"mechanical: assembly {f.stem} built")
+            export_step(Compound(children=[s for s in shapes.values()]), str(out / f"{scene}.step"))
+            # One STEP per node, named by its key, so diffs and the viewer can match nodes across revisions.
+            nodes = out / "assemblies" / scene
+            shutil.rmtree(nodes, ignore_errors=True)
+            nodes.mkdir(parents=True)
+            for key, shape in shapes.items():
+                export_step(shape, str(nodes / f"{key}.step"))
+            if any(isinstance(n, dict) for n in tree):
+                (nodes / TREE_FILE).write_text(json.dumps(tree))
+            if config:
+                (nodes / CONFIG_FILE).write_text(json.dumps({"stem": f.stem, "config": config, "configs": configs}))
+            log(f"mechanical: assembly {scene} built")
     return parts, assemblies, findings
 
 
