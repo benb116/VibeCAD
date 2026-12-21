@@ -123,6 +123,7 @@ def scene_name(stem: str, config: str | None, index: int = 0) -> str:
     return stem if config is None or index == 0 else f"{stem}@{config}"
 
 
+CONFIG_FILE = "config.json"  # beside an assembly's STEP files, only when its module has CONFIGS: {"config": ..., "configs": [...]}
 TREE_FILE = "tree.json"  # beside an assembly's STEP files, only when it has subassemblies
 
 
@@ -208,6 +209,8 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
                 export_step(shape, str(nodes / f"{key}.step"))
             if any(isinstance(n, dict) for n in tree):
                 (nodes / TREE_FILE).write_text(json.dumps(tree))
+            if config:
+                (nodes / CONFIG_FILE).write_text(json.dumps({"stem": f.stem, "config": config, "configs": configs}))
             log(f"mechanical: assembly {scene} built")
     return parts, assemblies, findings
 

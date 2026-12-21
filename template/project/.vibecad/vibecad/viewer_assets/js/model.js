@@ -48,7 +48,8 @@ async function load() {
   });
   root.updateMatrixWorld(true);
   state.box = new THREE.Box3().setFromObject(root);
-  if (fitted !== s.name) { fitView(); fitted = s.name; }   // After / Before / Changes keep the view
+  const group_ = s.pose_of || s.name;
+  if (fitted !== group_) { fitView(); fitted = group_; }   // After / Before / Changes keep the view
   if (mode === "diff") { const groups = ["context", "added", "removed"]; drawParts(groups, (n) => nodeColor(n, groups.indexOf(n))); }
   else drawParts(s.tree || s.nodes, (n) => nodeColor(n, s.nodes.indexOf(n)));
   buildCaps(); buildEdges(); updateClip(); drawFeatures(); applyFeature(); restoreView();
@@ -66,10 +67,24 @@ export function setMode(m) {
   hash(); load();
 }
 
-export function setScene(name) {
+// An assembly with configurations is one entry in the list and a row of pose buttons; each pose is a scene of its own
+// (same part names), so switching keeps the view, the hidden parts, the selection and the section.
+function drawPoses(current) {
+  const box = $("poses"), poses = current.poses || [];
+  box.hidden = poses.length < 2; box.innerHTML = "";
+  for (const p of poses) {
+    const b = document.createElement("button"); b.textContent = p.name; b.dataset.pose = p.name;
+    b.classList.toggle("on", p.name === current.pose); b.onclick = () => setScene(p.scene, true); box.append(b);
+  }
+}
+
+export function setScene(name, keep = false) {
   const { manifest } = state;
+  const previous = state.current;
   const current = state.current = manifest.scenes.find((s) => s.name === name) || manifest.scenes[0];
-  $("scene").value = current.name; state.hidden.clear(); state.collapsed.clear(); state.selected = null;
+  $("scene").value = current.pose_of || current.name; drawPoses(current);
+  if (keep && previous?.poses && (previous.pose_of || previous.name) === (current.pose_of || current.name)) { /* same assembly: keep hidden, selected, collapsed */ }
+  else { state.hidden.clear(); state.collapsed.clear(); state.selected = null; }
   if (!(current.features || []).some((f) => f.name === state.featureSel)) state.featureSel = null;
   const ch = current.changes || [];
   $("changes").innerHTML = ch.length ? `<h2>Changes since ${manifest.base || "the base"}</h2>` + ch.map((c) =>

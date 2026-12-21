@@ -37,7 +37,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from . import ecaddiff, layout
-from .mechanical import TREE_FILE
+from .mechanical import CONFIG_FILE, TREE_FILE
 from . import render as rnd  # noqa: E402
 from . import review as review_mod  # noqa: E402
 
@@ -142,6 +142,7 @@ def remove_worktree(root: Path, wt: Path) -> None:
 class Scene(dict):
     """{node: Shape}, plus the subassembly tree of an assembly that has one (see mechanical.flatten)."""
     tree: list | None = None
+    pose: dict | None = None   # {"stem", "config", "configs"} of an assembly with CONFIGS (see mechanical.CONFIG_FILE)
 
 
 def load_scenes(root: Path) -> dict[str, dict]:
@@ -161,6 +162,8 @@ def load_scenes(root: Path) -> dict[str, dict]:
         if nodes:
             if (d / TREE_FILE).exists():
                 nodes.tree = json.loads((d / TREE_FILE).read_text())
+            if (d / CONFIG_FILE).exists():
+                nodes.pose = json.loads((d / CONFIG_FILE).read_text())
             scenes[f"assembly-{d.name}"] = nodes
     return scenes
 

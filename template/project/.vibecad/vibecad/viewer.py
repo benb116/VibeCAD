@@ -131,6 +131,14 @@ def build_site(root: Path, out: Path, head_scenes: dict, base_scenes: dict | Non
         trees = [getattr(s.get(name), "tree", None) for s in (head_scenes, base_scenes)]
         if any(trees):  # a flat side's tree is its list of parts
             entry["tree"] = merge_trees(*(t or sorted(s.get(name, {})) for t, s in zip(trees, (head_scenes, base_scenes))))
+        pose = next((p for p in (getattr(s.get(name), "pose", None) for s in (head_scenes, base_scenes)) if p), None)
+        if pose:  # an assembly with CONFIGS: the page lists the stem once and switches between its poses
+            from .mechanical import scene_name
+            stem = pose["stem"]
+            entry["pose"] = pose["config"]
+            entry["poses"] = [{"name": c, "scene": f"assembly-{scene_name(stem, c, i)}"} for i, c in enumerate(pose["configs"])]
+            if name != entry["poses"][0]["scene"]:
+                entry["pose_of"] = entry["poses"][0]["scene"]
         if name in head_scenes:
             _glb(models / "head" / f"{name}.glb", name, head_scenes[name])
             entry["head"] = True
