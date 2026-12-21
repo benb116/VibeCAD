@@ -4,6 +4,12 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+## v0.4.4
+
+- Assemblies are now cached like parts: each is built once for a given set of inputs (the Python under `src/mechanical/`, `system.toml`, `purchased/` geometry, the board STEP and the tooling), then read back from `build/mechanical/`, so checks, later steps and CI jobs no longer rebuild it. A changed board STEP now also rebuilds parts that import it. Editing a script under `src/mechanical/checks/` no longer rebuilds parts or marks renders stale. **Action needed:** none if parts and assemblies are built from those inputs only; move any module they import out of `src/mechanical/checks/`. Renders may show as stale once in a project with scripts there.
+- `.vibecad/setup`, `./vibecad status --brief` and `.vibecad/doctor` no longer crash with `ModuleNotFoundError: No module named 'tomllib'` on a machine whose `python3` is older than 3.11 (macOS ships 3.9): setup and the doctor use the project's `.venv` Python. **Action needed:** none; `copier update` brings it. If setup already failed in a new project, run `copier update --skip-answered --trust` and then `.vibecad/setup` again.
+- Viewer: orbiting a 3D view now turns about the model point under the pointer when the drag starts (as in SolidWorks), and about the current orbit target when the pointer is over empty space. **Action needed:** none; `copier update` brings it.
+
 ## v0.4.3
 
 - The tooling is now type-checked with Astral's ty in this template's CI, and a handful of latent `None` cases it found are fixed (a missing importlib spec in `mechanical.py`, an unset capability in `quote.py`, a missing stdout in `watch.py`, `watch.py`'s `log_message` signature). **Action needed:** none; `copier update` brings it.

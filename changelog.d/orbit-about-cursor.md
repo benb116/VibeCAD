@@ -1,1 +1,0 @@
-Viewer: orbiting a 3D view now turns about the model point under the pointer when the drag starts (as in SolidWorks), and about the current orbit target when the pointer is over empty space. **Action needed:** none; `copier update` brings it.
