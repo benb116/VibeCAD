@@ -103,6 +103,11 @@ def assembly_files(root: Path) -> list[Path]:
     return sorted(p for p in (layout.mechanical(root) / "assemblies").glob("*.py") if not p.name.startswith("_"))
 
 
+class Shapes(dict):
+    """An assembly's {part: shape}; ``config`` is the configuration it was built for, None when the module has no CONFIGS."""
+    config: str | None = None
+
+
 def assembly_configs(mod) -> list[str]:
     """The configurations (poses) an assembly module declares with ``CONFIGS = ["closed", "open"]``; [] when it has none,
     and build(ctx) is then called as before. With CONFIGS, build(ctx, config) is called once per name."""
@@ -190,7 +195,8 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
                 shapes, tree = flatten(mod.build(ctx, config) if config else mod.build(ctx))
             except ValueError as e:
                 raise ValueError(f"{f.relative_to(root)}: {e}") from e
-            assemblies[scene] = shapes = {k: for_export(s) for k, s in shapes.items()}
+            assemblies[scene] = shapes = Shapes({k: for_export(s) for k, s in shapes.items()})
+            shapes.config = config
             from build123d import Compound
 
             export_step(Compound(children=[s for s in shapes.values()]), str(out / f"{scene}.step"))
