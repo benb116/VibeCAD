@@ -4,6 +4,11 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+## v0.4.3
+
+- The tooling is now type-checked with Astral's ty in this template's CI, and a handful of latent `None` cases it found are fixed (a missing importlib spec in `mechanical.py`, an unset capability in `quote.py`, a missing stdout in `watch.py`, `watch.py`'s `log_message` signature). **Action needed:** none; `copier update` brings it.
+- An assembly module may declare `CONFIGS = ["closed", "open"]`; `build(ctx, config)` then runs once per name and each pose is its own scene (`assembly-<name>` for the first, `assembly-<name>@<config>` for the others), with its own renders, STEP files and fit check. **Action needed:** none; `copier update` brings it.
+
 ## v0.4.2
 
 - `./vibecad check printability` is about ten times faster (about 110 s to about 10 s on a project with 5 printed parts of up to 90k triangles). The wall-thickness ray cast no longer tests every sample against every triangle of the part: rays stop at the largest wall limit and each batch of samples is tested only against nearby triangles. Findings are unchanged. Reported in #49. **Action needed:** none; `copier update` brings it.

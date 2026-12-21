@@ -1,1 +1,0 @@
-An assembly module may declare `CONFIGS = ["closed", "open"]`; `build(ctx, config)` then runs once per name and each pose is its own scene (`assembly-<name>` for the first, `assembly-<name>@<config>` for the others), with its own renders, STEP files and fit check. **Action needed:** none; `copier update` brings it.
