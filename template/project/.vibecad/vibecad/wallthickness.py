@@ -74,26 +74,47 @@ def sample_surface(tris: np.ndarray, rng: np.random.Generator, max_samples: int 
     return pts, normals, total / n
 
 
-def thickness(tris: np.ndarray, pts: np.ndarray, normals: np.ndarray, eps: float = 1e-3) -> np.ndarray:
-    """Distance from each point, along the inward normal, to the next face (inf where nothing is hit)."""
+def thickness(tris: np.ndarray, pts: np.ndarray, normals: np.ndarray, eps: float = 1e-3,
+              max_dist: float | None = None) -> np.ndarray:
+    """Distance from each point, along the inward normal, to the next face (inf where nothing is hit).
+
+    With `max_dist`, rays stop there (a farther hit reads as inf) and each chunk of samples is tested only against the
+    triangles near it, so the cost no longer grows with samples x triangles of the whole part."""
     v0 = tris[:, 0]
     e1, e2 = tris[:, 1] - v0, tris[:, 2] - v0
     out = np.full(len(pts), np.inf)
+    if max_dist is None:
+        order, lo_t, hi_t = np.arange(len(pts)), None, None
+    else:
+        # chunks of nearby samples, so a chunk's box (grown by max_dist) holds few triangles
+        cells = np.floor(pts / (max_dist * 4)).astype(np.int64)
+        order = np.lexsort(cells.T[::-1])
+        lo_t, hi_t = tris.min(axis=1), tris.max(axis=1)
     for s in range(0, len(pts), CHUNK):
-        o = pts[s:s + CHUNK] - normals[s:s + CHUNK] * eps  # start just inside the solid
-        d = -normals[s:s + CHUNK]
+        ix = order[s:s + CHUNK]
+        sel = slice(None)
+        if max_dist is not None:
+            lo = pts[ix].min(axis=0) - max_dist - eps
+            hi = pts[ix].max(axis=0) + max_dist + eps
+            sel = np.all((hi_t >= lo) & (lo_t <= hi), axis=1)
+            if not sel.any():
+                continue
+        o = pts[ix] - normals[ix] * eps  # start just inside the solid
+        d = -normals[ix]
         # Moller-Trumbore, samples x triangles
-        p = np.cross(d[:, None, :], e2[None, :, :])
-        det = np.einsum("tk,stk->st", e1, p)
+        p = np.cross(d[:, None, :], e2[sel][None, :, :])
+        det = np.einsum("tk,stk->st", e1[sel], p)
         with np.errstate(divide="ignore", invalid="ignore"):
             inv = 1.0 / det
-            t_vec = o[:, None, :] - v0[None, :, :]
+            t_vec = o[:, None, :] - v0[sel][None, :, :]
             u = np.einsum("stk,stk->st", t_vec, p) * inv
-            q = np.cross(t_vec, e1[None, :, :])
+            q = np.cross(t_vec, e1[sel][None, :, :])
             v = np.einsum("sk,stk->st", d, q) * inv
-            t = np.einsum("tk,stk->st", e2, q) * inv
+            t = np.einsum("tk,stk->st", e2[sel], q) * inv
             hit = (np.abs(det) > 1e-12) & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > eps)
-        out[s:s + CHUNK] = np.where(hit, t, np.inf).min(axis=1) + eps
+            if max_dist is not None:
+                hit &= t <= max_dist
+        out[ix] = np.where(hit, t, np.inf).min(axis=1) + eps
     return out
 
 
@@ -169,7 +190,6 @@ def measure(root: Path, part: str, stl: Path, min_wall: float, protrusion_wall: 
         return []
     rng = np.random.default_rng(0)
     pts, normals, sample_area = sample_surface(tris, rng)
-    t = thickness(tris, pts, normals)
     limits = np.full(len(pts), min_wall)
     boxes: dict = {}
     prot = {n.split(".", 1)[-1] for n in cfg.get("protrusion_features", []) if n.split(".", 1)[0] == part}
@@ -178,6 +198,8 @@ def measure(root: Path, part: str, stl: Path, min_wall: float, protrusion_wall: 
         for name in prot & boxes.keys():
             lo, hi = boxes[name]
             limits[np.all((pts >= lo - 0.05) & (pts <= hi + 0.05), axis=1)] = max(min_wall, protrusion_wall)
+    # only places thinner than their limit matter, so a ray need not travel farther than the largest limit
+    t = thickness(tris, pts, normals, max_dist=float(limits.max()) + 0.5)
     found = regions(pts, t, limits, sample_area, float(cfg.get("min_area_mm2", 1.0)))
     if found and not boxes:
         boxes = _boxes(root, part)
