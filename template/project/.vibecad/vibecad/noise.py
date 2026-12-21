@@ -43,7 +43,7 @@ def png_same(a: bytes, b: bytes) -> bool:
     return big <= PNG_TOLERANCE * A.shape[0] * A.shape[1]
 
 
-def _strip(data: bytes) -> list[str]:
+def without_timestamps(data: bytes) -> list[str]:
     lines = data.decode(errors="replace").splitlines()
     return [l for l in lines if not any(p.search(l) for p in TIMESTAMP_LINES)]
 
@@ -61,5 +61,5 @@ def only_noise(old: bytes, new: bytes, suffix: str) -> bool:
             old = re.sub(rb"/(CreationDate|ModDate|ID)[^\n]*", b"", old)
             new = re.sub(rb"/(CreationDate|ModDate|ID)[^\n]*", b"", new)
             return old == new
-        return _strip(old) == _strip(new)
+        return without_timestamps(old) == without_timestamps(new)
     return False

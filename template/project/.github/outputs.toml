@@ -35,6 +35,7 @@ path = "src/mechanical/generated/*.png"
 kind = "docs"
 # only what can change a shape: Python, and supplier geometry in purchased/ (not notes, PDFs, hardware.toml, checks.toml, fit.toml)
 inputs = ["src/mechanical/**/*.py", "src/mechanical/purchased/**/*.step", "src/mechanical/purchased/**/*.stp", "src/mechanical/purchased/**/*.stl", "src/mechanical/purchased/**/*.brep", "src/mechanical/purchased/**/*.dxf", "src/mechanical/purchased/**/*.svg", "src/system.toml", "src/electrical/generated/board.step"]
+exclude = ["src/mechanical/checks/**"]  # check scripts only read what is built
 run = "./vibecad mechanical --render"
 
 [[output]]

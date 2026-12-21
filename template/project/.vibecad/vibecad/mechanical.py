@@ -16,7 +16,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import layout
+from . import layout, noise
 from .report import Finding
 
 NAME = "mechanical"
@@ -55,33 +55,52 @@ GEOMETRY_SUFFIXES = (".step", ".stp", ".stl", ".brep", ".dxf", ".svg")  # keep i
 
 def key_inputs(root: Path) -> list[Path]:
     """Everything a part's geometry can depend on besides its own file: `system.toml`, every helper module under
-    src/mechanical/ (skeleton.py, _helpers.py, board_outline.py, other parts) and the supplier geometry files in purchased/
-    (not their notes, datasheets or hardware.toml: they cannot change a shape).
-    Not generated/ (outputs) and not assemblies/ (they are built after the parts and cannot change them)."""
+    src/mechanical/ (skeleton.py, _helpers.py, board_outline.py, other parts), the supplier geometry files in purchased/
+    (not their notes, datasheets or hardware.toml: they cannot change a shape) and the electrical board STEP, which a
+    part may import.
+    Not generated/ (outputs), not checks/ (they only read what is built) and not assemblies/ (they are built after the
+    parts and cannot change them)."""
     mech = layout.mechanical(root)
-    skip = {"generated", "assemblies", "__pycache__"}
+    skip = {"generated", "assemblies", "checks", "__pycache__"}
     files = [layout.params_file(root)]
     files += (p for p in mech.rglob("*.py") if not skip & set(p.relative_to(mech).parts))
     purchased = mech / "purchased"
     if purchased.is_dir():
         files += (p for p in purchased.rglob("*") if p.is_file() and p.suffix.lower() in GEOMETRY_SUFFIXES)
+    files.append(board_step(root))
     return sorted(set(p for p in files if p.is_file()))
+
+
+def _hash_files(root: Path, files) -> hashlib._Hash:
+    h = hashlib.sha256(_tool_version().encode())
+    board = board_step(root)
+    for f in sorted(set(files)):
+        h.update(str(f.relative_to(root) if f.is_relative_to(root) else f.name).encode() + b"\0")
+        # KiCad stamps the export time into the board STEP: a re-export of the same board is not a change
+        h.update("\n".join(noise.without_timestamps(f.read_bytes())).encode() if f == board else f.read_bytes())
+    return h
 
 
 def _key(root: Path, src: Path) -> str:
     """Cache key of one part: it changes when anything in key_inputs does, or the part file itself, or the tooling."""
-    h = hashlib.sha256(_tool_version().encode())
-    mech = layout.mechanical(root)
-    for f in sorted({src, *key_inputs(root)}):
-        h.update(str(f.relative_to(root) if f.is_relative_to(root) else f.name).encode() + b"\0")
-        h.update(f.read_bytes())
-    return h.hexdigest()
+    return _hash_files(root, [src, *key_inputs(root)]).hexdigest()
+
+
+def assembly_key(root: Path) -> str:
+    """Cache key of the assemblies: what parts are keyed on plus every module under assemblies/. Any part edit
+    rebuilds every assembly: which parts one places is only known by running it."""
+    asm = layout.mechanical(root) / "assemblies"
+    return _hash_files(root, [*key_inputs(root), *(p for p in asm.rglob("*.py") if "__pycache__" not in p.parts)]).hexdigest()
+
+
+def board_step(root: Path) -> Path:
+    return layout.generated(root, "electrical") / "board.step"
 
 
 class Context:
     def __init__(self, root: Path, parts: dict):
         self.root, self._parts = root, parts
-        b = layout.generated(root, "electrical") / "board.step"
+        b = board_step(root)
         self.board = None
         if b.exists():
             from build123d import import_step
@@ -152,7 +171,7 @@ def flatten(built: dict) -> tuple[dict, list]:
 
 
 def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, list[Finding]]:
-    """Returns (parts, assemblies, findings). Parts are exported to build/mechanical/ and cached."""
+    """Returns (parts, assemblies, findings). Parts and assemblies are exported to build/mechanical/ and cached."""
     from build123d import export_step, export_stl
 
     from .render_common import for_export
@@ -187,13 +206,23 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
         stamp.write_text(json.dumps({"key": key}))
         parts[name] = shape
         log(f"mechanical: {name} built")
-    ctx = Context(root, parts)
+    ctx = None  # made on the first assembly that has to be built: it reads the board STEP
     assemblies: dict = {}
+    asm_key = assembly_key(root)
     for f in assembly_files(root):
         mod = _load_module(f, "assembly")
         configs = assembly_configs(mod)
         for i, config in enumerate(configs or [None]):
             scene = scene_name(f.stem, config, i)
+            stamp = cache / "assemblies" / f"{scene}.json"
+            combined, nodes = out / f"{scene}.step", out / "assemblies" / scene
+            shapes = None if force else _load_assembly(stamp, asm_key, combined, nodes)
+            if shapes is not None:
+                assemblies[scene] = shapes
+                shapes.config = config
+                log(f"mechanical: assembly {scene} (cached)")
+                continue
+            ctx = ctx or Context(root, parts)
             try:
                 shapes, tree = flatten(mod.build(ctx, config) if config else mod.build(ctx))
             except ValueError as e:
@@ -202,9 +231,9 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
             shapes.config = config
             from build123d import Compound
 
-            export_step(Compound(children=[s for s in shapes.values()]), str(out / f"{scene}.step"))
+            stamp.unlink(missing_ok=True)  # written last, so an interrupted export is never taken for a complete one
+            export_step(Compound(children=[s for s in shapes.values()]), str(combined))
             # One STEP per node, named by its key, so diffs and the viewer can match nodes across revisions.
-            nodes = out / "assemblies" / scene
             shutil.rmtree(nodes, ignore_errors=True)
             nodes.mkdir(parents=True)
             for key, shape in shapes.items():
@@ -213,8 +242,26 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
                 (nodes / TREE_FILE).write_text(json.dumps(tree))
             if config:
                 (nodes / CONFIG_FILE).write_text(json.dumps({"stem": f.stem, "config": config, "configs": configs}))
+            stamp.parent.mkdir(parents=True, exist_ok=True)
+            stamp.write_text(json.dumps({"key": asm_key, "nodes": list(shapes)}))
             log(f"mechanical: assembly {scene} built")
     return parts, assemblies, findings
+
+
+def _load_assembly(stamp: Path, key: str, combined: Path, nodes: Path) -> Shapes | None:
+    """The assembly read back from its per-node STEP files, in the order build() gave (renders colour by position);
+    None when the stamp is for other inputs or a file is gone."""
+    if not stamp.exists():
+        return None
+    saved = json.loads(stamp.read_text())
+    if saved.get("key") != key:
+        return None
+    files = {name: nodes / f"{name}.step" for name in saved["nodes"]}
+    if not all(f.exists() for f in (combined, *files.values())):
+        return None
+    from build123d import import_step
+
+    return Shapes({name: import_step(str(f)) for name, f in files.items()})
 
 
 def render_all(root: Path, parts: dict, assemblies: dict, log=print) -> None:
