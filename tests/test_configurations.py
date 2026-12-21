@@ -97,11 +97,11 @@ def test_pose_switch_in_a_browser(site):
             page.goto(f"http://127.0.0.1:{srv.server_address[1]}/index.html#scene=assembly-widget&mode=head")
             page.wait_for_selector("#parts .row[data-part=lid]", timeout=20000)
             assert [o for o in page.locator("#scene option").all_inner_texts() if "@" in o] == []   # one entry for the assembly
-            assert page.locator("#poses button").all_inner_texts() == ["closed", "open"]
+            assert page.locator("#poses option").all_inner_texts() == ["closed", "open"]
             page.click("#parts .row[data-part=base] input")      # hide the base, then switch pose
-            page.click("#poses button[data-pose=open]")
+            page.select_option("#poses", "assembly-widget@open")
             page.wait_for_function("location.hash.includes('assembly-widget@open')")
-            page.wait_for_selector("#poses button.on[data-pose=open]")
+            page.wait_for_function("document.getElementById('poses').value === 'assembly-widget@open'")
             page.wait_for_function("document.getElementById('msg').hidden")
             hidden = page.evaluate("(() => { const s = new Set(); window.__viewer.group.traverse(o => { if (o.isMesh && !o.visible) s.add(o.userData.node); }); return [...s]; })()")
             assert hidden == ["base"]                           # the view carried over to the other pose
