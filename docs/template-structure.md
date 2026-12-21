@@ -48,7 +48,7 @@ packages = ["jlcpcb-pcba", "digikey-bom", "jlc3dp"]
 # What the engineer has on the bench, for hand assembly and home prototyping.
 soldering = ["iron"]            # iron | hot-air | hot-plate | reflow-oven
 stencil = false
-magnification = "loupe"         # none | loupe | microscope
+magnification = "none"          # none | loupe | microscope
 printers = ["fdm"]              # fdm | sla | none
 ```
 

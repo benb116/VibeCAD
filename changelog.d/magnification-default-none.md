@@ -1,0 +1,1 @@
+- The `[workshop] magnification` default is now `"none"`, not `"loupe"`, so `./vibecad check solderability` warns about parts that need a loupe unless you say you have one. **Action needed:** if you have a loupe, check `magnification = "loupe"` in `project.toml` after updating (`copier update` moves an untouched default to `"none"`).

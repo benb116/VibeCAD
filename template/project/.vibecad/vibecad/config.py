@@ -121,7 +121,7 @@ class Quote(_Model):
 class Workshop(_Model):
     soldering: Annotated[list[str], _each("soldering tool", SOLDERING)] = ["iron"]
     stencil: bool = False
-    magnification: Annotated[str, _one_of("magnification", MAGNIFICATION)] = "loupe"
+    magnification: Annotated[str, _one_of("magnification", MAGNIFICATION)] = "none"
     printers: Annotated[list[str], _each("printer", PRINTERS)] = ["fdm"]
     equipment: Annotated[list[str], _each("equipment", EQUIPMENT)] = []  # other bench and shop tools Claude may plan around
     other: str = ""  # anything not listed: "Prusa MK4, 0.4 nozzle", "no workshop, outsource everything"

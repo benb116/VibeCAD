@@ -50,6 +50,11 @@ def cfg_for(tmp_path, soldering, magnification, stencil=False):
     return config.load(tmp_path)
 
 
+def test_magnification_defaults_to_none(tmp_path):
+    (tmp_path / "project.toml").write_text('[project]\nname = "x"\n')
+    assert config.load(tmp_path).workshop.magnification == "none"
+
+
 def test_workshop_needs(tmp_path):
     iron = cfg_for(tmp_path, ["iron"], "loupe")
     r = solderability.RULES
@@ -116,6 +121,8 @@ def sh(cwd, *args):
 
 
 def test_check_warns_and_accepts(proj):
+    toml = proj / "project.toml"
+    toml.write_text(toml.read_text().replace('magnification = "none" ', 'magnification = "loupe"'))
     r = sh(proj, "check", "solderability")
     assert r.returncode == 0  # warnings only
     out = r.stdout
