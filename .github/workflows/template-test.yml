@@ -1,5 +1,9 @@
 # Renders the template with several answer sets and runs every build and check against them.
 # A template change that breaks a generated project fails here first.
+#
+# Runs on the self-hosted runners (like the project repos). This repo is public, so a job only runs there for pushes and for
+# pull requests from branches of this repo: a fork's pull request is skipped, never run on the self-hosted machine.
+# Also set Settings > Actions > General > "Fork pull request workflows" to require approval for all outside collaborators.
 name: Template tests
 on:
   push:
@@ -9,7 +13,8 @@ jobs:
   test:
     # Two shards run in parallel: the viewer/diff tests (browser, many CAD subprocesses) and everything else.
     name: test (${{ matrix.shard }})
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux]
     strategy:
       fail-fast: false
       matrix:
@@ -40,7 +45,8 @@ jobs:
           CHROMIUM_PATH: /usr/bin/google-chrome
   kicad:
     # Runs the KiCad steps against the example board in KiCad's own image, set up the way a project's CI is.
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux]
     container:
       image: kicad/kicad:10.0.9-full
       options: --user root
@@ -54,7 +60,8 @@ jobs:
           /tmp/v/bin/python -m pytest tests/test_kicad.py -q -rs
   types:
     # Static type check of the tooling with Astral's ty (config in pyproject.toml, version pinned in requirements-dev.txt).
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -70,7 +77,8 @@ jobs:
       - run: ty check
   actionlint:
     # Lints the workflows every answer set renders (tests/test_workflow_paths.py) and this repo's own: expressions, needs.X.outputs references, step shapes (shellcheck style notes are off).
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
