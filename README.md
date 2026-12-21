@@ -34,7 +34,7 @@ git init && git add -A && git commit -m "Start from the VibeCAD template"
 ./vibecad all                                  # build everything
 ```
 
-Then push the repo to GitHub, open your agent in it and run `/new-project`. It interviews you, then writes the first requirements, parameters, architecture notes and decisions. The skill also walks you through the one-time GitHub setup (Pages for the viewer, Actions permissions, optional secrets for distributor lookups).
+Then push the repo to GitHub, open your agent in it and run `/new-project`. (If your idea is still vague, run `/concept-brainstorm` first: it talks it through with you and writes a short brief.) It interviews you, then writes the first requirements, parameters, architecture notes and decisions. The skill also walks you through the one-time GitHub setup (Pages for the viewer, Actions permissions, optional secrets for distributor lookups).
 
 Every choice (CAD backend, board house, print service, distributors, firmware toolchain, your workshop tools) is a starting point you can change later in `project.toml`.
 
