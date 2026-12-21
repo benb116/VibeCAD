@@ -257,6 +257,15 @@ def test_viewer_in_a_browser(served):
         assert abs(page.evaluate(up)[2]) < 0.9                  # rolled, from the same viewpoint
         assert page.evaluate("window.__viewer.camera.position.toArray()") == pytest.approx(before)
         page.click("#reset")
+        # orbiting turns about the model point under the pointer, so the target moves; over empty space it stays put
+        target = "window.__viewer.controls.target.toArray()"
+        home = page.evaluate(target)
+        drag(c["x"] + 5, c["y"] + 5, c["x"] + 65, c["y"] + 5)
+        assert page.evaluate(target) == pytest.approx(home)
+        page.click("#reset")
+        drag(cx, cy, cx + 60, cy)
+        assert page.evaluate(target) != pytest.approx(home)
+        page.click("#reset")
         # the view cube turns the view to a face, edge or corner, animated, Z up (Top: Y up), and follows the camera
         cube = page.locator("#cube").bounding_box()
 
