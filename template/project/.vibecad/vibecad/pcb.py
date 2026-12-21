@@ -109,7 +109,7 @@ def _edge_points(root) -> list[tuple[float, float]]:
             pts += [(c[0] - r, c[1] - r), (c[0] + r, c[1] + r)]
         elif kind == "gr_poly":
             pts += [(float(p[1]), float(p[2])) for p in _kids(_kid(node, "pts"), "xy")]
-    return [p for p in pts if p]
+    return [p for p in pts if p]  # ty: ignore[redundant-condition]
 
 
 def read_board(path: Path) -> BoardInfo:

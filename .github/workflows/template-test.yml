@@ -52,6 +52,22 @@ jobs:
           python3 -m venv /tmp/v && /tmp/v/bin/pip install -q -r requirements-dev.txt
           cfg="$HOME/.config/kicad/10.0" && mkdir -p "$cfg" && cp /usr/share/kicad/template/fp-lib-table /usr/share/kicad/template/sym-lib-table "$cfg/"
           /tmp/v/bin/python -m pytest tests/test_kicad.py -q -rs
+  types:
+    # Static type check of the tooling with Astral's ty (config in pyproject.toml, version pinned in requirements-dev.txt).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: |
+            requirements-dev.txt
+            template/project/.vibecad/requirements*.txt
+      - run: uv pip install --system -r requirements-dev.txt
+      - run: ty check
   actionlint:
     # Lints the workflows every answer set renders (tests/test_workflow_paths.py) and this repo's own: expressions, needs.X.outputs references, step shapes (shellcheck style notes are off).
     runs-on: ubuntu-24.04

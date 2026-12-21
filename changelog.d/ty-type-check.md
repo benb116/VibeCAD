@@ -1,0 +1,1 @@
+- The tooling is now type-checked with Astral's ty in this template's CI, and a handful of latent `None` cases it found are fixed (a missing importlib spec in `mechanical.py`, an unset capability in `quote.py`, a missing stdout in `watch.py`, `watch.py`'s `log_message` signature). **Action needed:** none; `copier update` brings it.

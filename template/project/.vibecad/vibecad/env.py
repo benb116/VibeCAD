@@ -215,6 +215,6 @@ def _cli(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    from vibecad.env import _cli as main  # run as a package module, so the relative imports work
+    from vibecad.env import _cli as main  # ty: ignore[missing-module-member]  # run as a package module, so the relative imports work
 
     sys.exit(main(sys.argv[1:]))

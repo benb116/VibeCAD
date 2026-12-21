@@ -142,7 +142,7 @@ def check(root: Path, cfg: Config, volumes: dict[str, float] | None = None) -> l
         if b.target is None:
             continue
         if b.status == "fail":
-            out.append(Finding(NAME, f"{b.key} is {b.total:.1f} {b.unit}, {-b.margin:.1f} {b.unit} over the {b.target:g} {b.unit} target"))
+            out.append(Finding(NAME, f"{b.key} is {b.total:.1f} {b.unit}, {-(b.margin or 0):.1f} {b.unit} over the {b.target:g} {b.unit} target"))
         elif b.status == "unknown":
             out.append(Finding(NAME, f"{b.key} budget not computed: {b.note}", "warning"))
     return out

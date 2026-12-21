@@ -29,9 +29,10 @@ def parse(text: str) -> dict[str, object]:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         if line.startswith((" ", "-")) and line.lstrip().startswith("- ") and key is not None:
-            if not isinstance(out.get(key), list):
-                out[key] = []
-            out[key].append(_scalar(line.lstrip()[2:]))  # type: ignore[union-attr]
+            items = out.get(key)
+            if not isinstance(items, list):
+                items = out[key] = []
+            items.append(_scalar(line.lstrip()[2:]))
             continue
         k, sep, v = line.partition(":")
         if not sep:

@@ -88,7 +88,7 @@ def run_reporting(cmd: list[str], cwd: Path, state: State) -> tuple[int, str]:
     recent: deque[str] = deque(maxlen=LOG_LINES)
     everything: deque[str] = deque(maxlen=200)
     try:
-        for line in p.stdout:
+        for line in p.stdout or ():
             line = line.rstrip()
             if not line:
                 continue
@@ -144,7 +144,7 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
         self.state = state
         super().__init__(*a, **k)
 
-    def log_message(self, *a):
+    def log_message(self, format, *args):
         pass
 
     def end_headers(self):

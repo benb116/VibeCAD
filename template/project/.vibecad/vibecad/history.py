@@ -33,12 +33,12 @@ def resolve(root: Path, ref: str) -> str | None:
 
 
 def all_tags(root: Path) -> list[str]:
-    return (git(root, "tag", "--list") or "").split()
+    return str(git(root, "tag", "--list") or "").split()
 
 
 def tags_merged(root: Path, ref: str) -> list[Version]:
     """Hardware version tags reachable from ref, in release order (oldest first)."""
-    out = git(root, "tag", "--merged", ref) or ""
+    out = str(git(root, "tag", "--merged", ref) or "")
     return versions.sort_tags(out.split())
 
 

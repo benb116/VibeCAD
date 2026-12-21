@@ -297,7 +297,7 @@ def render(root: Path, board: dict, text: str) -> str:
     spans, close = _children(text)
     edits: list[tuple[int, int, str]] = []
     new_outline = _outline_text(segs, origin)
-    new_holes = "".join(_hole_text(i, tuple(xy), d, origin) for i, xy in enumerate(holes or []))
+    new_holes = "".join(_hole_text(i, (xy[0], xy[1]), float(d or 0), origin) for i, xy in enumerate(holes or []))
     placed = {"outline": False, "holes": False}
 
     def drop(a: int, b: int, what: str, new: str):

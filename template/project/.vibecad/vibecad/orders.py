@@ -18,6 +18,7 @@ import datetime as dt
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from .config import Config
 from .report import Finding
@@ -127,7 +128,7 @@ def load(root: Path) -> tuple[list[Order], list[Finding]]:
         if not all(raw.get(c) for c in REQUIRED):
             findings.append(Finding(NAME, f"{where}: id, vendor and status are required"))
             continue
-        kw = {k: v for k, v in raw.items() if k in COLUMNS}
+        kw: dict[str, Any] = {k: v for k, v in raw.items() if k in COLUMNS}
         bad_money = False
         for k in MONEY:
             try:

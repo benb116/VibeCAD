@@ -29,7 +29,7 @@ class ReleaseVersionError(ValueError):
 
 
 def latest_stable(tags: list[str]) -> tuple[int, int, int] | None:
-    found = [tuple(int(x) for x in m.groups()) for t in tags if (m := STABLE_TAG.match(t.strip()))]
+    found = [(int(m[1]), int(m[2]), int(m[3])) for t in tags if (m := STABLE_TAG.match(t.strip()))]
     return max(found) if found else None
 
 
