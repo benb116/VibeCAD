@@ -22,6 +22,7 @@ import csv
 import json
 import math
 from pathlib import Path
+from typing import Any
 
 from . import capabilities as C
 from . import fab, layout, pcb
@@ -160,7 +161,7 @@ def print_order(root: Path, cfg: Config, cap: C.Capability, files: list[str], qt
         return {}, [Finding(NAME, str(e))]
     stats = _part_stats(root)
     findings: list[Finding] = []
-    parts = []
+    parts: list[dict[str, Any]] = []
     vol = sorted(proc.build_volume_mm)
     for name, (size, v) in sorted(stats.items()):
         if any(a > b + 1e-6 for a, b in zip(sorted(size), vol)):
@@ -290,6 +291,7 @@ def quote_profile(root: Path, cfg: Config, prof: P.Profile, qty: int, status: di
             raw, f = board_order(root, cfg, cap, qty)
             findings += f
         if raw:
+            assert cap is not None  # raw is only set when a capability was found
             details = {"Layers": str(raw["layers"]), "Board size": f"{raw['width_mm']:g} x {raw['height_mm']:g} mm",
                        "Thickness": f"{raw['thickness_mm']:g} mm", "Outer copper": f"{raw['copper_oz']:g} oz",
                        "Surface finish": raw["finish"], "Solder mask": raw["solder_mask"],
@@ -299,6 +301,7 @@ def quote_profile(root: Path, cfg: Config, prof: P.Profile, qty: int, status: di
             cost.append(("Bare boards", _fmt_usd(raw["board_usd"])))
             total = raw["board_usd"]
             if prof.kind == "assembly":
+                assert cap is not None  # raw is only set when a capability was found
                 a = assembly_order(root, cap, base, raw["quantity_to_order"], raw["board_usd"])
                 raw["assembly"] = a
                 details["Assembled sides"] = ", ".join(a["sides"]) or "none"

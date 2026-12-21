@@ -54,6 +54,6 @@ def for_distributor(root: Path, names: set[str]) -> list[dict]:
     return [p for p in load(root)[0] if str(p["distributor"]).strip().lower() in names]
 
 
-def cost_lines(root: Path) -> list[tuple[str, float, str]]:
+def cost_lines(root: Path) -> list[tuple[str, float, int]]:
     return [(p.get("description") or p["part_number"], float(p["price_usd"]), p["qty"])
             for p in load(root)[0] if p.get("price_usd") is not None]

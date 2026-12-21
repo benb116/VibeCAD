@@ -22,7 +22,7 @@ import re
 import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Mapping
 
 from . import orders as orders_mod
 from .report import Finding
@@ -100,7 +100,7 @@ def _update_index(root: Path, changes: dict[str, dict[str, str]]) -> None:
         w.writerows(rows)
 
 
-def run(root: Path, update: bool = False, env: dict | None = None, http: Http = urllib_http,
+def run(root: Path, update: bool = False, env: Mapping[str, str] | None = None, http: Http = urllib_http,
         out: Callable[[str], None] = print) -> list[Finding]:
     env = os.environ if env is None else env
     orders, findings = orders_mod.load(root)

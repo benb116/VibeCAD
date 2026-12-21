@@ -160,7 +160,7 @@ class Mouser(Provider):
         for p in (data.get("SearchResults") or {}).get("Parts", []):
             if str(p.get("ManufacturerPartNumber", "")).lower() != mpn.lower():
                 continue
-            breaks = [(int(b["Quantity"]), _money(b["Price"])) for b in p.get("PriceBreaks", []) if _money(b.get("Price")) is not None]
+            breaks = [(int(b["Quantity"]), price) for b in p.get("PriceBreaks", []) if (price := _money(b.get("Price"))) is not None]
             m = re.search(r"\d+", str(p.get("AvailabilityInStock") or p.get("Availability") or "").replace(",", ""))
             out.append(Offer("mouser", mpn, p.get("MouserPartNumber", ""), int(m.group()) if m else 0,
                              _price_at(breaks, qty), _lifecycle(str(p.get("LifecycleStatus", ""))), url=p.get("ProductDetailUrl", "")))

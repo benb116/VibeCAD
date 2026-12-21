@@ -30,6 +30,8 @@ def _sys_path(root: Path):
 
 def _load_module(path: Path, prefix: str):
     spec = importlib.util.spec_from_file_location(f"{prefix}_{path.stem}", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {path}")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

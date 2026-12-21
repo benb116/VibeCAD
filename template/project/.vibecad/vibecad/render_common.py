@@ -57,7 +57,7 @@ def mesh(shape) -> tuple[np.ndarray, np.ndarray]:
     """(vertices Nx3, triangles Mx3) of a build123d shape; empty arrays for an empty shape."""
     # One explicit tolerance whatever the shape's history: tessellate() reuses a finer mesh left by an STL
     # export on a fresh build, but a shape read back from the STEP cache has none and would get a coarse one.
-    from OCP.BRepTools import BRepTools
+    from OCP.BRepTools import BRepTools  # ty: ignore[missing-module-member]
 
     BRepTools.Clean_s(shape.wrapped)
     size = shape.bounding_box().diagonal

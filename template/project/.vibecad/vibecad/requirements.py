@@ -102,7 +102,8 @@ def evaluate(root: Path, cfg: Config, run_check: Callable[[str], list[Finding]],
         if tok == "manual":
             return "manual", "manual sign-off, no evidence yet"
         if tok.startswith("bench:"):
-            return ("manual", f"bench note `{tok[6:]}`") if token_problem(root, tok) is None else ("open", token_problem(root, tok))
+            problem = token_problem(root, tok)
+            return ("manual", f"bench note `{tok[6:]}`") if problem is None else ("open", problem)
         if tok.startswith("budget:"):
             b = budgets[tok[7:]]
             if b.status == "unknown":

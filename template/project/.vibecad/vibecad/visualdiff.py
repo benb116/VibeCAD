@@ -29,6 +29,7 @@ import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 
@@ -193,8 +194,8 @@ class NodeChange:
     added_vol: float = 0.0
     removed_vol: float = 0.0
     moved_mm: float = 0.0
-    added: object = None           # build123d shapes of the boolean diff, when available
-    removed: object = None
+    added: Any = None           # build123d shapes of the boolean diff, when available
+    removed: Any = None
 
 
 @dataclass

@@ -148,7 +148,7 @@ def regions(pts: np.ndarray, t: np.ndarray, limits: np.ndarray, sample_area: flo
         area = len(members) * sample_area
         if area >= min_area:
             m = min(members, key=lambda i: t[i])
-            out.append(Region(float(t[m]), tuple(float(x) for x in pts[m]), area, float(limits[m])))
+            out.append(Region(float(t[m]), (float(pts[m][0]), float(pts[m][1]), float(pts[m][2])), area, float(limits[m])))
     return sorted(out, key=lambda r: r.thickness)
 
 
