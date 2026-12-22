@@ -90,7 +90,7 @@ class Profile(_M):
     name: str = ""  # filled in from the file name
     title: str
     vendor: str
-    kind: Literal["board", "assembly", "bom", "print"]
+    kind: Literal["board", "assembly", "bom", "print", "machining"]
     upload: str  # one line: what to upload where
     steps: list[Step]
     zips: dict[str, list[str]] = {}  # archive name -> output dirs it contains
@@ -132,6 +132,8 @@ def defaults(cfg, root: Path | None = None) -> list[str]:
 
         if not mechanical.none_printed(root):
             out.append(s.print_service)
+        if s.machining_service and mechanical.files_made_by(root, *mechanical.MACHINED):
+            out.append(s.machining_service)
     return out
 
 

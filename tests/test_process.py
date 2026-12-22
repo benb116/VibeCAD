@@ -6,7 +6,7 @@ import sys
 import pytest
 from conftest import ANSWER_SETS, overlay_example, render
 
-from vibecad import budget, config, mechanical, profiles
+from vibecad import budget, capabilities, config, mechanical, profiles
 
 PIN = '''"""A turned aluminium pin."""
 from build123d import Cylinder
@@ -88,3 +88,41 @@ def test_mass_budget_takes_the_material_from_the_part(proj):
     add_part(proj)
     b = budget.mass(proj, {"mass": {"part": [{"part": "pin"}]}}, volumes={"pin": 1000.0})
     assert b.total == pytest.approx(2.70)
+
+
+def set_service(root, name="jlccnc"):
+    f = root / "project.toml"
+    text = f.read_text()
+    assert "[sourcing]\n" in text
+    f.write_text(text.replace("[sourcing]\n", f'[sourcing]\nmachining_service = "{name}"\n'))
+
+
+def test_machined_parts_are_packaged_and_quoted_for_the_shop(proj):
+    add_part(proj)
+    r = sh(proj, "fab")
+    assert "set [sourcing] machining_service" in r.stdout + r.stderr
+    set_service(proj)
+    assert "jlccnc" in profiles.defaults(config.load(proj), proj)
+    r = sh(proj, "quote", "--for", "jlccnc")
+    assert r.returncode == 0, r.stdout + r.stderr
+    package = proj / "build/fab/jlccnc"
+    assert sorted(f.name for f in (package / "parts").iterdir()) == ["pin.step"]
+    assert (package / "parts.csv").read_text().splitlines() == ["Part,Process,Material,Finish", "pin,cnc-turned,aluminum-6061,"]
+    order = json.loads((proj / "build/quote/jlccnc/quote.json").read_text())
+    assert [(p["part"], p["material"]) for p in order["raw"]["parts"]] == [("pin", "aluminum-6061")]
+    assert order["indicative_total_usd"] is None
+    assert any("no threads" in item for item in order["checklist"])
+
+
+def test_a_machine_shop_is_not_in_the_defaults_without_machined_parts(proj):
+    set_service(proj)
+    assert "jlccnc" not in profiles.defaults(config.load(proj), proj)
+    assert "no part is machined" in sh(proj, "fab", "--for", "jlccnc").stdout
+
+
+def test_machining_limits_can_be_overridden(proj):
+    set_service(proj)
+    f = proj / "project.toml"
+    f.write_text(f.read_text() + "\n[sourcing.machining_limits]\nmin_wall_mm = 0.6\n")
+    _, limits = capabilities.machining(config.load(proj))
+    assert limits["cnc-milled"].min_wall_mm == 0.6 and limits["cnc-turned"].min_hole_mm == 1.0

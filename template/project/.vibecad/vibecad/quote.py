@@ -181,6 +181,18 @@ def print_order(root: Path, cfg: Config, cap: C.Capability, files: list[str], qt
     return d, findings
 
 
+def machining_order(root: Path, cfg: Config, cap: C.Capability, files: list[str], qty: int) -> tuple[dict, list[Finding]]:
+    from . import mechanical
+
+    specs = mechanical.part_specs(root)
+    parts = [{"part": name, "process": specs[name].process, "material": specs[name].material, "finish": specs[name].finish or "as machined",
+              "size_mm": [round(x, 2) for x in size], "volume_cm3": round(v, 3)}
+             for name, (size, v) in sorted(_part_stats(root).items()) if name in specs and specs[name].process in mechanical.MACHINED]
+    tolerances = sorted({m.general_tolerance_mm for m in cap.machining if m.general_tolerance_mm})
+    return {"quantity": qty, "parts": parts, "general_tolerance_mm": tolerances[0] if tolerances else None,
+            "files": [f for f in files if f.endswith((".step", ".csv"))]}, []
+
+
 # ---------------------------------------------------------------- distributor BOMs
 
 def _sourcing(root: Path) -> dict | None:
@@ -240,6 +252,12 @@ def checklist(root: Path, prof: P.Profile, order: dict, files: list[str], cap: C
     if prof.kind == "print":
         items += ["Check the vendor's model preview for units (mm) and scale",
                   "Pick the material and colour for each part; the process above is the one the wall and fit checks assume"]
+    if prof.kind == "machining":
+        items += ["Check the vendor's model preview for units (mm) and scale",
+                  "Set the material and finish of each file as in `parts.csv`",
+                  "STEP files carry no threads or tolerances: attach a drawing, or note them on the form, for every tapped hole and fit "
+                  "tighter than the general tolerance",
+                  "Read the vendor's manufacturability comments before paying, and fix the model rather than accepting a change silently"]
     if prof.kind == "bom":
         items += ["Map the columns in the vendor's BOM tool if it asks (the header names are the profile's)",
                   "Check substitutions it offers against the design's decision records before accepting them",
@@ -247,7 +265,7 @@ def checklist(root: Path, prof: P.Profile, order: dict, files: list[str], cap: C
     items += extra
     if (root / fab.OUT / prof.name / fab.ORDER_NOTES).is_file():
         items.append(f"Follow `{fab.ORDER_NOTES}` (shown above): it holds this project's own instructions for the vendor")
-    elif prof.kind in ("print", "board", "assembly"):
+    elif prof.kind in ("print", "board", "assembly", "machining"):
         items.append(f"No order notes: write `{fab.NOTES_DIR}/{prof.name}.md` (print orientation, supports, finish, colour, quantities, panel notes) and run `./vibecad fab`")
     if cap is not None and not cap.verified:
         items.append(f"The {cap.vendor} capability numbers are not verified against their page ({cap.source}, as of {cap.as_of}): compare them first")
@@ -337,6 +355,19 @@ def quote_profile(root: Path, cfg: Config, prof: P.Profile, qty: int, status: di
             cost.append(("Printing", _fmt_usd(raw["print_usd"])))
             total = raw["print_usd"]
             extra.append("One of each part per unit is assumed; change the quantity on the vendor's form for parts that repeat")
+    elif prof.kind == "machining":
+        if cap is None:
+            findings.append(Finding(NAME, f"{prof.name}: no capability data (.vibecad/capabilities/{prof.name}.toml)"))
+        else:
+            raw, f = machining_order(root, cfg, cap, _files(root, prof.name), qty)
+            findings += f
+        if raw:
+            tol = raw["general_tolerance_mm"]
+            details = {"Quantity (of each part)": str(qty),
+                       "General tolerance": f"+-{tol:g} mm (compare with the vendor's default)" if tol else "the vendor's default",
+                       "Parts": "; ".join(f"{p['part']}: {p['process']}, {p['material']}, {p['finish']}, "
+                                          f"{p['size_mm'][0]:g} x {p['size_mm'][1]:g} x {p['size_mm'][2]:g} mm" for p in raw["parts"]) or "none built"}
+            cost.append(("Machining", "not estimated: take the vendor's instant quote"))
     elif prof.kind == "bom":
         for s in prof.steps:
             if isinstance(s, P.Bom):
@@ -393,7 +424,7 @@ def run(root: Path, cfg: Config, requested: list[str] | None, qty: int | None = 
     except P.ProfileError as e:
         raise SystemExit(str(e)) from e
     n = quantity(cfg, qty)
-    findings: list[Finding] = []
+    findings: list[Finding] = fab.unassigned(root, cfg, requested)
     status = _sourcing(root)
     orders = []
     for name in names:

@@ -157,11 +157,12 @@ def _bom(root: Path, exe, sch, out: Path, s: P.Bom, profile: str = "") -> list[F
     return bomupload.check(root, s, f, profile, sum(int(r[next(c.header for c in s.columns if c.field == '${QUANTITY}')]) for r in extra) if extra and any(c.field == '${QUANTITY}' for c in s.columns) else 0)
 
 
-def _mechanical(root: Path, out: Path, s: P.Mechanical) -> list[Finding]:
+def _mechanical(root: Path, out: Path, s: P.Mechanical, kind: str) -> list[Finding]:
+    processes = mechanical.MACHINED if kind == "machining" else (mechanical.PRINTED,)
     _, _, findings = mechanical.build_all(root)
     out.mkdir(parents=True, exist_ok=True)
     src = root / "build" / "mechanical"
-    parts = [p.stem for p in mechanical.files_made_by(root, mechanical.PRINTED)]
+    parts = [p.stem for p in mechanical.files_made_by(root, *processes)]
     if not mechanical.part_files(root):
         findings.append(Finding(NAME, "no parts in src/mechanical/parts/ to export", "warning"))
     findings += [f for f in mechanical.check_specs(root) if f.severity == "error"]
@@ -169,6 +170,13 @@ def _mechanical(root: Path, out: Path, s: P.Mechanical) -> list[Finding]:
         for fmt in s.formats:
             if (src / f"{name}.{fmt}").exists():
                 shutil.copy2(src / f"{name}.{fmt}", out / f"{name}.{fmt}")
+    if kind == "machining" and parts:
+        # what the order form asks for per file, which a STEP does not carry
+        specs = mechanical.part_specs(root)
+        with (out.parent / "parts.csv").open("w", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(["Part", "Process", "Material", "Finish"])
+            w.writerows([n, specs[n].process, specs[n].material, specs[n].finish] for n in parts)
     return findings
 
 
@@ -240,7 +248,7 @@ def build_profile(root: Path, prof: P.Profile) -> list[Finding]:
         elif s.type == "ibom":
             findings += ibom.build(electrical.project_files(root)[1], out, Path(s.filename).stem)
         elif s.type == "mechanical":
-            findings += _mechanical(root, out, s)
+            findings += _mechanical(root, out, s, prof.kind)
         elif s.type == "copy":
             findings += _copy(root, out, s)
     for zname, dirs in prof.zips.items():
@@ -265,7 +273,17 @@ def skip_reason(root: Path, prof: P.Profile) -> str | None:
                 "(`./vibecad add-board` adds one) or bought hardware for it (src/mechanical/purchased/hardware.toml)")
     if prof.kind == "print" and mechanical.none_printed(root):
         return 'no part is printed (every part file has another PROCESS)'
+    if prof.kind == "machining" and not mechanical.files_made_by(root, *mechanical.MACHINED):
+        return 'no part is machined (no part file has PROCESS = "cnc-milled" or "cnc-turned")'
     return None
+
+
+def unassigned(root: Path, cfg, requested: list[str] | None) -> list[Finding]:
+    """Machined parts that the implied packages would leave out because no service is chosen."""
+    if requested or cfg.fab.packages or cfg.sourcing.machining_service or not mechanical.files_made_by(root, *mechanical.MACHINED):
+        return []
+    return [Finding(NAME, "machined parts are in no package: set [sourcing] machining_service in project.toml "
+                    "(jlccnc, pcbway-cnc or xometry)", "warning")]
 
 
 def run(root: Path, cfg, requested: list[str] | None) -> list[Finding]:
@@ -273,7 +291,7 @@ def run(root: Path, cfg, requested: list[str] | None) -> list[Finding]:
         names = P.resolve(cfg, requested, root)
     except P.ProfileError as e:
         raise SystemExit(str(e)) from e
-    findings: list[Finding] = []
+    findings: list[Finding] = unassigned(root, cfg, requested)
     for n in names:
         prof = P.load(n)
         print(f"fab: {n}: {prof.title}")

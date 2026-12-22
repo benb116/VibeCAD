@@ -1,0 +1,37 @@
+title = "Xometry machined parts"
+vendor = "Xometry"
+kind = "machining"
+source = "https://www.xometry.com/blog/design-guide-cnc-machining/"
+as_of = "2026-12-22"
+# Limits for milled and turned parts, for `./vibecad check machinability`. verified = false: no number here has been
+# compared with a live page or a quote. Compare them before the first order, or override them in
+# [sourcing.machining_limits] in project.toml. No prices: a machined part's price depends on its geometry far more
+# than on its volume, so take the vendor's instant quote.
+# Walls, depth ratios and the milled size (typical machines) are from search-result excerpts of Xometry's design
+# articles, and 0.127 mm is ISO 2768 medium as reported for them. Radius, hole size and turned sizes are rules of thumb.
+verified = false
+
+[[machining]]
+name = "cnc-milled"
+description = "Milling"
+min_wall_mm = 0.8
+min_wall_plastic_mm = 1.5
+min_internal_radius_mm = 0.5
+min_hole_mm = 1.0
+max_hole_depth_ratio = 10
+max_pocket_depth_ratio = 4
+max_size_mm = [400, 250, 150]
+general_tolerance_mm = 0.127
+
+[[machining]]
+name = "cnc-turned"
+description = "Lathe turning"
+min_wall_mm = 0.8
+min_wall_plastic_mm = 1.5
+min_internal_radius_mm = 0.5
+min_hole_mm = 1.0
+max_hole_depth_ratio = 10
+max_pocket_depth_ratio = 4
+max_diameter_mm = 200
+max_length_mm = 500
+general_tolerance_mm = 0.127

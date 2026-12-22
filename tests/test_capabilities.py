@@ -27,6 +27,10 @@ def test_every_vendor_in_the_config_has_capability_data():
         assert capabilities.load(house).kind == "board"
     for svc in config.PRINT_SERVICES:
         assert capabilities.load(svc).kind == "print"
+    for shop in config.MACHINING_SERVICES:
+        cap = capabilities.load(shop)
+        assert cap.kind == "machining" and {m.name for m in cap.machining} == {"cnc-milled", "cnc-turned"}
+        assert profiles.load(shop).kind == "machining"
     # sanity: no class asks for a trace thinner than its space-to-trace rules allow to exist
     for n in capabilities.names():
         c = capabilities.load(n)
