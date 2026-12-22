@@ -1,0 +1,37 @@
+title = "JLCCNC machined parts"
+vendor = "JLCCNC"
+kind = "machining"
+source = "https://jlccnc.com/help/article/CNC-Machining-Design-Guideline"
+as_of = "2026-12-22"
+# Limits for milled and turned parts, for `./vibecad check machinability`. verified = false: no number here has been
+# compared with a live page or a quote. Compare them before the first order, or override them in
+# [sourcing.machining_limits] in project.toml. No prices: a machined part's price depends on its geometry far more
+# than on its volume, so take the vendor's instant quote.
+# Walls and the general tolerance are from search-result excerpts of that page (0.8 mm metal and 1.5 mm plastic are
+# recommended; 0.5 and 1.0 the absolute minimum). Holes, radii, depth ratios and sizes are general rules of thumb.
+verified = false
+
+[[machining]]
+name = "cnc-milled"
+description = "3-axis milling"
+min_wall_mm = 0.8
+min_wall_plastic_mm = 1.5
+min_internal_radius_mm = 0.5
+min_hole_mm = 1.0
+max_hole_depth_ratio = 10
+max_pocket_depth_ratio = 4
+max_size_mm = [400, 250, 150]
+general_tolerance_mm = 0.1
+
+[[machining]]
+name = "cnc-turned"
+description = "Lathe turning"
+min_wall_mm = 0.8
+min_wall_plastic_mm = 1.5
+min_internal_radius_mm = 0.5
+min_hole_mm = 1.0
+max_hole_depth_ratio = 10
+max_pocket_depth_ratio = 4
+max_diameter_mm = 200
+max_length_mm = 500
+general_tolerance_mm = 0.1

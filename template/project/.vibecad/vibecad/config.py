@@ -19,6 +19,7 @@ DISTRIBUTORS = {"digikey", "mouser", "octopart", "lcsc", "adafruit", "amazon", "
 LINK_ONLY = {"adafruit", "amazon", "mcmaster", "misumi"}  # no stock/price lookup (see docs/vendors/sourcing.md): a BOM list to order from by hand
 MCP_SERVERS = {"pcbparts", "partuno", "nexar"}
 PRINT_SERVICES = {"jlc3dp", "craftcloud", "home-fdm"}
+MACHINING_SERVICES = {"jlccnc", "pcbway-cnc", "xometry"}
 FAB_PACKAGES = set(profiles.names())  # one file per package in .vibecad/profiles/
 SOLDERING = {"iron", "hot-air", "hot-plate", "reflow-oven", "none"}
 MAGNIFICATION = {"none", "loupe", "microscope"}
@@ -94,11 +95,27 @@ class PrintLimits(_Model):
     build_volume_mm: tuple[float, float, float] | None = None
 
 
+class MachiningLimits(_Model):
+    """Per-project overrides of the machining service's numbers, for milled and turned parts alike."""
+    min_wall_mm: float | None = Field(default=None, gt=0)
+    min_wall_plastic_mm: float | None = Field(default=None, gt=0)
+    min_internal_radius_mm: float | None = Field(default=None, gt=0)
+    min_hole_mm: float | None = Field(default=None, gt=0)
+    max_hole_depth_ratio: float | None = Field(default=None, gt=0)
+    max_pocket_depth_ratio: float | None = Field(default=None, gt=0)
+    max_size_mm: tuple[float, float, float] | None = None
+    max_diameter_mm: float | None = Field(default=None, gt=0)
+    max_length_mm: float | None = Field(default=None, gt=0)
+
+
 class Sourcing(_Model):
     distributors: Annotated[list[str], _each("distributor", DISTRIBUTORS)] = ["digikey"]
     print_service: Annotated[str, _one_of("print service", PRINT_SERVICES)] = "home-fdm"
     print_process: str | None = None  # a process in .vibecad/capabilities/<print service>.toml; default: the first
     print_limits: PrintLimits = PrintLimits()  # `[sourcing.print_limits]`: override the chosen process's numbers for this project
+    # who machines the parts with PROCESS = "cnc-milled" or "cnc-turned"; needed only once there is one
+    machining_service: Annotated[str, _one_of("machining service", MACHINING_SERVICES)] | None = None
+    machining_limits: MachiningLimits = MachiningLimits()  # `[sourcing.machining_limits]`
     cost_target_usd: float | None = None
     build_quantity: int = Field(default=1, ge=1)  # boards per order, for stock and price checks
     require_mpn: bool = False  # true: BOM lines without an MPN fail `./vibecad check` (turn on before the first order)
@@ -140,7 +157,7 @@ class Agents(_Model):
 
 # Check ids a project's own checks must not reuse: the built-ins `./vibecad check` runs, plus the other evidence names
 # docs/requirements.md accepts (see requirements.py).
-BUILTIN_CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "solderability", "features", "review", "release-rules", "requirements", "budget", "orders", "agents", "template")
+BUILTIN_CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-rules", "printability", "machinability", "solderability", "features", "review", "release-rules", "requirements", "budget", "orders", "agents", "template")
 RESERVED_CHECK_NAMES = {*BUILTIN_CHECKS, "fit", "erc", "drc", "firmware", "manual", "none", "tbd"}
 
 

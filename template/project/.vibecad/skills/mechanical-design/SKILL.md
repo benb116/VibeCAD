@@ -7,6 +7,7 @@ description: How to model and verify mechanical parts and assemblies in build123
 
 This skill is the **tooling**: how a part is written, checked and rendered. Design rules live in their own skills; use them while shaping a part:
 - `dfm-print`: walls, features, orientation and supports for the chosen print process (`./vibecad check printability`).
+- `dfm-machining`: milled and turned parts. A part file says so with `PROCESS = "cnc-milled"` or `"cnc-turned"` and a `MATERIAL`; without `PROCESS` it is printed (`./vibecad check machinability`).
 - `fits-and-tolerances`: clearances, stacks and `fit.toml` rules between mating parts.
 - `fasteners-and-joints`: screws, inserts, snaps and other joints.
 - `part-selection` (Mechanical parts): any bought part.

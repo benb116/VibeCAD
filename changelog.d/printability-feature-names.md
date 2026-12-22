@@ -1,0 +1,1 @@
+- Fix: `check printability` now matches named features written as `<part>.<feature>`, so `protrusion_features` and the `feature` of an accepted thin spot work, and findings no longer read `lid.lid.snap_rib`. **Action needed:** none; `copier update` brings it. A check may now warn about a protrusion it silently skipped before.

@@ -166,7 +166,7 @@ def _boxes(root: Path, part: str) -> dict[str, tuple[np.ndarray, np.ndarray]]:
         out = {}
         for k, shape in feats.items():
             bb = shape.bounding_box()
-            out[k] = (np.array([bb.min.X, bb.min.Y, bb.min.Z]), np.array([bb.max.X, bb.max.Y, bb.max.Z]))
+            out[k.removeprefix(f"{part}.")] = (np.array([bb.min.X, bb.min.Y, bb.min.Z]), np.array([bb.max.X, bb.max.Y, bb.max.Z]))
         return out
     except Exception:
         return {}

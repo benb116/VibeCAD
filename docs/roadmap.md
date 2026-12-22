@@ -17,6 +17,7 @@ These are described in the docs as planned and have no code behind them. Setting
 
 - **Vendor numbers** in `.vibecad/capabilities/*.toml` are marked `verified = false`; compare them with the vendors' pages.
 - **Not seen against the live service:** the distributor and Octopart (Nexar) lookups, the weekly `bom-refresh`, the vendor upload formats of the `*-bom` fab packages, and `.kicad_dru` rules run through the real `kicad-cli`.
+- **Machined metal parts:** process per part, three machine shops and `check machinability` exist. Not built: drawings (threads, tolerances, finish), sheet metal, home machining guidance and toolpaths; the shop limits are not yet compared with the vendors' pages.
 - **Workshop checks:** `check solderability` exists. Not built: feeding it to the interactive BOM, a workshop-aware printability check (printers, build volume), checks of the other `[workshop]` equipment.
 - **Visual review:** anchored comments in the viewer submitted as GitHub reviews; per-layer board diffs and an opacity overlay of two board versions; shaded renders instead of the orthographic software renders.
 - **Requirements:** linking requirements to the decisions that mention them, per-requirement history across releases, mass and cost of firmware or purchased STEP hardware read from files.

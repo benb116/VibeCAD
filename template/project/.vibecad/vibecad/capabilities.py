@@ -82,17 +82,34 @@ class Process(_M):
     notes: str = ""
 
 
+class Machining(_M):
+    """What a machine shop can make with one process. `name` is the PROCESS a part file declares."""
+    name: Literal["cnc-milled", "cnc-turned"]
+    description: str = ""
+    min_wall_mm: float  # metals
+    min_wall_plastic_mm: float
+    min_internal_radius_mm: float  # the smallest cutter: inside corners along the tool axis need at least this
+    min_hole_mm: float
+    max_hole_depth_ratio: float  # depth / diameter
+    max_pocket_depth_ratio: float  # corner depth / corner diameter (twice the corner radius)
+    max_size_mm: tuple[float, float, float] | None = None  # milled
+    max_diameter_mm: float | None = None  # turned
+    max_length_mm: float | None = None  # turned
+    general_tolerance_mm: float | None = None
+
+
 class Capability(_M):
     name: str = ""
     title: str
     vendor: str
-    kind: Literal["board", "print"]
+    kind: Literal["board", "print", "machining"]
     source: str
     as_of: str
     verified: bool = False
     classes: list[BoardClass] = Field(default=[], alias="class")
     assembly: Assembly | None = None
     process: list[Process] = []
+    machining: list[Machining] = []
 
 
 class CapabilityError(Exception):
@@ -115,6 +132,8 @@ def load(name: str) -> Capability:
         raise CapabilityError(f"{f}: a board house needs at least one [[class]]")
     if c.kind == "print" and not c.process:
         raise CapabilityError(f"{f}: a print service needs at least one [[process]]")
+    if c.kind == "machining" and not c.machining:
+        raise CapabilityError(f"{f}: a machining service needs at least one [[machining]]")
     c.name = name
     return c
 
@@ -147,6 +166,17 @@ def print_process(cap: Capability, wanted: str | None = None) -> Process:
                 return p
         raise CapabilityError(f"{cap.vendor} has no process {wanted!r}; known: {', '.join(p.name for p in cap.process)}")
     return cap.process[0]
+
+
+def machining(cfg: Config) -> tuple[Capability, dict[str, Machining]]:
+    """The chosen machining service and its limits by PROCESS, with the project's overrides applied."""
+    name = cfg.sourcing.machining_service
+    if not name:
+        raise CapabilityError('a part is machined but [sourcing] machining_service is not set in project.toml; '
+                              'set it to one of jlccnc, pcbway-cnc, xometry')
+    cap = load(name)
+    over = cfg.sourcing.machining_limits.model_dump(exclude_none=True)
+    return cap, {m.name: m.model_copy(update=over) for m in cap.machining}
 
 
 # ---------------------------------------------------------------- KiCad design rules
@@ -209,6 +239,9 @@ def guide(root: Path, cfg: Config) -> str:
     service = load(cfg.sourcing.print_service)
     proc = print_process(service, cfg.sourcing.print_process)
     out += _print_table(service, service.process, f"Print service: {service.title} (process checked: `{proc.name}`)")
+    if cfg.sourcing.machining_service:
+        shop, limits = machining(cfg)
+        out += _machining_table(shop, list(limits.values()), f"Machining service: {shop.title}")
     other_boards = [n for n in names() if load(n).kind == "board" and n != cfg.electrical.board_house]
     if other_boards:
         out += ["## Other board houses", ""]
@@ -250,6 +283,22 @@ def _print_table(cap: Capability, procs: list[Process], title: str) -> list[str]
         v = p.build_volume_mm
         out.append(f"| `{p.name}` | {p.min_wall_mm:g} mm | {p.min_feature_mm:g} mm | {p.hole_tolerance_mm:g} mm | "
                    f"{v[0]:g} x {v[1]:g} x {v[2]:g} mm | {p.description} |")
+    return out + ["", _src(cap), ""]
+
+
+def _machining_table(cap: Capability, procs: list[Machining], title: str) -> list[str]:
+    def size(m: Machining) -> str:
+        if m.max_size_mm:
+            return " x ".join(f"{v:g}" for v in m.max_size_mm) + " mm"
+        return f"diameter {m.max_diameter_mm:g}, length {m.max_length_mm:g} mm" if m.max_diameter_mm and m.max_length_mm else "not given"
+
+    out = [f"## {title}", "",
+           "| Process | Min wall metal / plastic | Min inside radius | Min hole | Max depth: hole / pocket | Max size | General tolerance |",
+           "| --- | --- | --- | --- | --- | --- | --- |"]
+    for m in procs:
+        tol = f"+-{m.general_tolerance_mm:g} mm" if m.general_tolerance_mm else "not given"
+        out.append(f"| `{m.name}` | {m.min_wall_mm:g} / {m.min_wall_plastic_mm:g} mm | {m.min_internal_radius_mm:g} mm | {m.min_hole_mm:g} mm | "
+                   f"{m.max_hole_depth_ratio:g} x diameter / {m.max_pocket_depth_ratio:g} x corner diameter | {size(m)} | {tol} |")
     return out + ["", _src(cap), ""]
 
 
@@ -297,6 +346,10 @@ def check_printability(root: Path, cfg: Config, part_sizes: dict[str, tuple[floa
     (wallthickness.py, warnings); part_sizes (bounding boxes, mm) are compared with the build volume."""
     from . import params as params_mod
 
+    from . import mechanical
+
+    if mechanical.none_printed(root):
+        return []  # everything is machined: see `check machinability`
     try:
         cap = load(cfg.sourcing.print_service)
         proc = print_process(cap, cfg.sourcing.print_process)
@@ -315,23 +368,26 @@ def check_printability(root: Path, cfg: Config, part_sizes: dict[str, tuple[floa
         for k, v in d.items():
             if isinstance(v, dict):
                 yield from walk(v, f"{prefix}{k}.")
-            elif isinstance(v, (int, float)) and not isinstance(v, bool) and k.endswith("wall_mm"):
+            elif isinstance(v, (int, float)) and not isinstance(v, bool) and k.endswith("wall_mm") and not k.endswith("machined_wall_mm"):
                 yield f"{prefix}{k}", float(v)
 
     for key, v in walk(params_mod.load(root).to_dict()):
         if v < proc.min_wall_mm:
             out.append(Finding("printability", f"params {key} = {v:g} mm is thinner than {cap.vendor}'s {proc.name} minimum wall "
                                f"of {proc.min_wall_mm:g} mm (.vibecad/capabilities/{cap.name}.toml)"))
+    specs = mechanical.part_specs(root)
     vol = sorted(proc.build_volume_mm)
     for name, size in sorted((part_sizes or {}).items()):
+        if name in specs and specs[name].process != mechanical.PRINTED:
+            continue
         if any(a > b + 1e-6 for a, b in zip(sorted(size), vol)):
             out.append(Finding("printability", f"part {name} is {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm and does not fit "
                                f"the {proc.name} build volume of {proc.build_volume_mm[0]:g} x {proc.build_volume_mm[1]:g} x "
                                f"{proc.build_volume_mm[2]:g} mm"))
     if measure:
-        from . import mechanical, wallthickness
+        from . import wallthickness
 
-        out += wallthickness.check(root, proc, cap.vendor, mechanical.part_files(root))
+        out += wallthickness.check(root, proc, cap.vendor, mechanical.files_made_by(root, mechanical.PRINTED))
     return out
 
 

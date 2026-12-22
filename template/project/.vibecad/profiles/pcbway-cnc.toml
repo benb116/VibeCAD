@@ -1,0 +1,8 @@
+title = "PCBWay machined parts"
+vendor = "PCBWay"
+kind = "machining"
+upload = "Upload each STEP file from parts/ at pcbway.com (CNC machining); pick the material and finish from parts.csv, and attach a drawing for any thread or tight tolerance."
+
+[[steps]]
+type = "mechanical"
+formats = ["step"]

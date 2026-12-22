@@ -1,0 +1,8 @@
+title = "Xometry machined parts"
+vendor = "Xometry"
+kind = "machining"
+upload = "Upload each STEP file from parts/ at xometry.com; pick the material and finish from parts.csv, and attach a drawing for any thread or tight tolerance."
+
+[[steps]]
+type = "mechanical"
+formats = ["step"]

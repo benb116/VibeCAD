@@ -1,0 +1,37 @@
+title = "PCBWay machined parts"
+vendor = "PCBWay"
+kind = "machining"
+source = "https://www.pcbway.com/rapid-prototyping/cnc-machining/"
+as_of = "2026-12-22"
+# Limits for milled and turned parts, for `./vibecad check machinability`. verified = false: no number here has been
+# compared with a live page or a quote. Compare them before the first order, or override them in
+# [sourcing.machining_limits] in project.toml. No prices: a machined part's price depends on its geometry far more
+# than on its volume, so take the vendor's instant quote.
+# Sizes (1000 mm milled, published as one figure; 431 x 990 mm turned) and the 0.127 mm (0.005 in) general
+# tolerance are from search-result excerpts of PCBWay's CNC pages. The rest are general rules of thumb.
+verified = false
+
+[[machining]]
+name = "cnc-milled"
+description = "Milling"
+min_wall_mm = 0.8
+min_wall_plastic_mm = 1.5
+min_internal_radius_mm = 0.5
+min_hole_mm = 1.0
+max_hole_depth_ratio = 10
+max_pocket_depth_ratio = 4
+max_size_mm = [1000, 1000, 1000]
+general_tolerance_mm = 0.127
+
+[[machining]]
+name = "cnc-turned"
+description = "Lathe turning"
+min_wall_mm = 0.8
+min_wall_plastic_mm = 1.5
+min_internal_radius_mm = 0.5
+min_hole_mm = 1.0
+max_hole_depth_ratio = 10
+max_pocket_depth_ratio = 4
+max_diameter_mm = 431
+max_length_mm = 990
+general_tolerance_mm = 0.127

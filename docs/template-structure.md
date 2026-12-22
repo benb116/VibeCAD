@@ -107,8 +107,8 @@ my-widget/
     vibecad/                the Python package behind ./vibecad (checks, builds, release rules, visual diff, viewer)
     params.py               makes `import params` work in build123d parts
     profiles/               fab export profiles per vendor, one TOML each (jlcpcb-pcba, pcbway, digikey-bom, jlc3dp, octopart-bom, ...); `./vibecad fab --list`
-    capabilities/           what each board house and print service can make (classes, minimums, source and date);
-                            feeds `src/electrical/<name>.kicad_dru`, `docs/vendors/capabilities.md` and the board and printability checks (the workshop-side `solderability` check uses `[workshop]` in `project.toml` and `.vibecad/vibecad/solderability.py`)
+    capabilities/           what each board house, print service and machine shop can make (classes, minimums, source and date);
+                            feeds `src/electrical/<name>.kicad_dru`, `docs/vendors/capabilities.md` and the board, printability and machinability checks (the workshop-side `solderability` check uses `[workshop]` in `project.toml` and `.vibecad/vibecad/solderability.py`)
     scaffold/               the blank KiCad project that `./vibecad add-board` copies into src/electrical/
     skills/                 the template's skills (Agent Skills): concept-brainstorm, new-project, trade-study, part-selection, schematic-layout, mechanical-design,
                             firmware, design-review, release, bench-results, status, ...
