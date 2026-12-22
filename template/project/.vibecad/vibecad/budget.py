@@ -22,7 +22,8 @@ SNAPSHOT = "build/sourcing/bom-status.json"
 
 # g/cm3, typical values; override or add under [mass.density_g_cm3].
 DENSITIES = {"pla": 1.24, "petg": 1.27, "abs": 1.04, "asa": 1.07, "nylon": 1.01, "tpu": 1.21, "resin": 1.10,
-             "aluminium": 2.70, "aluminum": 2.70, "steel": 7.85, "stainless": 8.0, "brass": 8.5, "copper": 8.96}
+             "aluminium": 2.70, "aluminum": 2.70, "steel": 7.85, "stainless": 8.0, "brass": 8.5, "copper": 8.96,
+             "titanium": 4.43, "pc": 1.20, "peek": 1.30, "pmma": 1.19, "pom": 1.41}
 
 
 @dataclass
@@ -78,11 +79,19 @@ def mass(root: Path, data: dict, volumes: dict[str, float] | None = None) -> Bud
         return Budget("mass", "g", None, None, note=f"no [mass] model in {FILE}")
     dens = {**DENSITIES, **{k.lower(): v for k, v in sec.get("density_g_cm3", {}).items()}}
     volumes = part_volumes_mm3(root) if volumes is None else volumes
+    from . import mechanical
+
+    specs = mechanical.part_specs(root)
     lines: list[Line] = []
     notes: list[str] = []
     incomplete = False
     for p in sec.get("part", []):
-        name, mat = p["part"], str(p.get("material", "")).lower()
+        name = p["part"]
+        spec = specs.get(name)
+        # a part file's MATERIAL stands in when the budget line has none; "aluminum-6061" weighs as aluminum
+        mat = str(p.get("material") or (spec.material if spec else "")).lower()
+        if mat not in dens and mat.split("-")[0] in dens:
+            mat = mat.split("-")[0]
         if mat not in dens:
             raise ValueError(f"{FILE}: part {name!r}: unknown material {mat!r} (known: {', '.join(sorted(dens))}; add one under [mass.density_g_cm3])")
         if name not in volumes:

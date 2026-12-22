@@ -159,7 +159,10 @@ def print_order(root: Path, cfg: Config, cap: C.Capability, files: list[str], qt
         proc = C.print_process(cap, cfg.sourcing.print_process if cap.name == cfg.sourcing.print_service else None)
     except C.CapabilityError as e:
         return {}, [Finding(NAME, str(e))]
-    stats = _part_stats(root)
+    from . import mechanical
+
+    specs = mechanical.part_specs(root)
+    stats = {k: v for k, v in _part_stats(root).items() if k not in specs or specs[k].process == mechanical.PRINTED}
     findings: list[Finding] = []
     parts: list[dict[str, Any]] = []
     vol = sorted(proc.build_volume_mm)
@@ -386,7 +389,7 @@ def summary(orders: list[dict], qty: int) -> str:
 
 def run(root: Path, cfg: Config, requested: list[str] | None, qty: int | None = None, rebuild: bool = False) -> list[Finding]:
     try:
-        names = P.resolve(cfg, requested)
+        names = P.resolve(cfg, requested, root)
     except P.ProfileError as e:
         raise SystemExit(str(e)) from e
     n = quantity(cfg, qty)
@@ -395,6 +398,10 @@ def run(root: Path, cfg: Config, requested: list[str] | None, qty: int | None = 
     orders = []
     for name in names:
         prof = P.load(name)
+        reason = fab.skip_reason(root, prof)
+        if reason:
+            print(f"quote: {name}: skipped, {reason}")
+            continue
         if not rebuild and _fresh(root, prof):
             print(f"quote: {name}: reusing build/fab/{name}/ (same commit, nothing uncommitted)")
         else:

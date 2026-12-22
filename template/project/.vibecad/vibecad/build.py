@@ -363,7 +363,7 @@ def main(argv: list[str] | None = None) -> int:
                 findings = cmd_docs(root, a.force, a.check, a.domain, a.adopt)
         elif a.cmd == "fab":
             if a.list:
-                fab.list_profiles(cfg)
+                fab.list_profiles(cfg, root)
             else:
                 findings = fab.run(root, cfg, a.profiles)
         elif a.cmd == "quote":

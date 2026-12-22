@@ -7,6 +7,7 @@
 # # Printed or machined parts: volume of the built part x density x fill (share of the solid that is
 # # material: 1.0 solid, about 0.3 for FDM with sparse infill). Materials: pla petg abs asa nylon tpu
 # # resin aluminium steel stainless brass copper; add more under [mass.density_g_cm3].
+# # A machined part's line may leave `material` out: the part file's MATERIAL is used ("aluminum-6061" is aluminum).
 # [[mass.part]]
 # part = "base"          # src/mechanical/parts/base.py
 # material = "pla"

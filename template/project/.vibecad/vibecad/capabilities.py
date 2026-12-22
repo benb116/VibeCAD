@@ -297,6 +297,10 @@ def check_printability(root: Path, cfg: Config, part_sizes: dict[str, tuple[floa
     (wallthickness.py, warnings); part_sizes (bounding boxes, mm) are compared with the build volume."""
     from . import params as params_mod
 
+    from . import mechanical
+
+    if mechanical.none_printed(root):
+        return []  # everything is machined: see `check machinability`
     try:
         cap = load(cfg.sourcing.print_service)
         proc = print_process(cap, cfg.sourcing.print_process)
@@ -315,23 +319,26 @@ def check_printability(root: Path, cfg: Config, part_sizes: dict[str, tuple[floa
         for k, v in d.items():
             if isinstance(v, dict):
                 yield from walk(v, f"{prefix}{k}.")
-            elif isinstance(v, (int, float)) and not isinstance(v, bool) and k.endswith("wall_mm"):
+            elif isinstance(v, (int, float)) and not isinstance(v, bool) and k.endswith("wall_mm") and not k.endswith("machined_wall_mm"):
                 yield f"{prefix}{k}", float(v)
 
     for key, v in walk(params_mod.load(root).to_dict()):
         if v < proc.min_wall_mm:
             out.append(Finding("printability", f"params {key} = {v:g} mm is thinner than {cap.vendor}'s {proc.name} minimum wall "
                                f"of {proc.min_wall_mm:g} mm (.vibecad/capabilities/{cap.name}.toml)"))
+    specs = mechanical.part_specs(root)
     vol = sorted(proc.build_volume_mm)
     for name, size in sorted((part_sizes or {}).items()):
+        if name in specs and specs[name].process != mechanical.PRINTED:
+            continue
         if any(a > b + 1e-6 for a, b in zip(sorted(size), vol)):
             out.append(Finding("printability", f"part {name} is {size[0]:.1f} x {size[1]:.1f} x {size[2]:.1f} mm and does not fit "
                                f"the {proc.name} build volume of {proc.build_volume_mm[0]:g} x {proc.build_volume_mm[1]:g} x "
                                f"{proc.build_volume_mm[2]:g} mm"))
     if measure:
-        from . import mechanical, wallthickness
+        from . import wallthickness
 
-        out += wallthickness.check(root, proc, cap.vendor, mechanical.part_files(root))
+        out += wallthickness.check(root, proc, cap.vendor, mechanical.files_made_by(root, mechanical.PRINTED))
     return out
 
 

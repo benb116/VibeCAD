@@ -14,12 +14,23 @@ import json
 import re
 import shutil
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import layout, noise
 from .report import Finding
 
 NAME = "mechanical"
+
+# How a part is made: a module-level `PROCESS = "..."` in the part file. It decides which checks, fab packages and quotes
+# the part goes into. Machined parts also name a `MATERIAL` (and optionally a `FINISH`).
+PRINTED = "print"
+MILLED, TURNED = "cnc-milled", "cnc-turned"
+MACHINED = (MILLED, TURNED)
+PROCESSES = (PRINTED, *MACHINED)
+# Material families (the word before the first "-": "aluminum-6061" is aluminum), for wall limits and the mass budget.
+METALS = ("aluminum", "aluminium", "brass", "copper", "steel", "stainless", "titanium")
+PLASTICS = ("abs", "nylon", "pc", "peek", "pmma", "pom")
 
 
 def _sys_path(root: Path):
@@ -95,6 +106,59 @@ def assembly_key(root: Path) -> str:
 
 def board_step(root: Path) -> Path:
     return layout.generated(root, "electrical") / "board.step"
+
+
+@dataclass(frozen=True)
+class Spec:
+    """What a part file says about how it is made, read without running it."""
+    process: str = PRINTED
+    material: str = ""
+    finish: str = ""
+
+    @property
+    def family(self) -> str:
+        return self.material.lower().split("-")[0]
+
+
+def read_spec(path: Path) -> Spec:
+    """The part's PROCESS, MATERIAL and FINISH. A value that is not a plain string is kept as "?", which no process matches."""
+    values: dict[str, str] = {}
+    for node in ast.parse(path.read_text()).body:
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        for t in targets:
+            if isinstance(t, ast.Name) and t.id in ("PROCESS", "MATERIAL", "FINISH"):
+                v = getattr(node, "value", None)
+                values[t.id.lower()] = v.value if isinstance(v, ast.Constant) and isinstance(v.value, str) else "?"
+    return Spec(**values)
+
+
+def part_specs(root: Path) -> dict[str, Spec]:
+    return {f.stem: read_spec(f) for f in part_files(root)}
+
+
+def files_made_by(root: Path, *processes: str) -> list[Path]:
+    return [f for f in part_files(root) if read_spec(f).process in processes]
+
+
+def none_printed(root: Path) -> bool:
+    """There are parts and none of them is printed (a project with no parts yet still counts as a printing one)."""
+    specs = part_specs(root).values()
+    return bool(specs) and not any(s.process == PRINTED for s in specs)
+
+
+def check_specs(root: Path) -> list[Finding]:
+    """A mistyped PROCESS would silently drop the part from every check and fab package, so it is an error."""
+    out: list[Finding] = []
+    for f in part_files(root):
+        s, rel = read_spec(f), f.relative_to(root).as_posix()
+        if s.process not in PROCESSES:
+            out.append(Finding("features", f"{rel}: PROCESS must be one of {', '.join(PROCESSES)} (a plain string), not {s.process!r}", file=rel))
+        elif s.process in MACHINED and not s.material:
+            out.append(Finding("features", f'{rel}: a machined part needs MATERIAL, for example MATERIAL = "aluminum-6061"', file=rel))
+        elif s.process in MACHINED and s.family not in METALS + PLASTICS:
+            out.append(Finding("features", f"{rel}: unknown material {s.material!r}; start it with one of {', '.join(METALS + PLASTICS)} "
+                               "(until then it is checked as a metal)", "warning", rel))
+    return out
 
 
 class Context:
@@ -315,7 +379,7 @@ def has_features_function(tree: ast.Module) -> bool:
 def check_features(root: Path) -> list[Finding]:
     """The design-intent convention, offline (no CAD kernel): every part has an intent note; the features it names
     (`Features: lid.snap_rib, ...`) exist in `features()` so the viewer can highlight them, and the other way round."""
-    out: list[Finding] = []
+    out: list[Finding] = check_specs(root)
     for f in part_files(root):
         rel = f.relative_to(root)
         at = rel.as_posix()

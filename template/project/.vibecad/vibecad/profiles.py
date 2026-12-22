@@ -116,7 +116,7 @@ def load(name: str) -> Profile:
     return p
 
 
-def defaults(cfg) -> list[str]:
+def defaults(cfg, root: Path | None = None) -> list[str]:
     """Packages when none are listed: what the project's own choices imply."""
     e, s = cfg.electrical, cfg.sourcing
     out = []
@@ -125,12 +125,18 @@ def defaults(cfg) -> list[str]:
         if e.assembly == "hand":
             out.append("hand-assembly")
     out += [f"{d}-bom" for d in s.distributors]
-    out.append(s.print_service)
+    if root is None:
+        out.append(s.print_service)
+    else:
+        from . import mechanical  # here: config imports this module, and mechanical need not load for that
+
+        if not mechanical.none_printed(root):
+            out.append(s.print_service)
     return out
 
 
-def resolve(cfg, requested: list[str] | None) -> list[str]:
-    chosen = requested or cfg.fab.packages or defaults(cfg)
+def resolve(cfg, requested: list[str] | None, root: Path | None = None) -> list[str]:
+    chosen = requested or cfg.fab.packages or defaults(cfg, root)
     for n in chosen:
         load(n)  # fail early with the list of known profiles
     return list(dict.fromkeys(chosen))

@@ -161,9 +161,10 @@ def _mechanical(root: Path, out: Path, s: P.Mechanical) -> list[Finding]:
     _, _, findings = mechanical.build_all(root)
     out.mkdir(parents=True, exist_ok=True)
     src = root / "build" / "mechanical"
-    parts = [p.stem for p in mechanical.part_files(root)]
-    if not parts:
+    parts = [p.stem for p in mechanical.files_made_by(root, mechanical.PRINTED)]
+    if not mechanical.part_files(root):
         findings.append(Finding(NAME, "no parts in src/mechanical/parts/ to export", "warning"))
+    findings += [f for f in mechanical.check_specs(root) if f.severity == "error"]
     for name in parts:
         for fmt in s.formats:
             if (src / f"{name}.{fmt}").exists():
@@ -256,19 +257,29 @@ def build_profile(root: Path, prof: P.Profile) -> list[Finding]:
     return findings
 
 
+def skip_reason(root: Path, prof: P.Profile) -> str | None:
+    """Why a package would come out empty, so it is left out; None when there is something to put in it."""
+    if not has_board(root) and all(s.type in BOARD_STEPS and not (s.type == "bom" and _hardware_rows(root, s, prof.name))
+                                   for s in prof.steps):
+        return ("it only holds board files and the project has no board yet "
+                "(`./vibecad add-board` adds one) or bought hardware for it (src/mechanical/purchased/hardware.toml)")
+    if prof.kind == "print" and mechanical.none_printed(root):
+        return 'no part is printed (every part file has another PROCESS)'
+    return None
+
+
 def run(root: Path, cfg, requested: list[str] | None) -> list[Finding]:
     try:
-        names = P.resolve(cfg, requested)
+        names = P.resolve(cfg, requested, root)
     except P.ProfileError as e:
         raise SystemExit(str(e)) from e
     findings: list[Finding] = []
     for n in names:
         prof = P.load(n)
         print(f"fab: {n}: {prof.title}")
-        if not has_board(root) and all(s.type in BOARD_STEPS and not (s.type == "bom" and _hardware_rows(root, s, n))
-                                       for s in prof.steps):
-            print(f"fab: {n}: skipped, it only holds board files and the project has no board yet "
-                  "(`./vibecad add-board` adds one) or bought hardware for it (src/mechanical/purchased/hardware.toml)")
+        reason = skip_reason(root, prof)
+        if reason:
+            print(f"fab: {n}: skipped, {reason}")
             continue
         f = build_profile(root, prof)
         findings += f
@@ -277,8 +288,8 @@ def run(root: Path, cfg, requested: list[str] | None) -> list[Finding]:
     return findings
 
 
-def list_profiles(cfg) -> None:
-    chosen = set(P.resolve(cfg, None))
+def list_profiles(cfg, root: Path | None = None) -> None:
+    chosen = set(P.resolve(cfg, None, root))
     for n in P.names():
         p = P.load(n)
         print(f"{'*' if n in chosen else ' '} {n:16} {p.kind:9} {p.title}")
