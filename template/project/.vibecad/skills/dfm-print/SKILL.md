@@ -1,6 +1,6 @@
 ---
 name: dfm-print
-description: Design a part so the chosen print service or home printer can make it - wall and feature limits, orientation and supports, holes, snap fits, warping. Use when shaping or reviewing a printed part, or when `./vibecad check printability` fails. For fit offsets between parts see fits-and-tolerances; for screws and inserts see fasteners-and-joints.
+description: Design a part so the chosen print service or home printer can make it - wall and feature limits, orientation and supports, holes, snap fits, warping. Use when shaping or reviewing a printed part, or when `./vibecad check printability` fails. For milled or turned parts see dfm-machining; for fit offsets between parts see fits-and-tolerances; for screws and inserts see fasteners-and-joints.
 ---
 
 # Design for 3D printing

@@ -88,7 +88,7 @@ def gather(root: Path, run_checks, tag: str | None = None) -> Status:
         nxt = nb.tag if nb else None
     blockers: list[str] = []
     warnings: list[str] = []
-    findings: list[Finding] = run_checks(root, ["decisions", "kicad-params", "board-rules", "printability", "features", "review"])
+    findings: list[Finding] = run_checks(root, ["decisions", "kicad-params", "board-rules", "printability", "machinability", "features", "review"])
     if nxt:
         res = release.verify(root, cfg, nxt, "HEAD", run_checks=run_checks, online=False, rebuild=False)
         findings += res.findings
