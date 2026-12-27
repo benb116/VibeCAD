@@ -178,6 +178,7 @@ class ProjectCheck(_Model):
 
 class Checks(_Model):
     project: list[ProjectCheck] = []
+    jobs: int | None = Field(default=None, ge=1)  # project checks run at the same time; None: one per CPU, at most 4
 
     @model_validator(mode="after")
     def _unique(self):

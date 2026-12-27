@@ -6,8 +6,8 @@ import pytest
 from conftest import ANSWER_SETS, REPO, render
 
 from vibecad import changes, config
-from vibecad.checks import projectchecks, requirements
-from vibecad.build import all_checks, run_checks
+from vibecad.checks import projectchecks, requirements, results
+from vibecad.build import all_checks, run_checks, run_evidence
 
 TOML = '[project]\nname="x"\n'
 
@@ -125,3 +125,81 @@ def test_setup_installs_project_requirements():
     lines = [l for l in setup.splitlines() if "src/requirements.txt" in l and "uv pip install" in l]
     assert len(lines) == 1 and lines[0].startswith("[ -f src/requirements.txt ]")      # skipped when absent
     assert setup.index("requirements-nodeps.txt") < setup.index(lines[0])               # after the tooling's own
+
+
+def script(root: Path, name: str, body: str, extra: str = "") -> str:
+    write(root, f"{name}.py", body)
+    return entry(name, f"python {name}.py", extra)
+
+
+MEET = """import pathlib, sys, time
+pathlib.Path("{me}.here").touch()
+end = time.time() + {wait}
+while not pathlib.Path("{other}.here").exists():
+    if time.time() > end:
+        sys.exit("ran alone")
+    time.sleep(0.02)
+print("met")
+"""
+
+
+def test_project_checks_run_at_the_same_time(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(projectchecks.os, "cpu_count", lambda: 2)
+    both = script(tmp_path, "one", MEET.format(me="one", other="two", wait=20)) + script(tmp_path, "two", MEET.format(me="two", other="one", wait=20))
+    write(tmp_path, "project.toml", TOML + both)
+    assert run_checks(tmp_path, ["two", "one"]) == []
+    out = capsys.readouterr().out
+    assert out.index("check two") < out.index("check one")  # the order asked for, not the order they finished in
+
+
+def test_jobs_1_runs_them_one_after_another(tmp_path):
+    first = script(tmp_path, "one", MEET.format(me="one", other="two", wait=0.5))
+    write(tmp_path, "project.toml", TOML + "\n[checks]\njobs = 1\n" + first + script(tmp_path, "two", MEET.format(me="two", other="one", wait=0.5)))
+    assert [f.check for f in run_checks(tmp_path, ["one", "two"])] == ["one"]
+    write(tmp_path, "project.toml", TOML + "\n[checks]\njobs = 0\n")
+    with pytest.raises(config.ConfigError, match="jobs"):
+        config.load(tmp_path)
+
+
+COUNT = "import sys\nopen('ran.txt', 'a').write('x')\nprint('off balance')\nsys.exit(1)\n"
+
+
+def ci_job(monkeypatch, run="7", attempt="1"):
+    for k, v in {"VIBECAD_REUSE_BUILD": "1", "GITHUB_RUN_ID": run, "GITHUB_RUN_ATTEMPT": attempt, "GITHUB_JOB": "build"}.items():
+        monkeypatch.setenv(k, v)
+
+
+def test_requirements_reuse_the_results_of_the_same_ci_job(tmp_path, monkeypatch):
+    write(tmp_path, "project.toml", TOML + script(tmp_path, "balance", COUNT))
+    write(tmp_path, "docs/requirements.md", "| R1 | Balanced. | balance |\n")
+    cfg = config.load(tmp_path)
+    runs = lambda: len((tmp_path / "ran.txt").read_text())
+    ci_job(monkeypatch)
+    first = run_checks(tmp_path, ["balance"])
+    assert run_evidence(tmp_path, cfg, "balance") == first and runs() == 1  # the failure is kept, not just "it ran"
+    res, _ = requirements.evaluate(tmp_path, cfg, lambda n: run_evidence(tmp_path, cfg, n))
+    assert [r.status for r in res] == ["fail"] and runs() == 1
+    run_checks(tmp_path, ["balance"])  # `check` itself always runs
+    assert runs() == 2
+    ci_job(monkeypatch, attempt="2")  # results of another attempt or run are not this one's
+    run_evidence(tmp_path, cfg, "balance")
+    assert runs() == 3
+
+
+@pytest.mark.parametrize("missing", ["VIBECAD_REUSE_BUILD", "GITHUB_RUN_ID"])
+def test_results_are_never_reused_outside_that_job(tmp_path, monkeypatch, missing):
+    write(tmp_path, "project.toml", TOML + script(tmp_path, "balance", COUNT))
+    ci_job(monkeypatch)
+    monkeypatch.delenv(missing)
+    run_checks(tmp_path, ["balance"])
+    assert not (tmp_path / results.FILE).exists()
+    run_evidence(tmp_path, config.load(tmp_path), "balance")
+    assert (tmp_path / "ran.txt").read_text() == "xx"
+
+
+def test_a_damaged_results_file_is_ignored(tmp_path, monkeypatch):
+    ci_job(monkeypatch)
+    write(tmp_path, results.FILE, "[1, ")
+    assert results.load(tmp_path, "balance") is None
+    results.save(tmp_path, {"balance": []})
+    assert results.load(tmp_path, "balance") == [] and results.load(tmp_path, "tip") is None

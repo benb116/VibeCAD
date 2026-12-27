@@ -11,6 +11,7 @@ import ast
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import shutil
 import sys
@@ -268,7 +269,8 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
         shape = mod.build()
         export_step(for_export(shape), str(step))
         export_stl(shape, str(stl))
-        stamp.write_text(json.dumps({"key": key}))
+        # `pieces`: a STEP file keeps the colours of a part's children but not their labels or grouping (see built_part)
+        stamp.write_text(json.dumps({"key": key, "pieces": len(shape.children)}))
         parts[name] = shape
         log(f"mechanical: {name} built")
     ctx = None  # made on the first assembly that has to be built: it reads the board STEP
@@ -311,6 +313,31 @@ def build_all(root: Path, force: bool = False, log=print) -> tuple[dict, dict, l
             stamp.write_text(json.dumps({"key": asm_key, "nodes": list(shapes)}))
             log(f"mechanical: assembly {scene} built")
     return parts, assemblies, findings
+
+
+def built_part(name: str, root: Path | None = None):
+    """The shape of parts/<name>.py for a project's own check script, without rebuilding it when that can be avoided: read
+    back from build/mechanical/ if `./vibecad mechanical` built it from the inputs there are now, else built here (and not
+    saved: checks run at the same time). `root` defaults to the project `./vibecad check` runs in.
+
+        from vibecad.mechanical import built_part
+        body = built_part("body")
+
+    A part made of labelled children (a multi-material print) is always built: its STEP file would give back their
+    solids without the labels. Attributes the part's code sets on the shape itself are not kept when it is read back."""
+    root = root or Path(os.environ.get("VIBECAD_ROOT") or Path.cwd())
+    src = layout.mechanical(root) / "parts" / f"{name}.py"
+    if not src.is_file():
+        raise FileNotFoundError(f"no part {name!r}: {src} does not exist")
+    _sys_path(root)
+    step = root / "build" / "mechanical" / f"{name}.step"
+    stamp = root / "build" / ".cache" / "mechanical" / f"{name}.json"
+    saved = json.loads(stamp.read_text()) if step.exists() and stamp.exists() else {}
+    if saved.get("pieces") == 0 and saved.get("key") == _key(root, src):
+        from build123d import import_step
+
+        return import_step(str(step))
+    return _load_module(src, "part").build()
 
 
 def _load_assembly(stamp: Path, key: str, combined: Path, nodes: Path) -> Shapes | None:

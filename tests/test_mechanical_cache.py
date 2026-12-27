@@ -102,3 +102,30 @@ def test_check_scripts_are_not_inputs(proj):
     script.write_text("print('ok')\n")
     assert cached(build(proj)[1]) == [True, True]
     assert outputs.inputs_hash(proj, render_output) == before
+
+
+def test_built_part_reads_the_current_build_and_never_a_stale_one(proj, monkeypatch):
+    monkeypatch.setenv("VIBECAD_ROOT", str(proj))
+    lid = proj / "src/mechanical/parts/lid.py"
+    ran = proj / "ran.txt"
+    note = f"\nopen({str(ran)!r}, 'a').write('x')\n"  # runs whenever the part's code does
+    lid.write_text(lid.read_text() + note)
+    volume = mechanical.built_part("lid").volume  # not built yet: made from the code
+    assert ran.read_text() == "x" and not (proj / "build/mechanical/lid.step").exists()
+    build(proj)
+    ran.write_text("")
+    assert mechanical.built_part("lid").volume == pytest.approx(volume)
+    assert ran.read_text() == ""  # read back, the code did not run
+    lid.write_text(lid.read_text() + "\n\n_build = build\n\n\ndef build():\n    from build123d import Box\n    return Box(1, 2, 3)\n")
+    assert mechanical.built_part("lid").volume == pytest.approx(6)
+    with pytest.raises(FileNotFoundError, match="no part 'nope'"):
+        mechanical.built_part("nope")
+
+
+def test_built_part_keeps_the_labels_of_a_part_in_pieces(proj):
+    (proj / "src/mechanical/parts/badge.py").write_text(
+        '"""A two-colour badge."""\nfrom build123d import Box, Color, Compound, Pos\n\n\ndef build():\n'
+        "    a, b = Box(2, 2, 2), Pos(3, 0, 0) * Box(2, 2, 2)\n    a.label, a.color, b.label, b.color = 'plate', Color(1, 0, 0), 'text', Color(0, 0, 1)\n"
+        "    return Compound(children=[a, b], label='badge')\n")
+    build(proj)
+    assert [c.label for c in mechanical.built_part("badge", proj).children] == ["plate", "text"]
