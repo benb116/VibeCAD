@@ -116,7 +116,7 @@ my-widget/
     requirements.txt        pinned Python dependencies; setup-cloud.sh installs the tools in a cloud session
 
   .github/
-    release-rules.toml      optional release rules per stage, ships with defaults (waivable by a decision)
+    release-rules.toml      optional release rules per stage, ships with defaults (waivable in docs/waivers.toml)
     review.toml             the PR's picked views and walkthrough for the visual diff comment (pr-walkthrough skill)
     outputs.toml            every generated file: kind (docs | fab), inputs, command
     workflows/              build, fab, bom-refresh, track, preview-cleanup, release, template-update: each calls ./vibecad for building and checking (see CI shape)

@@ -1,6 +1,6 @@
 # Release rules for this project, on top of the built-in ones (docs/change-and-release.md).
 # Stages: proto < evt < dvt < pvt < release. Edit freely; delete the file for the built-in rules only.
-# A decision record can waive any rule below for one release: `waives: [lifecycle]` and `release: <tag>`.
+# To release without a rule once, add a [[waiver]] to docs/waivers.toml; see that file.
 # Reference: .vibecad/vibecad/release_rules.py.
 
 # Start a built-in rule later: before `from` it is a warning, from `from` on it refuses the release.

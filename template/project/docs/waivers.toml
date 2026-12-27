@@ -1,0 +1,8 @@
+# Release waivers: a rule you have decided to release without, for one tag only. The release notes list each one.
+# Rule ids: the built-ins (table in the release skill) and the ids in .github/release-rules.toml.
+# Checked by `./vibecad check release-rules`.
+#
+# [[waiver]]
+# release = "v1.0.0-proto.2"
+# rules = ["stock"]
+# reason = "Bench build from parts already on hand."

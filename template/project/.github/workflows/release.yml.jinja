@@ -3,7 +3,7 @@
 # Rebuilds everything from the tagged commit and refuses to publish unless every release guarantee
 # holds (docs/change-and-release.md): checks pass, fab packages build, the hardware is marked with
 # the tag, documentation outputs are fresh, every part has an MPN and is in stock, and the commit is
-# on main or a release/N.x branch. A rule can be waived for one release by a decision record.
+# on main or a release/N.x branch. A rule can be waived for one release in docs/waivers.toml.
 # Pre-release stages (-proto, -evt, -dvt, -pvt) publish as GitHub pre-releases.
 #
 # By hand (Actions > Release > Run workflow, on main or a release/N.x branch) it asks what you are

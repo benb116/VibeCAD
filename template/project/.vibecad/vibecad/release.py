@@ -12,7 +12,7 @@ Before a tag publishes, `check` rebuilds everything from that commit and refuses
   [stock]          a part is not found or not in stock at the chosen distributors (needs the API keys).
 The project can start a built-in rule at a later stage and add rules of its own (no NRND or EOL parts from dvt, say)
 in .github/release-rules.toml; see release_rules.py.
-A decision record with `waives: [rule]` and `release: <tag>` waives a rule for that one release; the
+An entry in docs/waivers.toml (`release`, `rules`, `reason`) waives rules for that one release; the
 notes list every waiver. See docs/change-and-release.md.
 """
 from __future__ import annotations
@@ -171,7 +171,7 @@ def _apply_waivers(root: Path, res: Result, tag: str, findings: list[Finding]) -
     for x in findings:
         w = res.waived.get(x.check)
         if w and x.severity == "error":
-            out.append(Finding(x.check, f"{x.message} (waived by {w.decision})", "waived"))
+            out.append(Finding(x.check, f"{x.message} (waived by {w.source})", "waived"))
         else:
             out.append(x)
     return out
@@ -207,9 +207,9 @@ def notes(root: Path, tag: str, ref: str = "HEAD", waived: dict | None = None) -
         lines.append("")
     waived = waived if waived is not None else history.waived_rules(root, tag)
     if waived:
-        lines += ["## Waivers", "", "Rules waived for this release by decision record:", ""]
+        lines += ["## Waivers", "", "Rules waived for this release:", ""]
         for rule, w in sorted(waived.items()):
-            lines.append(f"- `{rule}` waived by {w.decision} {w.title}")
+            lines.append(f"- `{rule}` waived by {w.source}: {w.title}")
         lines.append("")
     return "\n".join(lines)
 
@@ -300,7 +300,7 @@ def package(root: Path, cfg: Config, tag: str, res: Result | None = None, ref: s
     assets.append(out / f"{pre}-CHANGELOG.md")
     manifest = {"tag": v.tag, "short": v.short, "prerelease": v.is_prerelease,
                 "commit": history.git(root, "rev-parse", ref),
-                "waived": {r: w.decision for r, w in waived.items()},
+                "waived": {r: w.source for r, w in waived.items()},
                 "files": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(assets)}}
     (out / f"{pre}-release.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return out

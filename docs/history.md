@@ -87,7 +87,7 @@ Grouped by area. Each is tagged with when it lands: **Now**, **Next** or **Later
 | `fab.yml`, `bom-refresh.yml` | Fab packages on a `fab` label or manual run, as a run artifact; weekly BOM stock/price/lifecycle refresh with a "BOM health" issue. **Built.** | Next |
 | Changelog and release notes | Decisions and PR titles between tags, sorted in stage order. **Built** (`tools/build release notes|changelog`). | Next |
 | `tools/status` + session hook | Last release per line, what's merged since, whether the next release would pass, open waivers. **Built.** | Next |
-| Release rules and waivers | Waiver decisions (`waives:` and `release:` in the header) and their listing in the notes are **built**. `.github/release-rules.toml` (stage-specific rules such as no NRND parts from `dvt`, scoping of built-in rules, waivable like the rest) is **built**. | Next |
+| Release rules and waivers | Waivers (`docs/waivers.toml`) and their listing in the notes are **built**. `.github/release-rules.toml` (stage-specific rules such as no NRND parts from `dvt`, scoping of built-in rules, waivable like the rest) is **built**. | Next |
 | Submodule dependency check | `vendor/` submodules must point at release tags. | Later |
 | Reusable Actions | Move `build`, bot, diff and release into versioned actions. | Later (phase 2) |
 

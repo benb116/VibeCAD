@@ -158,3 +158,16 @@ def test_hash_ignores_bytecode_caches(tmp_path):
     cache.mkdir()
     (cache / "a.cpython-312.pyc").write_bytes(b"\0\1\2")
     assert outputs.inputs_hash(p, out) == before
+
+
+def test_process_records_are_indexed_apart(tmp_path):
+    d = tmp_path / "docs" / "decisions"
+    d.mkdir(parents=True)
+    head = "---\nid: D{n}\ntitle: {t}\nstatus: accepted\ndate: 2026-12-11\n{extra}---\n"
+    (d / "0001-a.md").write_text(head.format(n=1, t="Board", extra=""))
+    (d / "0002-b.md").write_text(head.format(n=2, t="CI bot", extra="scope: process\n"))
+    idx = decisions.index_text(tmp_path)
+    current, process = idx.split("## Process records")
+    assert "Board" in current and "CI bot" not in current and "CI bot" in process
+    (d / "0002-b.md").write_text(head.format(n=2, t="CI bot", extra="scope: tooling\n"))
+    assert "scope 'tooling'" in "\n".join(str(f) for f in decisions.lint(tmp_path))

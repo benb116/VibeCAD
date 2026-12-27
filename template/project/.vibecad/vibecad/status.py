@@ -104,7 +104,7 @@ def gather(root: Path, run_checks, tag: str | None = None) -> Status:
     waivers = []
     existing = set(history.all_tags(root))
     for w in history.waivers(root):
-        waivers.append({"decision": w.decision, "title": w.title, "release": w.release, "rules": w.rules,
+        waivers.append({"source": w.source, "title": w.title, "release": w.release, "rules": w.rules,
                         "status": w.status, "open": w.release not in existing and w.status in ("accepted", "proposed")})
     return Status(cfg.project.name, head, branch, lines, nxt, blockers, warnings, waivers, NOT_CHECKED)
 
@@ -138,7 +138,7 @@ def render(s: Status, brief: bool = False) -> str:
         out += ["Warnings:"] + [f"  - {w}" for w in s.warnings[:n]]
     opened = [w for w in s.waivers if w["open"]]
     if opened:
-        out.append("Open waivers: " + "; ".join(f"{w['decision']} waives {', '.join(w['rules'])} for {w['release']}" for w in opened))
+        out.append("Open waivers: " + "; ".join(f"{w['source']} waives {', '.join(w['rules'])} for {w['release']}" for w in opened))
     elif not brief:
         out.append("Open waivers: none")
     if not brief:

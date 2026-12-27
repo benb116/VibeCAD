@@ -10,7 +10,7 @@ Every change to the design goes through a pull request to `main` (or to a `relea
 - **CI on every PR:** all checks for what changed, documentation outputs regenerated and committed, and the 2–3 image diff with a link to the full viewer. The author (usually Claude, with the `pr-walkthrough` skill) can pick the views and write a short walkthrough in `.github/review.toml`; the comment shows them above the pictures, with the named features the change touches. The `design-review` skill reads that comment to review the PR against requirements and decisions.
 - **Fab packages on demand:** a `fab` label on a PR (or a manual run) builds the packages as a run artifact, so a quote can be prepared before any release. A weekly workflow refreshes stock, price and lifecycle of the BOM and keeps a "BOM health" issue current.
 - **Record checks:** decision headers are valid and links between decisions resolve; every new part has an MPN and a sourcing row; a change to `src/system.toml` re-runs every domain that reads it.
-- **Decisions:** when a PR changes *why* the design is the way it is, it adds or updates a decision file (one per decision, with status and history). Claude does this as part of the change; the engineer reviews it with the rest of the PR.
+- **Decisions:** (about the product only, not tooling, CI or GitHub settings) when a PR changes *why* the design is the way it is, it adds or updates a decision file (one per decision, with status and history). Claude does this as part of the change; the engineer reviews it with the rest of the PR.
 
 ## Releases
 
@@ -37,14 +37,14 @@ Before a tag publishes, the release workflow (`.github/workflows/release.yml`, w
 
 **Running it by hand.** Actions > Release > Run workflow (on `main` or a `release/N.x` branch) asks for `stage` (auto, proto, evt, dvt, pvt or release), `bump` (auto, patch, minor or major), an optional exact `tag` and `publish`. A first job works the tag out with `./vibecad release-next`, the release skill's rules: with a stage build as the latest tag and bump auto it stays on that version (same stage: the next build; a later stage: `.1`; `release`: the plain version; going back is refused); otherwise it starts a new version from the newest release, minor on `main` and patch on a `release/N.x` branch (patch goes straight to a release, anything else starts at `proto`), or the bump you chose. The run summary shows the tag, why, the hardware marking to expect (`1.0 EVT2`), the commits and decisions since the last tag. With `publish` off nothing is created: that is the confirmation step. Run it again with `publish` on and the workflow creates the tag on the commit it built. A pushed tag still works as before.
 
-**Waivers.** A decision record can waive a rule for one release: `waives: [stock]` and `release: v1.0.0-proto.2` in its header, with the reason in its Why. Only that tag is affected, a decision lint checks the rule names and the tag, and the release notes list every waiver. Nothing else can waive a rule.
+**Waivers.** An entry in `docs/waivers.toml` waives rules for one release: `release = "v1.0.0-proto.2"`, `rules = ["stock"]` and a `reason`. Only that tag is affected, the `release-rules` check validates the rule names and the tag, and the release notes list every waiver. Decisions with `waives:` and `release:` headers, the older form, still apply. Nothing else can waive a rule.
 
 **Stage-specific rules.** What each stage demands is the engineer's call, so it lives in `.github/release-rules.toml`, which the template ships with a few optional defaults. In it a project can:
 
 - start a built-in rule at a later stage (`[builtin.stock] from = "evt"`): before that stage the finding is a warning, from it on the release is refused;
 - add rules of its own, each with an `id`, a first stage (`from`, in the order `proto < evt < dvt < pvt < release`) and a kind: `lifecycle` (no part listed NRND, EOL or obsolete by a distributor; the default rule starts at `dvt`), `stock-margin` (at least N builds' worth of every part in stock; the default starts at `pvt`) or `bom-field` (a BOM column filled on every line).
 
-A custom rule is waived like a built-in one: `waives: [lifecycle]` and `release: <tag>` in a decision. The decision lint accepts the ids the file defines, `./vibecad check release-rules` validates the file, and the rules that read the stock snapshot run only when the stock lookup does (not with `--offline`, not in `./vibecad status`). Delete the file to get the built-in rules only.
+A custom rule is waived like a built-in one, by its id in `docs/waivers.toml`. `./vibecad check release-rules` validates the file, and the rules that read the stock snapshot run only when the stock lookup does (not with `--offline`, not in `./vibecad status`). Delete the file to get the built-in rules only.
 
 ### What a release contains
 

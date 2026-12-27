@@ -16,7 +16,7 @@ INFO: dict[str, str] = {
     "solderability": "footprints the [workshop] in project.toml cannot assemble (0201, QFN, BGA, bottom pads, fine pitch)",
     "features": "every part has a design-intent note, and the features it names match features() (so the viewer can highlight them)",
     "review": ".github/review.toml (the PR walkthrough) parses and its views are well formed",
-    "release-rules": ".github/release-rules.toml (stage-specific release rules) is well formed",
+    "release-rules": ".github/release-rules.toml (stage-specific release rules) and docs/waivers.toml are well formed",
     "requirements": "docs/requirements.md is well formed and the evidence it cites exists",
     "budget": "mass and cost against the targets in docs/budget.toml",
     "orders": "docs/orders/index.csv and the order files",

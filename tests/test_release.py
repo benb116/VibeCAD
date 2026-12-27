@@ -161,6 +161,30 @@ def test_waiver_decisions_are_linted(proj):
     assert "vibes" in r.stdout and "needs release" in r.stdout
 
 
+def test_waivers_file(proj):
+    (proj / "docs/waivers.toml").write_text(
+        '[[waiver]]\nrelease = "v1.0.0-proto.2"\nrules = ["stale-outputs", "marking"]\nreason = "Bench only."\n')
+    commit(proj, "Waive")
+    assert sh(proj, "check", "release-rules").returncode == 0
+    r = sh(proj, "release", "check", "v1.0.0-proto.2", "--no-rebuild", "--offline")
+    assert r.returncode == 0, r.stdout
+    assert "[waived] stale-outputs" in r.stdout and "waived by docs/waivers.toml" in r.stdout
+    notes = sh(proj, "release", "notes", "v1.0.0-proto.2").stdout
+    assert "`stale-outputs` waived by docs/waivers.toml: Bench only." in notes
+    r = sh(proj, "release", "check", "v1.0.0-proto.3", "--no-rebuild", "--offline")
+    assert r.returncode == 1 and "[error] stale-outputs" in r.stdout
+
+
+def test_bad_waivers_file_waives_nothing(proj):
+    (proj / "docs/waivers.toml").write_text(
+        '[[waiver]]\nrelease = "v1.0.0-proto.2"\nrules = ["vibes"]\nreason = "x"\n[[waiver]]\nrules = ["stale-outputs"]\n')
+    r = sh(proj, "check", "release-rules")
+    assert r.returncode == 1
+    assert "'vibes' is not a release rule" in r.stdout and "waiver 2: release" in r.stdout
+    r = sh(proj, "release", "check", "v1.0.0-proto.2", "--no-rebuild", "--offline")
+    assert r.returncode == 1 and "[error] stale-outputs" in r.stdout
+
+
 def test_release_refuses_a_tag_off_main(proj):
     git(proj, "checkout", "-q", "-b", "feature")
     (proj / "x.txt").write_text("x")

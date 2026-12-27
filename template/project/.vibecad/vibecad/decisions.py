@@ -12,9 +12,8 @@ from .report import Finding
 
 NAME = "decisions"
 STATUSES = {"proposed", "accepted", "superseded", "reversed", "deprecated"}
-# Release rules a decision can waive for one release (see docs/change-and-release.md).
-# The project's own rules from .github/release-rules.toml can be waived too (release_rules.waivable).
-WAIVABLE = ("tag", "branch", "checks", "fab", "marking", "stale-outputs", "mpn", "stock", "bom-upload")
+# Decisions are about the product. `scope: process` marks an older record about tooling, so the index lists it apart.
+SCOPES = ("product", "process")
 ID_RE = re.compile(r"^D\d+$")
 FILE_RE = re.compile(r"^(\d{4})-[a-z0-9][a-z0-9-]*\.md$")
 
@@ -28,6 +27,15 @@ class Decision:
     @property
     def id(self) -> str:
         return str(self.header.get("id", ""))
+
+    @property
+    def process(self) -> bool:
+        """Not a design decision: marked so, or a release waiver from before docs/waivers.toml."""
+        return is_process(self.header)
+
+
+def is_process(header: dict) -> bool:
+    return header.get("scope") == "process" or "waives" in header
 
 
 def _split(text: str) -> dict:
@@ -94,6 +102,8 @@ def lint(root: Path) -> list[Finding]:
                     datetime.date.fromisoformat(str(dt))
                 except ValueError:
                     err(d, f"date {dt!r} is not YYYY-MM-DD")
+        if h.get("scope", "product") not in SCOPES:
+            err(d, f"scope {h.get('scope')!r} not one of {', '.join(SCOPES)}")
         for k in ("supersedes", "superseded_by", "requirements"):
             if not isinstance(h.get(k, []), list):
                 err(d, f"{k} must be a list")
@@ -138,8 +148,10 @@ def lint(root: Path) -> list[Finding]:
 def index_text(root: Path) -> str:
     ds = [d for d in load_all(root) if not d.error and d.id]
     ds.sort(key=lambda d: int(d.id[1:]) if ID_RE.match(d.id) else 0)
-    current = [d for d in ds if d.header.get("status") in ("proposed", "accepted")]
-    old = [d for d in ds if d not in current]
+    process = [d for d in ds if d.process]
+    design = [d for d in ds if not d.process]
+    current = [d for d in design if d.header.get("status") in ("proposed", "accepted")]
+    old = [d for d in design if d not in current]
 
     def row(d: Decision) -> str:
         h = d.header
@@ -165,6 +177,8 @@ def index_text(root: Path) -> str:
         *[row(d) for d in old],
         "",
     ]
+    if process:
+        lines += ["## Process records (not design decisions)", "", head, *[row(d) for d in process], ""]
     return "\n".join(lines)
 
 

@@ -9,7 +9,7 @@ strict each stage is. Everything in it is optional; delete the file for the buil
     [builtin.stock]
     from = "evt"
 
-    # Rules of your own. `id` is what a decision's `waives:` names; `from` is the first stage it applies to.
+    # Rules of your own. `id` is what a waiver's `rules` names; `from` is the first stage it applies to.
     [[rule]]
     id = "lifecycle"          # no part the distributors list as NRND, EOL or obsolete
     kind = "lifecycle"
@@ -30,7 +30,14 @@ strict each stage is. Everything in it is optional; delete the file for the buil
 
 `lifecycle` and `stock-margin` read the stock snapshot of the same release check (`build/sourcing/bom-status.json`),
 so they run only when the stock lookup does: not with `--offline` and not in `./vibecad status`.
-A decision waives a custom rule exactly like a built-in one (`waives: [lifecycle]`, `release: <tag>`).
+
+Waivers are not rules and live in docs/waivers.toml, one entry per release; a custom rule is waived exactly
+like a built-in one:
+
+    [[waiver]]
+    release = "v1.0.0-proto.2"    # this one tag only
+    rules = ["lifecycle"]
+    reason = "Prototype only; the NRND part is replaced in EVT."
 """
 from __future__ import annotations
 
@@ -48,6 +55,7 @@ from .report import Finding
 from .sourcing import bom as bom_mod
 
 FILE = ".github/release-rules.toml"
+WAIVERS_FILE = "docs/waivers.toml"
 BUILTIN = ("tag", "branch", "checks", "fab", "bom-upload", "marking", "stale-outputs", "mpn", "stock", "requirements")
 DEFAULT_FROM = {"requirements": "evt"}  # built-ins that start later than the first stage unless [builtin.<id>] says otherwise
 SCOPABLE = tuple(r for r in BUILTIN if r not in ("tag", "branch"))  # a tag that is not a version has no stage
@@ -145,13 +153,60 @@ def load(root: Path) -> Loaded:
     return out
 
 
+class Waiver(_M):
+    release: str
+    rules: list[str] = Field(min_length=1)
+    reason: str
+
+    @field_validator("release")
+    @classmethod
+    def _release(cls, v: str) -> str:
+        if not versions.try_parse(v):
+            raise ValueError(f"{v!r} is not a release tag (for example v1.0.0-proto.2)")
+        return v
+
+    @field_validator("reason")
+    @classmethod
+    def _reason(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("say why the release is acceptable")
+        return " ".join(v.split())
+
+
+def load_waivers(root: Path) -> tuple[list[Waiver], list[str]]:
+    """docs/waivers.toml as (entries, problems). An entry that does not parse waives nothing."""
+    f = root / WAIVERS_FILE
+    if not f.is_file():
+        return [], []
+    try:
+        raw = tomllib.loads(f.read_text())
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        return [], [f"{WAIVERS_FILE}: {e}"]
+    entries = raw.pop("waiver", [])
+    problems = [f"{WAIVERS_FILE}: unknown key {k!r} (entries are [[waiver]] tables)" for k in raw]
+    if not isinstance(entries, list):
+        return [], [*problems, f"{WAIVERS_FILE}: write each entry as [[waiver]]"]
+    known = waivable(root)
+    out: list[Waiver] = []
+    for n, entry in enumerate(entries, 1):
+        try:
+            w = Waiver.model_validate(entry)
+        except ValidationError as e:
+            problems += [f"{WAIVERS_FILE}: waiver {n}: {'.'.join(map(str, x['loc'])) or 'entry'}: {x['msg']}" for x in e.errors()]
+            continue
+        problems += [f"{WAIVERS_FILE}: waiver {n}: {r!r} is not a release rule; known: {', '.join(known)}"
+                     for r in w.rules if r not in known]
+        out.append(w)
+    return out, problems
+
+
 def waivable(root: Path) -> tuple[str, ...]:
-    """Every rule id a decision can waive: the built-ins and the project's own."""
+    """Every rule id a release can waive: the built-ins and the project's own."""
     return (*BUILTIN, *(r.id for r in load(root).rules))
 
 
 def check(root: Path) -> list[Finding]:
-    return [Finding("release-rules", p) for p in load(root).problems]
+    return [Finding("release-rules", p) for p in (*load(root).problems, *load_waivers(root)[1])]
 
 
 def _rank(stage: str) -> int:
@@ -200,7 +255,7 @@ def evaluate(root: Path, v: versions.Version, loaded: Loaded, online: bool) -> l
                     if o.get("lifecycle") in r.forbid:
                         out.append(Finding(r.id, f"{ln['mpn']} ({ln['refs']}) is {o['lifecycle'].upper()} at {o['distributor']}; "
                                            f"{v.stage or 'a release'} builds may not use such parts (rule {r.id}, from {r.from_}): "
-                                           "pick an alternate or waive the rule with a decision"))
+                                           "pick an alternate or waive the rule in docs/waivers.toml"))
             elif offers:  # stock-margin; a part with no offers is the stock rule's finding
                 best = max(o.get("stock", 0) for o in offers)
                 if best < ln["need"] * r.factor:

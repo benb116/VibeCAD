@@ -12,7 +12,7 @@ DOMAINS = {
     "kicad": r"^(src/electrical/(?!generated/)|src/system\.toml$|src/mechanical/board_outline\.py$)",
     "mech": r"^(src/mechanical/(?!generated/)|src/system\.toml$|src/electrical/(?!generated/))",
     "firmware": r"^(src/firmware/|src/system\.toml$)",
-    "docs": r"^(docs/decisions/|docs/requirements\.md$)",
+    "docs": r"^(docs/decisions/|docs/requirements\.md$|docs/waivers\.toml$)",
 }
 
 

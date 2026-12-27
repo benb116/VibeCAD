@@ -10,8 +10,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import decisions, versions
-from .decisions import WAIVABLE  # noqa: F401
+from . import decisions, release_rules, versions
 from .versions import Version
 
 MAIN = "main"
@@ -122,7 +121,7 @@ def decision_changes(root: Path, since: str | None, ref: str) -> list[DecisionCh
         if flag == "D":
             continue
         head = _header(root, ref, path)
-        if not head.get("id"):
+        if not head.get("id") or head.get("scope") == "process":
             continue
         was = None
         if flag != "A" and since:
@@ -145,7 +144,7 @@ def _header(root: Path, ref: str, path: str) -> dict:
 
 @dataclass
 class Waiver:
-    decision: str
+    source: str                    # docs/waivers.toml, or the id of a decision with `waives:` (the older form)
     title: str
     release: str
     rules: list[str]
@@ -153,8 +152,9 @@ class Waiver:
 
 
 def waivers(root: Path) -> list[Waiver]:
-    """Decisions that waive release rules for one release: `waives: [stock]` and `release: v1.0.0-proto.2`."""
-    out = []
+    """Release waivers: docs/waivers.toml, and decisions with `waives:` written before that file existed."""
+    out = [Waiver(release_rules.WAIVERS_FILE, w.reason, w.release, w.rules, "accepted")
+           for w in release_rules.load_waivers(root)[0]]
     for d in decisions.load_all(root):
         if d.error or "waives" not in d.header:
             continue
@@ -165,7 +165,7 @@ def waivers(root: Path) -> list[Waiver]:
 
 
 def waived_rules(root: Path, tag: str) -> dict[str, Waiver]:
-    """rule -> the accepted decision waiving it for this tag."""
+    """rule -> the accepted waiver of it for this tag."""
     res: dict[str, Waiver] = {}
     for w in waivers(root):
         if w.release == tag and w.status == "accepted":
