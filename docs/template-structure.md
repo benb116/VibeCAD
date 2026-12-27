@@ -13,7 +13,7 @@ Use [Copier](https://copier.readthedocs.io/) rather than a plain GitHub template
 
 A Claude skill (`/new-project`) wraps this: it runs the kickoff conversation, answers the questions, and writes the first requirements and decisions. Only a project name is needed to start; for a vague idea, run `/concept-brainstorm` first (it questions the engineer and writes `docs/concept.md`, which `/new-project` reads).
 
-The template is in [`template/project/`](../template/project) (selected by `_subdirectory` in the root [`copier.yml`](../copier.yml)). Template files use `[[ ]]` for Jinja variables, so GitHub Actions `${{ }}` expressions in workflows pass through untouched. Tooling lives in the project's `.vibecad/` (the `.vibecad/vibecad/` Python package, `.vibecad/params.py` for `import params`), is run through `./vibecad`, and is pinned by `.vibecad/requirements.txt` (Python) and by `KICAD_SUPPORTED_MAJOR` / `KICAD_IMAGE` in `.vibecad/vibecad/env.py` (KiCad).
+The template is in [`template/project/`](../template/project) (selected by `_subdirectory` in the root [`copier.yml`](../copier.yml)). Template files use `[[ ]]` for Jinja variables, so GitHub Actions `${{ }}` expressions in workflows pass through untouched. Tooling lives in the project's `.vibecad/` (the `.vibecad/vibecad/` Python package, grouped into folders that its `__init__.py` lists, with every built-in check declared in `checks/registry.py`; `.vibecad/params.py` for `import params`), is run through `./vibecad`, and is pinned by `.vibecad/requirements.txt` (Python) and by `KICAD_SUPPORTED_MAJOR` / `KICAD_IMAGE` in `.vibecad/vibecad/env.py` (KiCad).
 
 ## Tool and vendor choices
 
@@ -108,7 +108,7 @@ my-widget/
     params.py               makes `import params` work in build123d parts
     profiles/               fab export profiles per vendor, one TOML each (jlcpcb-pcba, pcbway, digikey-bom, jlc3dp, octopart-bom, ...); `./vibecad fab --list`
     capabilities/           what each board house, print service and machine shop can make (classes, minimums, source and date);
-                            feeds `src/electrical/<name>.kicad_dru`, `docs/vendors/capabilities.md` and the board, printability and machinability checks (the workshop-side `solderability` check uses `[workshop]` in `project.toml` and `.vibecad/vibecad/solderability.py`)
+                            feeds `src/electrical/<name>.kicad_dru`, `docs/vendors/capabilities.md` and the board, printability and machinability checks (the workshop-side `solderability` check uses `[workshop]` in `project.toml` and `.vibecad/vibecad/checks/solderability.py`)
     scaffold/               the blank KiCad project that `./vibecad add-board` copies into src/electrical/
     skills/                 the template's skills (Agent Skills): concept-brainstorm, new-project, trade-study, part-selection, schematic-layout, mechanical-design,
                             firmware, design-review, release, bench-results, status, ...

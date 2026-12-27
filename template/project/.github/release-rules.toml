@@ -1,7 +1,7 @@
 # Release rules for this project, on top of the built-in ones (docs/change-and-release.md).
 # Stages: proto < evt < dvt < pvt < release. Edit freely; delete the file for the built-in rules only.
 # To release without a rule once, add a [[waiver]] to docs/waivers.toml; see that file.
-# Reference: .vibecad/vibecad/release_rules.py.
+# Reference: .vibecad/vibecad/release/release_rules.py.
 
 # Start a built-in rule later: before `from` it is a warning, from `from` on it refuses the release.
 # Built-in rules you can scope: checks, fab, bom-upload, marking, stale-outputs, mpn, stock (all built-ins, tag and branch too, can be waived; table in the release skill).

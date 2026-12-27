@@ -1,7 +1,7 @@
 import shutil
 
 from conftest import REPO
-from vibecad import fw_header
+from vibecad.firmware import fw_header
 from vibecad import params as params_mod
 from vibecad.checks import pinmap
 from vibecad.checks.pinmap import Node

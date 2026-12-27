@@ -18,9 +18,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import env, layout
-from .. import fw_header
+from ..firmware import fw_header
 from ..params import Table
-from ..pcb import _kid, _kids, parse_sexpr
+from ..electrical.pcb import _kid, _kids, parse_sexpr
 from ..report import Finding
 
 NAME = "pins"

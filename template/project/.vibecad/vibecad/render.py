@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import raster
+from .review import raster
 from .render_common import PALETTE, VIEWS, colored, mesh, view_dir  # noqa: F401
 
 

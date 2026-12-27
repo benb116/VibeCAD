@@ -144,7 +144,7 @@ def release_next(root: Path, argv: list[str]) -> int:
     import argparse
     import subprocess
 
-    from . import versions
+    from .release import versions
 
     ap = argparse.ArgumentParser(prog="vibecad release-next", description="suggest the next version tag (the release skill's rules)")
     ap.add_argument("--stage", default="auto")

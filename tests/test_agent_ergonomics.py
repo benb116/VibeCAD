@@ -25,7 +25,7 @@ def proj(tmp_path):
 def test_brief_is_stdlib_only(proj):
     """`status --brief` must run before the tooling is installed: it may import no third-party package."""
     code = ("import sys; sys.argv = ['vibecad', 'status', '--brief']; sys.path.insert(0, '.vibecad');"
-            "from vibecad import brief; from pathlib import Path; brief.main(Path('.').resolve());"
+            "from vibecad.release import brief; from pathlib import Path; brief.main(Path('.').resolve());"
             "bad = [m for m in ('pydantic', 'yaml', 'numpy', 'build123d') if m in sys.modules];"
             "print('IMPORTED', bad) if bad else print('STDLIB-ONLY')")
     r = subprocess.run([sys.executable, "-I", "-c", code], cwd=proj, capture_output=True, text=True)
@@ -35,14 +35,14 @@ def test_brief_is_stdlib_only(proj):
 def test_brief_says_when_the_tooling_is_missing(proj, monkeypatch):
     sys.path.insert(0, str(proj / ".vibecad"))
     try:
-        from vibecad import brief
+        from vibecad.release import brief
         monkeypatch.setattr(brief, "tooling_installed", lambda root: False)
         assert "Tooling not installed: run `.vibecad/setup`" in brief.render(proj)
         monkeypatch.setattr(brief, "tooling_installed", lambda root: True)
         assert "Tooling not installed" not in brief.render(proj)
     finally:
         sys.path.remove(str(proj / ".vibecad"))
-        sys.modules.pop("vibecad.brief", None)
+        sys.modules.pop("vibecad.release.brief", None)
 
 
 def test_session_hook_does_not_hide_errors(proj):
@@ -123,12 +123,12 @@ def test_manifest_is_generated_not_committed():
 def test_check_template_warns_about_a_hand_patched_tooling(proj):
     r = sh(proj, "check", "template")
     assert r.returncode == 0 and r.stdout.strip() == "", r.stdout + r.stderr
-    (proj / ".vibecad/vibecad/status.py").write_text("# patched\n")
+    (proj / ".vibecad/vibecad/release/status.py").write_text("# patched\n")
     (proj / ".vibecad/stray.txt").write_text("x")
     (proj / ".vibecad/doctor").unlink()
     r = sh(proj, "check", "template")
     assert r.returncode == 0  # a warning, never a failure
-    assert "[warning] template: .vibecad/vibecad/status.py was changed locally" in r.stdout
+    assert "[warning] template: .vibecad/vibecad/release/status.py was changed locally" in r.stdout
     assert ".vibecad/stray.txt is not part of the template" in r.stdout and ".vibecad/doctor is missing locally" in r.stdout
 
 
@@ -156,10 +156,11 @@ def test_help_lists_the_light_commands(proj):
     assert r.returncode == 0 and "release-next" in r.stdout and "publish-preview" in r.stdout
 
 
-def test_every_builtin_check_has_a_description():
-    from vibecad import checkinfo, config
-    assert set(checkinfo.INFO) == set(config.BUILTIN_CHECKS)
-    assert all(len(d) > 15 for d in checkinfo.INFO.values())
+def test_every_check_has_a_description_and_a_unique_name():
+    from vibecad.checks import registry
+    assert len(registry.BY_NAME) == len(registry.CHECKS)
+    assert all(len(c.description) > 15 for c in registry.CHECKS)
+    assert all((c.run is None) == (c.kind == "step") for c in registry.CHECKS)
 
 
 def test_check_list_names_every_check_and_the_projects_own(proj):

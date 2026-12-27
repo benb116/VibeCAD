@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "template/project/.vibecad"))
-from vibecad import ecaddiff  # noqa: E402
+from vibecad.review import ecaddiff  # noqa: E402
 
 PCB = (Path(__file__).resolve().parents[1] / "examples/widget/src/electrical/widget.kicad_pcb").read_text()
 

@@ -9,7 +9,8 @@ import threading
 import pytest
 from conftest import ANSWER_SETS, git_init, launch_chromium, overlay_example, render
 
-from vibecad import mechanical, viewer
+from vibecad import mechanical
+from vibecad.review import viewer
 
 NESTED = """from build123d import Box, Pos
 

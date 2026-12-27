@@ -10,7 +10,8 @@ from conftest import ANSWER_SETS, render
 
 def _import(dst):
     sys.path.insert(0, str(dst / ".vibecad"))
-    from vibecad import config, env, firmware
+    from vibecad import config, env
+    from vibecad.firmware import build as firmware
     return config, env, firmware
 
 

@@ -1,5 +1,6 @@
 import pytest
-from vibecad import fw_header, params
+from vibecad.firmware import fw_header
+from vibecad import params
 from vibecad.params import ParamsError, validate
 
 

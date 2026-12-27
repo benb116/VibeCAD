@@ -111,7 +111,7 @@ _migrations:
         old = keep / "orders.toml"
         if old.exists():
             import importlib.util
-            spec = importlib.util.spec_from_file_location("orders_legacy", ".vibecad/vibecad/orders_legacy.py")
+            spec = importlib.util.spec_from_file_location("orders_legacy", ".vibecad/vibecad/fab/orders_legacy.py")
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             mod.migrate_legacy(old, pathlib.Path("."))

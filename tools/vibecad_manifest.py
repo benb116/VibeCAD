@@ -10,7 +10,7 @@ from pathlib import Path
 TOOLING = Path(__file__).resolve().parent.parent / "template" / "project" / ".vibecad"
 sys.path.insert(0, str(TOOLING))
 
-from vibecad import templatecheck  # noqa: E402
+from vibecad.checks import templatecheck  # noqa: E402
 
 if __name__ == "__main__":
     f = templatecheck.write(TOOLING)

@@ -3,7 +3,8 @@ import shutil
 from pathlib import Path
 
 from conftest import REPO
-from vibecad import decisions, kicad_reports, outputs
+from vibecad.records import decisions, outputs
+from vibecad.electrical import kicad_reports
 from vibecad import params as params_mod
 from vibecad.checks import kicad_params
 

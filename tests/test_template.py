@@ -64,7 +64,7 @@ def test_unknown_vendor_is_a_clear_error(tmp_path):
 
 def test_blank_firmware_is_not_a_build_failure(tmp_path):
     dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
-    from vibecad import firmware
+    from vibecad.firmware import build as firmware
 
     class Cfg:  # a blank project has no firmware sources: warn, do not run PlatformIO
         class firmware:
@@ -84,7 +84,7 @@ def test_blank_firmware_is_not_a_build_failure(tmp_path):
 def test_no_pcb_project_builds_and_checks_without_kicad(tmp_path):
     dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     assert not (dst / "src" / "electrical").exists()
-    from vibecad import outputs
+    from vibecad.records import outputs
     assert not any(o.needs == "electrical" for o in outputs.load(dst))
     r = sh(dst, "electrical")
     assert r.returncode == 0 and "no custom board" in r.stdout
@@ -129,7 +129,7 @@ def test_orders_files_totals_and_orphans(tmp_path):
 
 def test_orders_legacy_file_warns_and_migrates(tmp_path):
     import pathlib
-    from vibecad import orders, orders_legacy
+    from vibecad.fab import orders, orders_legacy
     dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     old = tmp_path / "orders.toml"
     old.write_text('[[order]]\nid = "O1"\nvendor = "jlcpcb"\nstatus = "ordered"\nwhat = "5x board"\ntotal_usd = 18.4\nordered = "2026-01-15"\n'
@@ -149,7 +149,7 @@ def test_add_board_later(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     assert (dst / "src/electrical/widget.kicad_pcb").exists()
     assert config.load(dst).electrical.tool == "kicad"
-    from vibecad import outputs
+    from vibecad.records import outputs
     assert any(o.needs == "electrical" for o in outputs.load(dst))
     r = sh(dst, "add-board")
     assert r.returncode != 0
@@ -170,7 +170,7 @@ def test_add_board_takes_a_house(tmp_path):
 
 def test_agent_files_are_generated_and_in_step(tmp_path):
     """One canonical copy (AGENTS.md, .vibecad/skills, sourcing.mcp); everything agent-specific is derived."""
-    from vibecad import agents
+    from vibecad.agents import files as agents
 
     dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "agent_harnesses": ["claude", "codex"]})
     assert agents.check(dst, config.load(dst)) == []
@@ -200,7 +200,7 @@ def test_part_selection_covers_mechanical_parts_and_is_reachable(tmp_path):
 
 
 def test_mechanical_catalog_suppliers_are_selectable(tmp_path):
-    from vibecad import profiles
+    from vibecad.fab import profiles
 
     dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "distributors": ["digikey", "mcmaster", "misumi"]})
     cfg = config.load(dst)
@@ -381,7 +381,7 @@ def test_changes_runs_before_install_and_docs_merge_takes_the_jobs_entries(tmp_p
     assert r.returncode == 0 and "firmware=true" in r.stdout, r.stderr
     import sys
     sys.path.insert(0, str(dst / ".vibecad"))
-    from vibecad import outputs
+    from vibecad.records import outputs
     man = dst / ".github" / "outputs-manifest.json"
     man.write_text(json.dumps({"a": "1", "b": "1"}))
     f1, f2 = tmp_path / "f1.json", tmp_path / "f2.json"
@@ -445,7 +445,8 @@ def test_reuse_build_reads_the_jobs_results(tmp_path, monkeypatch):
     import json, sys
     dst = render(tmp_path / "p", {"project_name": "Widget", "has_pcb": False})
     sys.path.insert(0, str(dst / ".vibecad"))
-    from vibecad import build, config, firmware
+    from vibecad import build, config
+    from vibecad.firmware import build as firmware
     from vibecad.report import Finding
     monkeypatch.setenv("VIBECAD_REUSE_BUILD", "1")
     cfg = config.load(dst)
@@ -565,7 +566,7 @@ def test_update_converts_orders_toml_to_index_csv(tmp_path):
 
 
 def test_agents_md_block_is_managed_and_project_text_survives(tmp_path):
-    from vibecad import agents
+    from vibecad.agents import files as agents
 
     dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     cfg = config.load(dst)
@@ -595,7 +596,7 @@ def test_agents_md_block_is_managed_and_project_text_survives(tmp_path):
 
 def test_agents_md_from_before_the_block_is_migrated(tmp_path):
     """A project from v0.3.x: the template's bullets are replaced by the block; its own lines and bullets stay."""
-    from vibecad import agents
+    from vibecad.agents import files as agents
 
     dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     cfg = config.load(dst)
@@ -686,7 +687,7 @@ def test_track_parses_numbers_and_updates_index(tmp_path):
     import sys
     dst = render(tmp_path / "p", ANSWER_SETS["defaults"])
     sys.path.insert(0, str(dst / ".vibecad"))
-    from vibecad import tracking
+    from vibecad.fab import tracking
     assert tracking.parse_number("DHL 1234567890") == "1234567890"
     assert tracking.parse_number("https://t.17track.net/en#nums=RR123456789CN") == "RR123456789CN"
     assert tracking.parse_number("https://www.ups.com/track?tracknum=1Z999AA10123456784&loc=en") == "1Z999AA10123456784"

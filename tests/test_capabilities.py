@@ -6,7 +6,8 @@ import sys
 import pytest
 from conftest import ANSWER_SETS, overlay_example, render
 
-from vibecad import bomupload, capabilities, config, profiles
+from vibecad.fab import bomupload, capabilities, profiles
+from vibecad import config
 
 BUILD = [sys.executable, "./vibecad"]
 
@@ -169,7 +170,7 @@ def test_jlcpcb_copper_to_edge_matches_published_routed_limit():
 def _mesh(tmp_path, shape, name="part"):
     from build123d import export_stl
 
-    from vibecad import wallthickness
+    from vibecad.checks import wallthickness
 
     f = tmp_path / f"{name}.stl"
     export_stl(shape, str(f))
@@ -180,7 +181,7 @@ def test_printability_measures_built_walls(tmp_path):
     """A boss whose hole leaves 0.5 mm of wall fails no `*wall_mm` parameter but is found in the geometry."""
     from build123d import Box, Cylinder
 
-    from vibecad import wallthickness
+    from vibecad.checks import wallthickness
 
     thin = Cylinder(2.5, 6) - Cylinder(2.0, 6)  # 0.5 mm wall
     r = wallthickness.measure(_mesh(tmp_path, thin), 0.6)
@@ -194,7 +195,7 @@ def test_tapers_are_not_thin_walls(tmp_path):
     """Chamfers, countersinks and sharp wedges thin out to nothing, but no wall is there."""
     from build123d import Box, Cone, Cylinder, Polygon, Pos, chamfer, extrude
 
-    from vibecad import wallthickness
+    from vibecad.checks import wallthickness
 
     block = Box(40, 30, 6)
     shape = chamfer(block.edges(), 1.5) - Pos(0, 0, 2) * Cone(2, 5, 2) - Cylinder(2, 6)
@@ -208,7 +209,7 @@ def test_numpy_ray_cast_matches_embree(tmp_path):
     import numpy as np
     from build123d import Box, Cylinder
 
-    from vibecad import wallthickness as w
+    from vibecad.checks import wallthickness as w
 
     pytest.importorskip("embreex")
     tris = _mesh(tmp_path, (Box(30, 20, 12) - Cylinder(6, 12)) + Cylinder(2.5, 20) - Cylinder(1.5, 20))
@@ -250,7 +251,7 @@ def _project(tmp_path, source, process="sla-resin"):
     proc = capabilities.print_process(capabilities.load("jlc3dp"), process)
 
     def run(toml=""):
-        from vibecad import printability
+        from vibecad.checks import printability
 
         (root / "src/mechanical/checks.toml").write_text(toml)
         return printability.check(root, proc, "JLC3DP", mechanical.part_files(root))
@@ -305,7 +306,7 @@ def test_fdm_does_not_mind_a_sealed_cavity(tmp_path):
 def test_open_mesh_and_unbuilt_parts(tmp_path):
     from build123d import Box
 
-    from vibecad import wallthickness as w
+    from vibecad.checks import wallthickness as w
 
     tris = _mesh(tmp_path, Box(5, 5, 5))
     assert w.open_edges(tris) == 0 and w.open_edges(tris[1:]) == 3

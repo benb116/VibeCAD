@@ -3,7 +3,9 @@ import pytest
 from conftest import ANSWER_SETS, overlay_example, render
 from test_process import add_part, set_service, sh
 
-from vibecad import capabilities, machinability, mechanical
+from vibecad.fab import capabilities
+from vibecad.checks import machinability
+from vibecad import mechanical
 
 b = pytest.importorskip("build123d")
 

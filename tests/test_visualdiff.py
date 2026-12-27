@@ -156,7 +156,7 @@ class Server(http.server.ThreadingHTTPServer):
 
 
 def test_viewer_without_mechanical_models(tmp_path):
-    from vibecad import viewer
+    from vibecad.review import viewer
 
     pw = pytest.importorskip("playwright.sync_api")
     site = tmp_path / "site"
@@ -538,7 +538,7 @@ def test_watch_rebuilds_and_the_page_follows(proj):
 
 def test_watch_reports_progress_from_the_build_output(tmp_path):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "template/project/.vibecad"))
-    from vibecad import watch
+    from vibecad.review import watch
 
     site = tmp_path / "site"
     site.mkdir()
@@ -631,7 +631,8 @@ def test_board_tab_before_after_and_changes_in_a_browser(proj):
 def test_uncommitted_kicad_edits_are_rendered_live_for_the_changes_image(proj, monkeypatch, tmp_path):
     """`vibecad watch` builds from the working tree: the committed renders lag, so the pixel diff renders them."""
     sys.path.insert(0, str(proj / ".vibecad"))
-    from vibecad import electrical, visualdiff
+    from vibecad.electrical import build as electrical
+    from vibecad.review import visualdiff
 
     fake = tmp_path / "kicad-cli"
     fake.write_text('#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done\nprintf x > "$out"\n')

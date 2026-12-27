@@ -4,7 +4,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from vibecad import bot, changes, noise
+from vibecad.records import bot, noise
+from vibecad import changes
 
 
 def png(arr):

@@ -17,7 +17,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import layout, noise
+from . import layout
+from .records import noise
 from .report import Finding
 
 NAME = "mechanical"

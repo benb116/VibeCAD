@@ -6,7 +6,9 @@ import sys
 import pytest
 from conftest import ANSWER_SETS, overlay_example, render
 
-from vibecad import budget, capabilities, config, mechanical, profiles
+from vibecad.checks import budget
+from vibecad.fab import capabilities, profiles
+from vibecad import config, mechanical
 
 PIN = '''"""A turned aluminium pin."""
 from build123d import Cylinder

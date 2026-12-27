@@ -33,4 +33,4 @@ value, and prints a table. With `--update` it records what it found in `index.cs
 - `.github/workflows/track.yml` runs it daily and keeps one "Shipments" issue current while something is on its way, then
   closes it. It never commits: run `./vibecad track --update` (or ask Claude) to record the result.
 - Not yet run against the live service. If you would rather use a carrier's own free API (USPS, UPS, FedEx, DHL all issue
-  free keys, one carrier each), add a lookup next to `lookup()` in `.vibecad/vibecad/tracking.py`.
+  free keys, one carrier each), add a lookup next to `lookup()` in `.vibecad/vibecad/fab/tracking.py`.

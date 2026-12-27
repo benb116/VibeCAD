@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-ASSETS = Path(__file__).parent.parent / "template/project/.vibecad/vibecad/viewer_assets"
+ASSETS = Path(__file__).parent.parent / "template/project/.vibecad/vibecad/review/viewer_assets"
 
 NODE = shutil.which("node")
 

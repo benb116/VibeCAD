@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 from conftest import ANSWER_SETS, REPO, render
 
-from vibecad import changes, config, projectchecks, requirements
+from vibecad import changes, config
+from vibecad.checks import projectchecks, requirements
 from vibecad.build import all_checks, run_checks
 
 TOML = '[project]\nname="x"\n'

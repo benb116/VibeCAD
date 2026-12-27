@@ -35,7 +35,7 @@ For `claude`, a `PreToolUse` hook runs `./vibecad guard` (standard library only)
 
 Gaps: an agent without a hook relies on the line in `AGENTS.md` telling it to run `./vibecad status --brief`. Codex only loads project `.codex/` files in a project you have marked trusted. Gemini CLI writes a streamable-HTTP server as `httpUrl` (its `url` means SSE) and expands `${VAR}` in `env` like Claude Code, so keys are exported in the shell that starts it. Codex has no `${VAR}` expansion, so keyed MCP servers forward the variable names (`env_vars`); export the keys in the shell that starts Codex. Agent conventions change quickly: if one stops picking something up, check its docs, and send template feedback.
 
-To support another agent, add it to `HARNESSES` and `harness_files()` in `.vibecad/vibecad/agents.py` (and to `copier.yml`), generated from the same sources, rather than writing a second copy by hand.
+To support another agent, add it to `HARNESSES` and `harness_files()` in `.vibecad/vibecad/agents/files.py` (and to `copier.yml`), generated from the same sources, rather than writing a second copy by hand.
 
 ## AGENTS.md: the managed block and your part
 

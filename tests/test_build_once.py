@@ -3,7 +3,9 @@ so `docs` does not re-run every KiCad export (as `./vibecad electrical --only ..
 from types import SimpleNamespace
 
 from conftest import TOOLS  # noqa: F401  (puts the tooling on sys.path)
-from vibecad import build, changes, electrical, firmware, mechanical
+from vibecad import build, changes, mechanical
+from vibecad.electrical import build as electrical
+from vibecad.firmware import build as firmware
 
 
 def stub(monkeypatch):

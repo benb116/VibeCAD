@@ -7,7 +7,8 @@ import pytest
 from conftest import ANSWER_SETS, overlay_example, render
 from test_example import BUILD, sh  # noqa: F401
 
-from vibecad import budget, config, requirements
+from vibecad.checks import budget, requirements
+from vibecad import config
 from vibecad.report import Finding
 
 

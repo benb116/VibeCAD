@@ -4,7 +4,7 @@ import pytest
 pytest.importorskip("build123d")
 from build123d import Box, Pos  # noqa: E402
 
-from vibecad import fit  # noqa: E402
+from vibecad.checks import fit  # noqa: E402
 
 
 def run(tmp_path, a, b):

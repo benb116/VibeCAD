@@ -1,7 +1,7 @@
 """The viewer zooms toward the pointer (SolidWorks style), in both camera modes."""
 from pathlib import Path
 
-ASSETS = Path(__file__).parent.parent / "template/project/.vibecad/vibecad/viewer_assets"
+ASSETS = Path(__file__).parent.parent / "template/project/.vibecad/vibecad/review/viewer_assets"
 
 
 def test_zoom_to_cursor_enabled_and_supported():

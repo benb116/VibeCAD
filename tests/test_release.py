@@ -7,7 +7,7 @@ import sys
 import pytest
 from conftest import ANSWER_SETS, TOOLS, git_init, overlay_example, render
 
-from vibecad import versions  # noqa: E402  (conftest puts tools/ on sys.path)
+from vibecad.release import versions  # noqa: E402  (conftest puts tools/ on sys.path)
 
 BUILD = [sys.executable, "./vibecad"]
 
@@ -198,7 +198,8 @@ def test_release_refuses_a_tag_off_main(proj):
 
 
 def test_package_collects_flat_named_assets(proj):
-    from vibecad import config, release
+    from vibecad import config
+    from vibecad.release import guarantees as release
 
     cfg = config.load(proj)
     (proj / "src" / "electrical" / "generated").mkdir(parents=True, exist_ok=True)
@@ -281,14 +282,14 @@ def _snapshot(proj, lifecycle="eol", stock=500):
 
 
 def test_template_ships_optional_default_rules(proj):
-    from vibecad import release_rules
+    from vibecad.release import release_rules
     loaded = release_rules.load(proj)
     assert not loaded.problems
     assert {r.id for r in loaded.rules} >= {"lifecycle", "stock-margin"}
 
 
 def test_custom_rules_apply_from_their_stage(proj):
-    from vibecad import release_rules
+    from vibecad.release import release_rules
     loaded = release_rules.load(proj)
     _snapshot(proj, "eol")
     assert not release_rules.evaluate(proj, versions.parse("v1.0.0-evt.1"), loaded, online=True)
@@ -345,7 +346,11 @@ def test_bad_rules_file_is_reported_and_unknown_waivers_still_fail(proj):
 
 def _fake_rebuild(monkeypatch):
     """Stub the builds (they need KiCad, build123d outputs, a toolchain): only what verify asks the runners for is under test."""
-    from vibecad import fab, electrical, firmware, mechanical, release
+    from vibecad.fab import packages as fab
+    from vibecad.electrical import build as electrical
+    from vibecad.firmware import build as firmware
+    from vibecad import mechanical
+    from vibecad.release import guarantees as release
     monkeypatch.setattr(electrical, "run", lambda root: [])
     monkeypatch.setattr(mechanical, "build_all", lambda root: ({}, {}, []))
     monkeypatch.setattr(firmware, "run", lambda root, cfg: [])
@@ -406,7 +411,8 @@ def test_a_failing_requirement_blocks_evt_and_later_not_proto(proj, monkeypatch)
 
 
 def test_requirements_rule_can_be_waived_and_scoped(proj, monkeypatch):
-    from vibecad import config, release_rules
+    from vibecad import config
+    from vibecad.release import release_rules
     from vibecad.report import Finding
     assert "requirements" in release_rules.BUILTIN and release_rules.load(proj).builtin["requirements"] == "evt"
     release = _fake_rebuild(monkeypatch)

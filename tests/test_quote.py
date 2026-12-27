@@ -7,7 +7,7 @@ import sys
 import pytest
 from test_fab import proj  # noqa: F401  (fixture: example project with a stub kicad-cli)
 
-from vibecad import capabilities, quote
+from vibecad.fab import capabilities, quote
 
 
 def run(p, *args):
@@ -81,6 +81,6 @@ def test_unknown_profile(proj):
 
 
 def test_octopart_profile_is_a_bom_package():
-    from vibecad import profiles
+    from vibecad.fab import profiles
     p = profiles.load("octopart-bom")
     assert p.kind == "bom" and [c.header for c in p.steps[0].columns][:3] == ["MPN", "Manufacturer", "Quantity"]

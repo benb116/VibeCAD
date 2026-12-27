@@ -6,14 +6,22 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import activity, agents, checkinfo, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, machinability, mechanical, orders, outputs, projectchecks, quote, release, release_rules, requirements, review, solderability, templatecheck, tracking
+from .agents import files as agents
+from .electrical import boardsync, build as electrical, kicad_reports
+from .records import bot, decisions, outputs
+from .checks import budget, fit, machinability, projectchecks, requirements, solderability, templatecheck
+from .fab import capabilities, packages as fab, orders, quote, tracking
+from . import changes, config, env, mechanical
+from .firmware import build as firmware
+from .release import guarantees as release, release_rules
+from .review import walkthrough as review
 from . import params as params_mod
-from .checks import kicad_params, pinmap
+from .checks import registry
 from .sourcing import bom as bom_mod
 from .sourcing import library
 from .report import Finding, findings_json, has_errors, print_findings
 
-CHECKS = config.BUILTIN_CHECKS
+CHECKS = registry.BUILTIN_CHECKS
 
 
 def all_checks(root: Path, cfg, files: list[str] | None = None) -> list[str]:
@@ -23,11 +31,10 @@ def all_checks(root: Path, cfg, files: list[str] | None = None) -> list[str]:
 
 def list_checks(root: Path, cfg, as_json: bool = False) -> str:
     """`./vibecad check --list`: every check and build step, what it does, and whether it has anything to look at here."""
-    rows = [(n, checkinfo.INFO.get(n, ""), "default") for n in CHECKS]
-    rows += [(n, d, "opt-in") for n, d in checkinfo.EXTRA.items()]
+    rows = [(c.name, c.description, c.kind) for c in registry.CHECKS if c.kind != "step"]
     rows += [(c.name, c.description or c.run, "project") for c in cfg.checks.project]
-    rows += [(n, d, "step") for n, d in checkinfo.STEPS.items()]
-    states = {n: activity.state(root, cfg, n) for n, _, _ in rows}
+    rows += [(c.name, c.description, c.kind) for c in registry.CHECKS if c.kind == "step"]
+    states = {n: registry.state(root, cfg, n) for n, _, _ in rows}
     if as_json:
         import json
 
@@ -48,48 +55,9 @@ def list_checks(root: Path, cfg, as_json: bool = False) -> str:
 def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
     findings: list[Finding] = []
     for n in names:
-        if n == "kicad-params":
-            findings += kicad_params.check(root, params_mod.load(root))
-        elif n == "pins":
-            findings += pinmap.check(root, params_mod.load(root))
-        elif n == "decisions":
-            findings += decisions.lint(root)
-        elif n == "stale-outputs":
-            findings += outputs.check(root)
-        elif n == "bom":
-            findings += bom_mod.check_mpns(root, config.load(root).sourcing.require_mpn)
-        elif n == "features":
-            findings += mechanical.check_features(root)
-        elif n == "requirements":
-            findings += requirements.lint(root)
-        elif n == "orders":
-            findings += orders.check(root)
-        elif n == "agents":
-            findings += agents.check(root, config.load(root))
-        elif n == "template":
-            findings += templatecheck.check(root)
-        elif n == "budget":
-            findings += budget.check(root, config.load(root))
-        elif n == "review":
-            findings += review.check(root)
-        elif n == "release-rules":
-            findings += release_rules.check(root)
-        elif n == "board-setting":
-            why = activity.board_setting(root, config.load(root))
-            findings += [Finding(n, why, file="project.toml")] if why else []
-        elif n == "board-rules":
-            findings += capabilities.check_board(root, config.load(root))
-        elif n == "printability":
-            findings += capabilities.check_printability(root, config.load(root), capabilities.part_sizes(root))
-        elif n == "machinability":
-            findings += machinability.check(root, config.load(root))
-        elif n == "solderability":
-            findings += solderability.check(root, config.load(root))
-        elif n == "fit":
-            if assemblies is None:
-                _, assemblies, f = mechanical.build_all(root)
-                findings += f
-            findings += fit.check(root, assemblies)
+        run = registry.BY_NAME[n].run if n in registry.BY_NAME else None
+        if run:
+            findings += run(root, assemblies)
         elif n in projectchecks.names(root):
             findings += projectchecks.run(root, config.load(root), n)
         else:
@@ -192,7 +160,7 @@ def cmd_ci(root: Path, cfg, base: str | None, diff: bool) -> list[Finding]:
     findings += cmd_docs(root, False, False)
     findings += run_checks(root, all_checks(root, cfg, changes.changed_files(root, base)))
     if diff and base:
-        from . import visualdiff
+        from .review import visualdiff
 
         visualdiff.run(root, base, root / "build" / "site", "")
         print("ci: visual diff in build/site/ (python3 -m http.server -d build/site)")
@@ -334,10 +302,10 @@ def main(argv: list[str] | None = None) -> int:
         from . import env
         script = Path(__file__).resolve().parent.parent.parent
         if a.cmd == "guard":
-            from . import guard
+            from .agents import guard
             return guard.main(script, a.rest)
         if a.cmd in ("publish-preview", "cleanup-preview"):
-            from . import previews
+            from .review import previews
             return previews.main([a.cmd, *a.rest])
         return env.light_main([a.cmd, *a.rest], script)
     try:
@@ -351,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     findings: list[Finding] = []
     try:
         if a.cmd == "status":
-            from . import status
+            from .release import status
 
             s = status.gather(root, run_checks, a.tag)
             print(status.to_json(s) if a.json else status.render(s, a.brief), end="")
@@ -436,15 +404,15 @@ def main(argv: list[str] | None = None) -> int:
             for k, v in changes.run(root, a.base, a.all).items():
                 print(f"{k}={'true' if v else 'false'}")
         elif a.cmd == "viewer":
-            from . import viewer  # imported here: needs numpy, which `./vibecad docs` etc. do not
+            from .review import viewer  # imported here: needs numpy, which `./vibecad docs` etc. do not
 
             viewer.run(root, root / a.out)
         elif a.cmd == "serve":
-            from . import watch
+            from .review import watch
 
             return watch.serve(root / a.dir, a.port)
         elif a.cmd == "diff":
-            from . import visualdiff
+            from .review import visualdiff
 
             only = {s.strip() for v in a.only or [] for s in v.split(",") if s.strip()}
             if only - set(visualdiff.OUTPUTS):
@@ -455,7 +423,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 visualdiff.run(root, a.base, root / a.out, a.url_base, only=only)
         elif a.cmd == "watch":
-            from . import watch
+            from .review import watch
 
             return watch.run(root, a.base, root / a.out, a.port)
         elif a.cmd == "release":

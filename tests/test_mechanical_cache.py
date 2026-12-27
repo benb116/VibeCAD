@@ -2,8 +2,9 @@
 import pytest
 from conftest import ANSWER_SETS, overlay_example, render
 
-from vibecad import mechanical, outputs
-from vibecad.noise import png_same
+from vibecad import mechanical
+from vibecad.records import outputs
+from vibecad.records.noise import png_same
 from vibecad.render_common import colored
 
 pytest.importorskip("build123d")

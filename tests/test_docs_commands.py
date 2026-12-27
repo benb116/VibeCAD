@@ -85,7 +85,7 @@ def test_every_skill_ends_with_done_when():
 def test_skill_reference_links_resolve_and_are_copied_with_the_skill():
     """A skill may keep long samples in `references/`; each relative link in SKILL.md must exist, and the agents sync
     copies the whole skill folder so the file reaches the agent."""
-    from vibecad import agents
+    from vibecad.agents import files as agents
     bad = []
     for f in sorted((TOOLS / "skills").glob("*/SKILL.md")):
         for target in re.findall(r"\]\((references/[^)#]+)\)", f.read_text()):

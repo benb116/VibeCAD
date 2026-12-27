@@ -5,7 +5,8 @@ import tomllib
 from pathlib import Path
 from typing import Annotated
 
-from . import profiles
+from .fab import profiles
+from .checks.registry import BUILTIN_CHECKS
 from pydantic import AfterValidator, BeforeValidator, BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 BACKENDS = {"build123d"}
@@ -27,7 +28,7 @@ EQUIPMENT = {"multimeter", "bench-supply", "oscilloscope", "logic-analyzer", "ca
 PRINTERS = {"fdm", "sla", "none"}
 AUTONOMY = {"guided", "balanced", "autonomous"}
 COMMITS = {"ask", "checkpoints", "auto"}
-HARNESSES = {"claude", "codex", "gemini", "other"}  # agent harnesses; see vibecad/agents.py
+HARNESSES = {"claude", "codex", "gemini", "other"}  # agent harnesses; see agents/files.py
 
 
 def _backend(v: str) -> str:
@@ -157,7 +158,6 @@ class Agents(_Model):
 
 # Check ids a project's own checks must not reuse: the built-ins `./vibecad check` runs, plus the other evidence names
 # docs/requirements.md accepts (see requirements.py).
-BUILTIN_CHECKS = ("kicad-params", "pins", "decisions", "stale-outputs", "bom", "board-setting", "board-rules", "printability", "machinability", "solderability", "features", "review", "release-rules", "requirements", "budget", "orders", "agents", "template")
 RESERVED_CHECK_NAMES = {*BUILTIN_CHECKS, "fit", "erc", "drc", "firmware", "manual", "none", "tbd"}
 
 

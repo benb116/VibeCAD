@@ -3,10 +3,11 @@ import shutil
 
 import pytest
 from conftest import REPO
-from vibecad import boardsync, changes, electrical
+from vibecad.electrical import boardsync, build as electrical
+from vibecad import changes
 from vibecad import params as params_mod
 from vibecad.checks import kicad_params
-from vibecad.pcb import arc_extent_points, read_board
+from vibecad.electrical.pcb import arc_extent_points, read_board
 
 EX = REPO / "examples" / "widget"
 

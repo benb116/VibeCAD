@@ -2,7 +2,9 @@
 import shutil
 
 from conftest import REPO
-from vibecad import activity, budget, config, requirements
+from vibecad.checks import budget, requirements
+from vibecad import config
+from vibecad.checks import registry
 
 EX = REPO / "examples" / "widget"
 
@@ -26,13 +28,13 @@ def test_board_evidence_is_open_without_a_board(tmp_path):
 
 def test_board_setting_must_match_the_files(tmp_path):
     p = project(tmp_path)
-    assert activity.board_setting(p, config.load(p)) is None
+    assert registry.board_setting(p, config.load(p)) is None
     (p / "project.toml").write_text('[project]\nname="Widget"\n[electrical]\ntool="none"\n')
-    assert "holds a KiCad project" in activity.board_setting(p, config.load(p))
+    assert "holds a KiCad project" in registry.board_setting(p, config.load(p))
     shutil.rmtree(p / "src" / "electrical")
-    assert activity.board_setting(p, config.load(p)) is None
+    assert registry.board_setting(p, config.load(p)) is None
     (p / "project.toml").write_text('[project]\nname="Widget"\n')
-    assert "has no KiCad project" in activity.board_setting(p, config.load(p))
+    assert "has no KiCad project" in registry.board_setting(p, config.load(p))
 
 
 def test_stale_budget_line_fails_and_unlisted_part_warns(tmp_path):

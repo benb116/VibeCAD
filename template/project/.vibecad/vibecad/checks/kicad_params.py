@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .. import boardsync, layout
+from ..electrical import boardsync
+from .. import layout
 from ..params import Table
-from ..pcb import read_board
+from ..electrical.pcb import read_board
 from ..report import Finding
 
 NAME = "kicad-params"

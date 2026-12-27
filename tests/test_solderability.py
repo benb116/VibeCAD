@@ -5,7 +5,9 @@ import sys
 import pytest
 from conftest import ANSWER_SETS, render
 
-from vibecad import config, pcb, solderability
+from vibecad import config
+from vibecad.electrical import pcb
+from vibecad.checks import solderability
 
 BUILD = [sys.executable, "./vibecad"]
 

@@ -149,7 +149,7 @@ def test_mcp_render_and_template_file(tmp_path):
     dst = render(tmp_path / "p", {**ANSWER_SETS["defaults"], "agent_harnesses": ["claude"]})
     assert json.loads((dst / ".mcp.json").read_text()) == mcp.render(["pcbparts"])
     import tomllib
-    from vibecad import agents
+    from vibecad.agents import files as agents
     toml = tomllib.loads(agents.codex_config(["pcbparts", "partuno"]))["mcp_servers"]
     assert toml["pcbparts"]["url"] == cfgd_url(mcp, "pcbparts")
     assert toml["partuno"]["env_vars"] == ["DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET", "MOUSER_API_KEY"]  # names, never values
@@ -159,7 +159,7 @@ def test_gemini_mcp_servers(tmp_path):
     """Gemini CLI reads mcpServers from .gemini/settings.json: a streamable-HTTP server is `httpUrl` (its `url` is SSE), command servers
     are as in .mcp.json, secrets stay ${VAR} references."""
     from conftest import ANSWER_SETS, render
-    from vibecad import agents
+    from vibecad.agents import files as agents
     servers = agents.gemini_settings(["pcbparts", "partuno"])["mcpServers"]
     assert servers["pcbparts"] == {"httpUrl": mcp.render(["pcbparts"])["mcpServers"]["pcbparts"]["url"]}
     assert servers["partuno"] == mcp.render(["partuno"])["mcpServers"]["partuno"]
