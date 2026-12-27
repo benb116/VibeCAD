@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import subprocess
 import sys
 from pathlib import Path
@@ -9,7 +10,7 @@ from pathlib import Path
 from .agents import files as agents
 from .electrical import boardsync, build as electrical, kicad_reports
 from .records import bot, decisions, outputs
-from .checks import budget, fit, machinability, projectchecks, requirements, solderability, templatecheck
+from .checks import budget, fit, machinability, projectchecks, requirements, results, solderability, templatecheck
 from .fab import capabilities, packages as fab, orders, quote, tracking
 from . import changes, config, env, mechanical
 from .firmware import build as firmware
@@ -53,15 +54,25 @@ def list_checks(root: Path, cfg, as_json: bool = False) -> str:
 
 
 def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> list[Finding]:
-    findings: list[Finding] = []
+    """Run the named checks in order. Neighbouring project checks run at the same time (see projectchecks.run_many); a
+    built-in never overlaps one, because `fit` may be building the parts that project checks read."""
+    own = projectchecks.names(root)
+    runs = {n: registry.BY_NAME[n].run for n in names if n in registry.BY_NAME}
     for n in names:
-        run = registry.BY_NAME[n].run if n in registry.BY_NAME else None
-        if run:
-            findings += run(root, assemblies)
-        elif n in projectchecks.names(root):
-            findings += projectchecks.run(root, config.load(root), n)
+        if not runs.get(n) and n not in own:
+            raise SystemExit(f"unknown check {n!r}; known: {', '.join((*CHECKS, 'fit', *own))} (`./vibecad check --list` says what each does; `fit` runs only when named)")
+    findings: list[Finding] = []
+    for project, group in itertools.groupby(names, key=lambda n: n in own):
+        found: dict[str, list[Finding]] = {}
+        if project:
+            found = projectchecks.run_many(root, config.load(root), list(group))
         else:
-            raise SystemExit(f"unknown check {n!r}; known: {', '.join((*CHECKS, 'fit', *projectchecks.names(root)))} (`./vibecad check --list` says what each does; `fit` runs only when named)")
+            for n in group:
+                run = runs[n]
+                assert run is not None  # checked above
+                found[n] = run(root, assemblies)
+        results.save(root, found)
+        findings += [f for fs in found.values() for f in fs]
     return findings
 
 
@@ -83,6 +94,10 @@ def run_evidence(root: Path, cfg, name: str) -> list[Finding]:
             raise RuntimeError(f"kicad-cli not available: {ex}") from ex
     if name == "firmware":
         return firmware.run(root, cfg)
+    earlier = results.load(root, name)  # CI's final job ran `./vibecad check` just before
+    if earlier is not None:
+        print(f"check {name}: result of this job's earlier run")
+        return earlier
     return run_checks(root, [name])
 
 

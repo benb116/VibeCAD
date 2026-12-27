@@ -39,6 +39,8 @@ mcp = ["pcbparts"]               # supplier MCP servers in .mcp.json and .codex/
 # docs/requirements.md can cite <name> in "Verified by". `run` is a shell command run from the project root (exit 0 = pass;
 # its output is shown). `python` is the tooling's, with build123d, `import params` and src/mechanical/ importable;
 # VIBECAD_ROOT is the project root. Extra Python packages a check needs (scipy...) go in src/requirements.txt, which .vibecad/setup installs. `inputs` (globs from the root, optional) lets `./vibecad ci --base` skip it when none changed.
+# A script gets a built part with `from vibecad.mechanical import built_part` and `built_part("lid")`: no rebuild if it is current.
+# jobs = 1                      # project checks run at the same time, one per CPU up to 4; 1 if they write files others read
 # {% raw %}[[checks.project]]{% endraw %}
 # name = "topple"               # lower-case, hyphens ok; not a built-in check name
 # run = "python src/mechanical/checks/topple.py"
