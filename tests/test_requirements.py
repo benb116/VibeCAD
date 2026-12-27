@@ -55,6 +55,10 @@ def cfg(tmp_path):
 def test_evaluate_statuses(tmp_path):
     write(tmp_path, "docs/requirements.md", REQS.replace("firmwre", "bom"))
     write(tmp_path, "docs/bench/usb.md", "x")
+    # something for each cited check to look at: one with nothing to look at is open whatever it returns
+    for rel in ("src/mechanical/assemblies/a.py", "src/electrical/a.kicad_pcb", "src/firmware/src/main.c"):
+        write(tmp_path, rel, "")
+    write(tmp_path, "src/electrical/generated/bom.csv", "Refs,MPN\nR1,X\n")
     write(tmp_path, "docs/budget.toml", "[mass]\ntarget_g = 10\n[[mass.item]]\nname='a'\nmass_g=4\n")
 
     def run(name):

@@ -8,7 +8,8 @@ The table's third column, "Verified by", is a comma-separated list of evidence:
   * `manual` (a human signs it off; no evidence yet)
   * empty or `none`: nothing covers it yet
 A requirement's status: fail if any check or budget fails, else manual if any evidence is manual, else
-pass if all of it passed, else open (nothing covers it, or a check could not run).
+pass if all of it passed, else open (nothing covers it, a check could not run, or a check has nothing to look at
+(see activity.py): erc on a project with no board verifies nothing).
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from . import activity
 from . import budget as budget_mod
 from . import projectchecks
 from .config import Config
@@ -111,6 +113,9 @@ def evaluate(root: Path, cfg: Config, run_check: Callable[[str], list[Finding]],
             return b.status, f"{b.key} {b.total:.1f} of {b.target:g} {b.unit}"
         if token_problem(root, tok):
             return "open", token_problem(root, tok) or tok
+        idle = activity.state(root, cfg, tok)
+        if not idle.active:
+            return "open", f"`{tok}` has nothing to check: {idle.why}"
         if tok not in cache:
             try:
                 fs = run_check(tok)

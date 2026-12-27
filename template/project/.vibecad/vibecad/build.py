@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import agents, checkinfo, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, machinability, mechanical, orders, outputs, projectchecks, quote, release, release_rules, requirements, review, solderability, templatecheck, tracking
+from . import activity, agents, checkinfo, boardsync, bot, budget, capabilities, changes, config, decisions, electrical, env, fab, firmware, kicad_reports, fit, machinability, mechanical, orders, outputs, projectchecks, quote, release, release_rules, requirements, review, solderability, templatecheck, tracking
 from . import params as params_mod
 from .checks import kicad_params, pinmap
 from .sourcing import bom as bom_mod
@@ -21,18 +21,27 @@ def all_checks(root: Path, cfg, files: list[str] | None = None) -> list[str]:
     return [*CHECKS, *(c.name for c in cfg.checks.project if projectchecks.affected(c, files))]
 
 
-def list_checks(cfg, as_json: bool = False) -> str:
-    """`./vibecad check --list`: every name `check` takes, with what it does and whether it is in the default set."""
+def list_checks(root: Path, cfg, as_json: bool = False) -> str:
+    """`./vibecad check --list`: every check and build step, what it does, and whether it has anything to look at here."""
     rows = [(n, checkinfo.INFO.get(n, ""), "default") for n in CHECKS]
     rows += [(n, d, "opt-in") for n, d in checkinfo.EXTRA.items()]
     rows += [(c.name, c.description or c.run, "project") for c in cfg.checks.project]
+    rows += [(n, d, "step") for n, d in checkinfo.STEPS.items()]
+    states = {n: activity.state(root, cfg, n) for n, _, _ in rows}
     if as_json:
         import json
 
-        return json.dumps([{"name": n, "description": d, "runs": k} for n, d, k in rows], indent=2) + "\n"
+        return json.dumps([{"name": n, "description": d, "runs": k, "active": states[n].active, "why": states[n].why,
+                            "reads": states[n].reads} for n, d, k in rows], indent=2) + "\n"
     w = max(len(n) for n, _, _ in rows)
-    out = [f"{n.ljust(w)}  [{kind}] {desc}" for n, desc, kind in rows]
-    out += ["", "./vibecad check            runs the default and project checks; ./vibecad check NAME... runs only those named"]
+    out = []
+    for n, desc, kind in rows:
+        s = states[n]
+        out.append(f"{n.ljust(w)}  [{kind}] {desc}")
+        out.append(f"{' ' * w}  {'on' if s.active else 'IDLE'}: {s.why}; reads {s.reads}")
+    out += ["", "./vibecad check            runs the default and project checks; ./vibecad check NAME... runs only those named",
+            "IDLE checks have nothing to look at: they pass `check`, and a requirement that cites one stays open.",
+            "step entries are not `check` names: ./vibecad electrical, ./vibecad firmware and CI run them."]
     return "\n".join(out) + "\n"
 
 
@@ -65,6 +74,9 @@ def run_checks(root: Path, names: list[str], assemblies: dict | None = None) -> 
             findings += review.check(root)
         elif n == "release-rules":
             findings += release_rules.check(root)
+        elif n == "board-setting":
+            why = activity.board_setting(root, config.load(root))
+            findings += [Finding(n, why, file="project.toml")] if why else []
         elif n == "board-rules":
             findings += capabilities.check_board(root, config.load(root))
         elif n == "printability":
@@ -410,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
         elif a.cmd == "check":
             if a.list:
-                print(list_checks(cfg, a.json), end="")
+                print(list_checks(root, cfg, a.json), end="")
                 return 0
             if a.json:  # stdout is the JSON alone: whatever the checks print goes to stderr
                 import contextlib

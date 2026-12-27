@@ -2,7 +2,8 @@
 
 Mass: each printed or machined part's volume (from its built STEP) x the density of its material x
 `fill` (the share of the bounding solid that is material: 1.0 solid, about 0.3 for FDM with sparse
-infill), plus listed items (the board, screws, a battery). Cost: the BOM refresh snapshot
+infill), plus listed items (the board, screws, a battery). A part that is not listed is warned about unless
+`[mass] exclude` names it (a jig, an alternate version); a line for a part that no longer exists is an error. Cost: the BOM refresh snapshot
 (`./vibecad bom-refresh`, parts for `sourcing.build_quantity` builds) plus listed items (board fab,
 prints). Both are estimates; the check compares them with the targets, nothing more.
 """
@@ -41,6 +42,8 @@ class Budget:
     total: float | None         # None: cannot be computed yet (see note)
     lines: list[Line] = field(default_factory=list)
     note: str = ""
+    stale: list[str] = field(default_factory=list)      # mass lines naming a part that no longer exists
+    unlisted: list[str] = field(default_factory=list)   # parts neither listed nor in [mass] exclude
 
     @property
     def status(self) -> str:    # pass | fail | unknown
@@ -85,8 +88,15 @@ def mass(root: Path, data: dict, volumes: dict[str, float] | None = None) -> Bud
     lines: list[Line] = []
     notes: list[str] = []
     incomplete = False
+    parts = {f.stem for f in mechanical.part_files(root)} | set(volumes)
+    stale: list[str] = []
     for p in sec.get("part", []):
         name = p["part"]
+        if name not in parts:
+            incomplete = True
+            stale.append(name)
+            notes.append(f"part `{name}` is listed but has no file in src/mechanical/parts/")
+            continue
         spec = specs.get(name)
         # a part file's MATERIAL stands in when the budget line has none; "aluminum-6061" weighs as aluminum
         mat = str(p.get("material") or (spec.material if spec else "")).lower()
@@ -101,12 +111,13 @@ def mass(root: Path, data: dict, volumes: dict[str, float] | None = None) -> Bud
         qty, fill = int(p.get("qty", 1)), float(p.get("fill", 1.0))
         g = volumes[name] / 1000.0 * dens[mat] * fill * qty
         lines.append(Line(name if qty == 1 else f"{name} x{qty}", g, f"{mat}, fill {fill:g}"))
-    for name in sorted(set(volumes) - {p["part"] for p in sec.get("part", [])}):
+    unlisted = sorted(parts - {p["part"] for p in sec.get("part", [])} - set(sec.get("exclude", [])))
+    for name in unlisted:
         notes.append(f"part `{name}` is not in {FILE} (not counted)")
     for it in sec.get("item", []):
         qty = int(it.get("qty", 1))
         lines.append(Line(it["name"] if qty == 1 else f"{it['name']} x{qty}", float(it["mass_g"]) * qty, it.get("note", "")))
-    return Budget("mass", "g", target, None if incomplete else sum(l.value for l in lines), lines, "; ".join(notes))
+    return Budget("mass", "g", target, None if incomplete else sum(l.value for l in lines), lines, "; ".join(notes), stale, unlisted)
 
 
 def cost(root: Path, cfg: Config, data: dict) -> Budget:
@@ -148,6 +159,11 @@ def check(root: Path, cfg: Config, volumes: dict[str, float] | None = None) -> l
         return [Finding(NAME, str(e))]
     out: list[Finding] = []
     for b in budgets.values():
+        out += [Finding(NAME, f"{FILE} lists part {n!r}, which has no file in src/mechanical/parts/: remove or rename its [[mass.part]]")
+                for n in b.stale]
+        if b.target is not None and b.unlisted:
+            out.append(Finding(NAME, f"{b.key} budget leaves out {', '.join(b.unlisted)}: add a [[mass.part]] for each in {FILE}, "
+                               "or name it in [mass] exclude (a jig, an alternate)", "warning"))
         if b.target is None:
             continue
         if b.status == "fail":
