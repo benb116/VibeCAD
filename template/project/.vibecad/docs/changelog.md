@@ -4,6 +4,10 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+## v0.5.1
+
+- Checks take less time. In CI, `./vibecad requirements` uses the results of the `./vibecad check` that ran just before it in the same job instead of running those checks again (nearly 3 minutes per PR on DreideLED). The project's own checks (`[[checks.project]]`) now run at the same time, one per CPU up to 4, with their output still printed whole and in order. New for check scripts: `from vibecad.mechanical import built_part`, then `built_part("lid")`, returns the part read back from `build/mechanical/` when it is current and builds it when it is not (or when it is made of labelled pieces, which a STEP file does not keep). **Action needed:** if a project check writes a file that another one reads, set `jobs = 1` under `[checks]` in `project.toml`. Optionally replace a part loader of your own in `src/mechanical/checks/` with `built_part`.
+
 ## v0.5.0
 
 - The tooling in `.vibecad/vibecad/` is grouped into folders by subject (`checks/`, `electrical/`, `firmware/`, `fab/`, `review/`, `records/`, `release/`, `agents/`), and every built-in check is declared once, in `checks/registry.py`. Commands and check names are unchanged. `vibecad.params`, `vibecad.mechanical`, `vibecad.render`, `vibecad.render_common` and `vibecad.env` stay where they were. **Action needed**: none, unless a script of your own imports another `vibecad` module (`grep -rn "vibecad" src/`); `vibecad/__init__.py` lists the folders.
