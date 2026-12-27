@@ -1,1 +1,0 @@
-- README: the project README's Getting started section now points to the `new-project` and `concept-brainstorm` skills. **Action needed:** none; `copier update` merges it with your edits.
