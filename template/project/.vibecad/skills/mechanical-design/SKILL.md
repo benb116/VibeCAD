@@ -61,7 +61,7 @@ A worked example (the dataclass, `@cache`, and a part reading it) is in [referen
 3. Look at the renders (the engineer can keep `./vibecad watch` running to see each change in the 3D viewer). Fix failures rather than loosening `fit.toml`.
 4. Update the intent note, any affected decision, and run `./vibecad check`.
 
-Name printed walls `<name>_wall_mm` in `src/system.toml` so `./vibecad check printability` sees them; the rest of the print rules are in `dfm-print`.
+Name printed walls `<name>_wall_mm` in `src/system.toml`; `./vibecad check printability` compares them and the built geometry with the print process; the rest of the print rules are in `dfm-print`.
 
 ## Done when
 

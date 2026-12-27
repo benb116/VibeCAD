@@ -11,6 +11,7 @@ verified = false
 
 [[process]]
 name = "mjf-nylon"
+traps_material = true
 description = "Multi Jet Fusion, PA12 nylon: functional parts, snap fits, no supports"
 min_wall_mm = 0.8
 min_feature_mm = 0.5
@@ -21,6 +22,7 @@ price_min_order_usd = 2
 
 [[process]]
 name = "sla-resin"
+traps_material = true
 description = "Resin (SLA): fine detail, smooth surface, more brittle"
 # Compared with JLC3DP's pages on 2026-12-18 (the file stays verified = false: the other processes are not):
 # https://jlc3dp.com/capabilities/3d-printing-service/stereolithography and

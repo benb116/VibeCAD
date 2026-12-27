@@ -73,11 +73,12 @@ class Process(_M):
     min_protrusion_wall_mm: float | None = None  # stricter wall for bosses and fastener features, when the service says so
     hole_tolerance_mm: float
     build_volume_mm: tuple[float, float, float]
-    # Vendor guideline numbers kept as data (not enforced by a check yet)
+    # Vendor guideline numbers: `check printability` enforces min_hole_mm; the rest are kept as data
     min_hole_mm: float | None = None
     assembly_clearance_mm: float | None = None
     moving_clearance_mm: float | None = None
     escape_hole_mm: float | None = None
+    traps_material: bool = False  # resin or powder stays in a sealed cavity (SLA, SLS, MJF): `check printability` fails one
     general_tolerance_mm: float | None = None
     notes: str = ""
 
@@ -342,8 +343,8 @@ def check_board_against(pcb_file: Path, cap: Capability, c: BoardClass) -> list[
 def check_printability(root: Path, cfg: Config, part_sizes: dict[str, tuple[float, float, float]] | None = None,
                        measure: bool = True) -> list[Finding]:
     """Walls and sizes against the print process. Every `*wall_mm` value in src/system.toml is a wall
-    that will be printed (convention: name it so); the built parts' thinnest walls are measured from build/mechanical/*.stl
-    (wallthickness.py, warnings); part_sizes (bounding boxes, mm) are compared with the build volume."""
+    that will be printed (convention: name it so); the built parts' geometry is checked from build/mechanical/
+    (printability.py: walls, gaps, holes, sealed cavities, mesh); part_sizes (bounding boxes, mm) are compared with the build volume."""
     from . import params as params_mod
 
     from . import mechanical
@@ -385,23 +386,21 @@ def check_printability(root: Path, cfg: Config, part_sizes: dict[str, tuple[floa
                                f"the {proc.name} build volume of {proc.build_volume_mm[0]:g} x {proc.build_volume_mm[1]:g} x "
                                f"{proc.build_volume_mm[2]:g} mm"))
     if measure:
-        from . import wallthickness
+        from . import printability
 
-        out += wallthickness.check(root, proc, cap.vendor, mechanical.files_made_by(root, mechanical.PRINTED))
+        out += printability.check(root, proc, cap.vendor, mechanical.files_made_by(root, mechanical.PRINTED))
     return out
 
 
 def part_sizes(root: Path) -> dict[str, tuple[float, float, float]]:
     """Bounding boxes of the built parts (build/mechanical/*.step), in mm."""
-    from . import mechanical
+    from . import mechanical, wallthickness
 
     sizes = {}
     for f in mechanical.part_files(root):
         step = root / "build" / "mechanical" / f"{f.stem}.step"
         if step.exists():
-            from build123d import import_step
-
-            s = import_step(str(step)).bounding_box().size
+            s = wallthickness.load_step(step).bounding_box().size
             sizes[f.stem] = (s.X, s.Y, s.Z)
     return sizes
 

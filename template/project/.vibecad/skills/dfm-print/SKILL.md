@@ -7,7 +7,28 @@ description: Design a part so the chosen print service or home printer can make 
 
 The limits are data, not memory: `project.toml` `sourcing.print_service` (and `sourcing.print_process` to choose one) points to `.vibecad/capabilities/<service>.toml`, whose `[[process]]` entries give `min_wall_mm`, `min_feature_mm`, `hole_tolerance_mm` and `build_volume_mm` per process (`docs/vendors/capabilities.md` lists them). Read the chosen process first; if the profile says `verified = false`, say so when a design sits near a limit.
 
-**What is checked.** `./vibecad check printability` compares every `*wall_mm` key in `src/system.toml` with `min_wall_mm`, and every built part's bounding box with `build_volume_mm`. So: **name every printed wall `<something>_wall_mm` in `src/system.toml`**; a wall hard-coded in a part file is invisible to the check. It also **measures the built geometry**: it samples each part's `build/mechanical/<part>.stl`, casts a ray inward from each sample and warns where a region of at least 1 mm² is thinner than `min_wall_mm`, with its position and the named feature it falls in (sampled, so it can miss a spot or flag a harmless one; tapering at sharp edges is ignored by the area rule). A known thin spot is accepted with a reason in `src/mechanical/checks.toml` (`[[printability.accepted]]` with `part`, optional `feature`, `reason`); `protrusion_features = ["lid.screw_boss"]` holds named features to the process's `min_protrusion_wall_mm`, when the capability file gives one. The check does not see holes or overhangs: those are on you, below.
+**What is checked.** `./vibecad check printability` compares every `*wall_mm` key in `src/system.toml` with `min_wall_mm`, and every built part's bounding box with `build_volume_mm`. So: **name every printed wall `<something>_wall_mm` in `src/system.toml`**. It also checks **the built geometry** of each printed part (build it first: `./vibecad mechanical`), and these fail the check, in CI and at release:
+
+- `wall`: material thinner than `min_wall_mm`, sampled every 0.2 mm. Only places where the two faces are roughly parallel count, so chamfers, countersinks and sharp edges are not findings.
+- `hole`: a hole below `min_hole_mm`, where the process gives one.
+- `cavity`: a sealed void, on resin and powder processes (`traps_material`): add escape holes.
+- `mesh`: the STL of a one-piece part is not watertight.
+
+Two only warn: `gap` (a slot narrower than `min_feature_mm` may print closed) and `solids` (the part is several separate pieces). Each finding gives the rule, position, box and named feature. It cannot see overhangs or orientation: those are on you, below.
+
+**Fix a finding in the geometry first.** Accept one only when it is meant and will print, with a reason, as narrowly as possible, in `src/mechanical/checks.toml`:
+
+```toml
+[[printability.accepted]]
+part = "lid"
+rule = "wall"          # default
+feature = "snap_rib"   # optional
+box = [[0, 0, 0], [5, 5, 2]]  # optional: the box the finding printed
+min_mm = 0.5           # optional: fail again if it gets thinner than this
+reason = "the rib is a snap hook; it flexes by design"
+```
+
+Don't set `severity = "warning"` to get CI green; that is the engineer's choice. `[printability]` also takes `min_wall_mm` (the project's own, stricter wall: use it instead of writing a wall script), `sample_spacing_mm`, `min_area_mm2` (default 0.2) and `protrusion_features = ["lid.screw_boss"]` (held to the process's `min_protrusion_wall_mm`).
 
 **Decide the process before the geometry.** FDM, SLA and MJF/SLS differ in wall minimum, hole accuracy, supports and brittleness; compare them with the `trade-study` skill if the choice is open, and record it in a decision. Design for one process; a second one is a redesign.
 

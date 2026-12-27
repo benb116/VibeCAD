@@ -166,43 +166,151 @@ def test_jlcpcb_copper_to_edge_matches_published_routed_limit():
     assert "edge_clearance (min 0.2mm)" in capabilities.kicad_dru(cap, cap.classes[0])
 
 
-def test_printability_measures_built_walls(tmp_path):
-    """A boss whose hole leaves 0.5 mm of wall fails no `*wall_mm` parameter but is found in the geometry."""
-    import numpy as np
-    from build123d import Box, Cylinder, export_stl
+def _mesh(tmp_path, shape, name="part"):
+    from build123d import export_stl
 
     from vibecad import wallthickness
 
-    def mesh(shape, name):
-        f = tmp_path / f"{name}.stl"
-        export_stl(shape, str(f))
-        return f
+    f = tmp_path / f"{name}.stl"
+    export_stl(shape, str(f))
+    return wallthickness.read_stl(f)
+
+
+def test_printability_measures_built_walls(tmp_path):
+    """A boss whose hole leaves 0.5 mm of wall fails no `*wall_mm` parameter but is found in the geometry."""
+    from build123d import Box, Cylinder
+
+    from vibecad import wallthickness
 
     thin = Cylinder(2.5, 6) - Cylinder(2.0, 6)  # 0.5 mm wall
-    ok = Cylinder(2.5, 6) - Cylinder(1.0, 6)  # 1.5 mm wall
-    r = wallthickness.measure(tmp_path, "boss", mesh(thin, "thin"), 0.6, None, {})
+    r = wallthickness.measure(_mesh(tmp_path, thin), 0.6)
     assert r and abs(r[0].thickness - 0.5) < 0.05 and r[0].area > 10
-    assert wallthickness.measure(tmp_path, "boss", mesh(ok, "ok"), 0.6, None, {}) == []
-    # a solid block's sharp edges are thin only in a sliver: no region
-    assert wallthickness.measure(tmp_path, "box", mesh(Box(10, 10, 10), "box"), 0.6, None, {}) == []
+    assert wallthickness.measure(_mesh(tmp_path, Cylinder(2.5, 6) - Cylinder(1.0, 6)), 0.6) == []  # 1.5 mm wall
+    # a wall drawn at exactly the limit is not under it
+    assert wallthickness.measure(_mesh(tmp_path, Cylinder(3, 6) - Cylinder(2.2, 6)), 0.8) == []
 
 
-def test_thickness_cutoff_matches_the_full_ray_cast(tmp_path):
-    """Capping rays at max_dist and testing only nearby triangles gives the same thickness wherever it is below the cap."""
+def test_tapers_are_not_thin_walls(tmp_path):
+    """Chamfers, countersinks and sharp wedges thin out to nothing, but no wall is there."""
+    from build123d import Box, Cone, Cylinder, Polygon, Pos, chamfer, extrude
+
+    from vibecad import wallthickness
+
+    block = Box(40, 30, 6)
+    shape = chamfer(block.edges(), 1.5) - Pos(0, 0, 2) * Cone(2, 5, 2) - Cylinder(2, 6)
+    wedge = extrude(Polygon((0, 0), (10, 0), (0, 8), align=None), amount=20)  # faces at 39 degrees
+    for s in (shape, wedge):
+        assert wallthickness.measure(_mesh(tmp_path, s), 1.2, min_area=0.05) == []
+
+
+def test_numpy_ray_cast_matches_embree(tmp_path):
+    """Platforms with no Embree build get the same distances from the numpy ray cast."""
     import numpy as np
-    from build123d import Box, Cylinder, export_stl
+    from build123d import Box, Cylinder
 
     from vibecad import wallthickness as w
 
-    shape = (Box(30, 20, 12) - Cylinder(6, 12)) + Cylinder(2.5, 20) - Cylinder(1.5, 20)
-    f = tmp_path / "part.stl"
-    export_stl(shape, str(f))
-    tris = w.read_stl(f)
-    pts, normals, _ = w.sample_surface(tris, np.random.default_rng(0))
-    full = w.thickness(tris, pts, normals)
-    cap = 2.5
-    fast = w.thickness(tris, pts, normals, max_dist=cap)
-    below = full < cap
-    assert below.any() and (~below).any()
-    assert np.allclose(fast[below], full[below], atol=1e-9)
-    assert np.all(fast[~below] >= cap - 1e-9)
+    pytest.importorskip("embreex")
+    tris = _mesh(tmp_path, (Box(30, 20, 12) - Cylinder(6, 12)) + Cylinder(2.5, 20) - Cylinder(1.5, 20))
+    s = w.sample_surface(tris, np.random.default_rng(0), 1.0)
+    origins, dirs = s.pts - s.normals * w.EPS, -s.normals
+    fast, _ = w.cast(tris, origins, dirs, 2.5)
+    slow, _ = w._cast_numpy(tris, origins, dirs, 2.5)
+    both = np.isfinite(fast) & np.isfinite(slow)
+    assert (np.isfinite(fast) != np.isfinite(slow)).mean() < 0.005  # rays along an edge may go either way
+    assert both.any() and np.quantile(np.abs(fast[both] - slow[both]), 0.995) < 1e-3
+
+
+# ---------------------------------------------------------------- the check on a built part
+
+# two 0.5 mm webs, 30 mm apart, left by two pockets in a 4 mm plate
+TWO_WEBS = """from build123d import Box, Pos
+
+
+def build():
+    plate = Box(60, 20, 4)
+    for x in (-15, 15):
+        plate -= Pos(x - 2.25, 0, 0) * Box(4, 8, 4) + Pos(x + 2.25, 0, 0) * Box(4, 8, 4)
+    return plate
+
+
+def features():
+    return {"part.webs": Box(60, 20, 4)}
+"""
+
+
+def _project(tmp_path, source, process="sla-resin"):
+    from vibecad import mechanical
+
+    root = tmp_path / "p"
+    (root / "src/mechanical/parts").mkdir(parents=True)
+    (root / "src/system.toml").write_text("")
+    (root / "src/mechanical/parts/part.py").write_text(source)
+    mechanical.build_all(root, log=lambda *_: None)
+    proc = capabilities.print_process(capabilities.load("jlc3dp"), process)
+
+    def run(toml=""):
+        from vibecad import printability
+
+        (root / "src/mechanical/checks.toml").write_text(toml)
+        return printability.check(root, proc, "JLC3DP", mechanical.part_files(root))
+
+    return run
+
+
+def _rules(findings, severity="error"):
+    return sorted(f.message.split("[rule ")[1].split(";")[0] for f in findings if f.severity == severity and "[rule " in f.message)
+
+
+def test_thin_walls_fail_and_an_accepted_spot_does_not_hide_another(tmp_path, capsys):
+    run = _project(tmp_path, TWO_WEBS)
+    assert _rules(run()) == ["wall", "wall"]
+    assert _rules(run('[printability]\nseverity = "warning"\n'), "warning").count("wall") == 2
+    accept = '[[printability.accepted]]\npart = "part"\nfeature = "part.webs"\nreason = "a living hinge"\n'
+    capsys.readouterr()
+    assert _rules(run(accept)) == []
+    assert "accepted wall in part.webs, down to 0.50 mm: a living hinge" in capsys.readouterr().out
+    one = run(accept + "box = [[-18, -5, -3], [-12, 5, 3]]\n")  # only the left web
+    assert _rules(one) == ["wall"] and "at (1" in one[0].message  # the right web
+    assert _rules(run(accept + "min_mm = 0.7\n")) == ["wall", "wall"]  # thinner than what was accepted
+    assert "matched nothing" in run(accept + "box = [[0, 0, 40], [1, 1, 41]]\n")[-1].message
+    # the project's own limit, and a looser one
+    assert _rules(run("[printability]\nmin_wall_mm = 0.4\n")) == []
+    assert any("must be a number" in f.message for f in run('[printability]\nmin_wall_mm = "1"\n'))
+
+
+def test_sealed_cavities_small_holes_and_narrow_gaps(tmp_path):
+    source = """from build123d import Box, Cylinder, Pos
+
+
+def build():
+    block = Box(30, 20, 10) - Pos(-8, 0, 0) * Box(6, 6, 4)  # a void with no way out
+    block -= Pos(4, 0, 0) * Cylinder(0.35, 10)  # a 0.7 mm hole
+    return block - Pos(11, 0, 3) * Box(0.4, 20, 4)  # a 0.4 mm slot
+"""
+    run = _project(tmp_path, source)
+    found = run()
+    assert _rules(found) == ["cavity", "hole"] and _rules(found, "warning") == ["gap"]
+    assert any("escape holes of at least 3 mm" in f.message for f in found)
+    assert any("0.70 mm hole" in f.message for f in found) and any("0.40 mm gap" in f.message for f in found)
+    accept = "".join(f'[[printability.accepted]]\npart = "part"\nrule = "{r}"\nreason = "meant"\n' for r in ("cavity", "hole", "gap"))
+    assert run(accept) == []
+
+
+def test_fdm_does_not_mind_a_sealed_cavity(tmp_path):
+    run = _project(tmp_path, "from build123d import Box\n\n\ndef build():\n    return Box(20, 20, 20) - Box(10, 10, 10)\n", "fdm")
+    assert run() == []
+
+
+def test_open_mesh_and_unbuilt_parts(tmp_path):
+    from build123d import Box
+
+    from vibecad import wallthickness as w
+
+    tris = _mesh(tmp_path, Box(5, 5, 5))
+    assert w.open_edges(tris) == 0 and w.open_edges(tris[1:]) == 3
+    run = _project(tmp_path, "from build123d import Box\n\n\ndef build():\n    return Box(5, 5, 5)\n")
+    for f in (tmp_path / "p/build/mechanical").iterdir():
+        if f.is_file():
+            f.unlink()
+    assert [f.severity for f in run()] == ["warning"] and "is not built" in run()[0].message

@@ -8,6 +8,8 @@ pydantic==2.13.5
 PyYAML==6.0.3
 matplotlib==3.11.2
 numpy==2.5.3
+# Ray casting for `check printability`. No build for Linux on ARM, where a slower numpy ray cast is used instead.
+embreex==4.4.0.post1; sys_platform != "linux" or platform_machine == "x86_64"
 pillow==13.0.0
 easyeda2kicad==1.0.1
 pymupdf==2.2

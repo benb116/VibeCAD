@@ -406,12 +406,14 @@ def check_features(root: Path) -> list[Finding]:
     return out
 
 
-def load_features(root: Path, log=print) -> dict[str, dict]:
+def load_features(root: Path, log=print, only: str | None = None) -> dict[str, dict]:
     """{part: {feature name: shape}} from each part's optional `features()`, in the part's own frame.
     A feature is the geometry the name stands for (the standoff solids, the rib's volume): the viewer highlights it."""
     _sys_path(root)
     out: dict[str, dict] = {}
     for f in part_files(root):
+        if only and f.stem != only:
+            continue
         mod = _load_module(f, "part")
         if not hasattr(mod, "features"):
             continue

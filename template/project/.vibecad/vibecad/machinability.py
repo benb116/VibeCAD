@@ -45,6 +45,7 @@ RULES = ("solid", "size", "wall", "hole-size", "hole-depth", "corner", "radius",
 WARNINGS = ("wall", "hole-depth", "pocket-depth", "turned-shape")  # a shop may still take these, at a price
 STEP_MM = 0.01  # how far off an edge or face the probes start
 TOL = 1e-6
+MIN_WALL_AREA_MM2 = 1.0
 
 
 @dataclass
@@ -55,7 +56,7 @@ class Issue:
     size: float = 0.0  # how bad: the worst one of a rule is the one reported
 
 
-class _Solid:
+class Solid:
     """Ray and face queries on one part."""
 
     def __init__(self, shape):
@@ -94,7 +95,7 @@ def _concave(point, tangent, faces, normals) -> bool:
     return inward.dot(normals[1]) > 0.09  # about 5 degrees: tangent faces are not a corner
 
 
-def _sharp_corners(solid: _Solid) -> list[Issue]:
+def _sharp_corners(solid: Solid) -> list[Issue]:
     """Inside corners no end mill can leave sharp.
 
     An inside edge is fine when one of its faces can be the floor of a setup: flat, the other face not leaning over it,
@@ -146,7 +147,7 @@ class _Cylinder:
     normal: Any  # outward from the material, at `point`
 
 
-def _concave_cylinders(solid: _Solid) -> list[_Cylinder]:
+def _concave_cylinders(solid: Solid) -> list[_Cylinder]:
     from build123d import GeomType, Vector
     from OCP.BRepAdaptor import BRepAdaptor_Surface  # ty: ignore[missing-module-member]  # OCP ships without stubs for it
     from OCP.BRepTools import BRepTools  # ty: ignore[missing-module-member]  # OCP ships without stubs for it
@@ -175,18 +176,32 @@ def _concave_cylinders(solid: _Solid) -> list[_Cylinder]:
     return out
 
 
-def _round_features(solid: _Solid, limits, milled: bool) -> list[Issue]:
+@dataclass
+class Round:
+    """A hole, or a rounded inside corner: the concave faces sharing one axis and radius."""
+    radius: float
+    depth: float
+    hole: bool  # goes all the way round
+    at: tuple[float, float, float]
+    faces: list
+
+
+def round_features(solid: Solid) -> list[Round]:
     groups: dict[tuple, list[_Cylinder]] = {}
     for c in _concave_cylinders(solid):
         key = tuple(round(x, 3) for x in (c.radius, *c.origin, *c.axis))
         groups.setdefault(key, []).append(c)
+    return [Round(faces[0].radius, max(f.hi for f in faces) - min(f.lo for f in faces),
+                  sum(f.angle for f in faces) >= math.radians(350), tuple(faces[0].point), faces) for faces in groups.values()]
+
+
+def _round_issues(solid: Solid, limits, milled: bool) -> list[Issue]:
     out: list[Issue] = []
-    for faces in groups.values():
-        c = faces[0]
+    for feature in round_features(solid):
+        c = feature.faces[0]
         d = 2 * c.radius
-        depth = max(f.hi for f in faces) - min(f.lo for f in faces)
-        at = tuple(c.point)
-        if sum(f.angle for f in faces) >= math.radians(350):  # a hole
+        depth, at = feature.depth, feature.at
+        if feature.hole:
             if d < limits.min_hole_mm - TOL:
                 out.append(Issue("hole-size", f"has a {d:.2f} mm hole, smaller than {limits.min_hole_mm:g} mm", at, limits.min_hole_mm - d))
             if depth / d > limits.max_hole_depth_ratio + TOL:
@@ -289,9 +304,9 @@ def part_issues(shape, process: str, limits) -> list[Issue]:
     n = len(shape.solids())
     if n != 1:
         return [Issue("solid", f"is {n} solids; a machined part is one piece")]
-    solid = _Solid(shape)
+    solid = Solid(shape)
     milled = process == mechanical.MILLED
-    out = _round_features(solid, limits, milled)
+    out = _round_issues(solid, limits, milled)
     if not milled:
         return out + _turned(shape, limits)
     out += _sharp_corners(solid)
@@ -357,13 +372,14 @@ def check(root: Path, cfg: Config) -> list[Finding]:
             wall = lim.min_wall_plastic_mm if spec.family in mechanical.PLASTICS else lim.min_wall_mm
             issues += [Issue("wall", f"is {r.thickness:.2f} mm thick over {r.area:.1f} mm2, below {wall:g} mm for {spec.material}",
                              r.at, wall - r.thickness)
-                       for r in wallthickness.measure(root, name, stl, wall, None, settings)]
+                       for r in wallthickness.measure(wallthickness.read_stl(stl), wall,
+                                                      min_area=float(settings.get("min_area_mm2", MIN_WALL_AREA_MM2)))]
         if not issues:
             continue
-        boxes = wallthickness._boxes(root, name)
+        boxes = wallthickness.feature_boxes(root, name)
         remaining: dict[str, list[tuple[Issue, str | None]]] = {}
         for issue in issues:
-            feature = wallthickness._inside(boxes, issue.at) if issue.at else None
+            feature = wallthickness.inside(boxes, issue.at) if issue.at else None
             hit = next((i for i, a in enumerate(accepted) if a.get("part") == name and a.get("rule") == issue.rule and a.get("reason")
                         and (not a.get("feature") or a["feature"] == feature)), None)
             if hit is None:

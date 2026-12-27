@@ -12,6 +12,7 @@ verified = false
 
 [[process]]
 name = "sls-nylon"
+traps_material = true
 description = "SLS nylon (PA12)"
 min_wall_mm = 0.8
 min_feature_mm = 0.5
@@ -22,6 +23,7 @@ price_min_order_usd = 5
 
 [[process]]
 name = "sla-resin"
+traps_material = true
 description = "Resin (SLA)"
 min_wall_mm = 0.6
 min_feature_mm = 0.3
