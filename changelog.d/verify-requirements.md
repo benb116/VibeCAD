@@ -1,0 +1,1 @@
+- New skill `verify-requirements`: splits each requirement into claims, cites the tests and checks that already cover them, writes the missing ones and shows that each can fail. **Action needed:** none; `copier update` brings it.
