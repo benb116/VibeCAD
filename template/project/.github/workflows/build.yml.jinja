@@ -303,7 +303,7 @@ jobs:
 
   publish-preview:
     # Publishes the site to the gh-pages branch (pr/<number>/ or latest/) and keeps one visual diff
-    # comment on the PR. One-time setup: Settings > Pages > deploy from branch gh-pages (docs/dev-environment.md).
+    # comment on the PR. One-time setup: Settings > Pages > deploy from branch gh-pages (.vibecad/docs/dev-environment.md).
     needs: build
     if: always() && needs.build.outputs.site == 'true'
     runs-on: ubuntu-24.04

@@ -32,7 +32,7 @@ Needs change as the design grows: add a board or firmware later and run `.vibeca
   Docker Hub; nothing of ours to publish); everything else runs on plain runners. The Build workflow has one job per
   discipline: `electrical` (KiCad image), `mechanical` (after it, for the board STEP) and `firmware` (parallel, where its
   `[firmware] install` can use curl, unzip and sudo), each starting with `./vibecad setup --yes --domain <discipline>`, the
-  same install as on your machine, so no job needs another's tools. They hand their generated files to `build` as
+  same install as on your machine, so no job needs another's tools. They hand their generated files to
   artifacts to `build` (plain runner), which reads their ERC/DRC reports, netlist and firmware result instead of re-running KiCad or the firmware toolchain, regenerates the rest, makes the preview and does the bot commit.
 - **No Docker needed locally:** `.vibecad/setup` installs everything on the machine. On Windows use WSL2 (then it is the Linux install), or run
   `docker run --rm -it -v "$PWD":/work -w /work kicad/kicad:10.0.9-full bash` and `./vibecad setup --yes --system-deps` inside.

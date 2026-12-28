@@ -24,7 +24,7 @@ def test_renders_and_loads(tmp_path, name):
     has_pcb = bool(d.get("add_board"))
     for f in ("AGENTS.md", "CLAUDE.md", ".claude/skills/release/SKILL.md", ".vibecad/skills/release/SKILL.md", ".vibecad/docs/agents.md", "README.md",
               ".copier-answers.yml", ".github/workflows/build.yml", "src/system.toml", "vibecad", "docs/orders/README.md", "docs/architecture.md",
-              ".vibecad/docs/update.md", ".vibecad/docs/changelog.md", "src/mechanical/README.md", "src/firmware/README.md"):
+              ".vibecad/docs/update.md", ".vibecad/docs/changelog.md", ".vibecad/docs/dev-environment.md", "src/mechanical/README.md", "src/firmware/README.md"):
         assert (dst / f).exists(), f
     for f in ("src/electrical/widget.kicad_pcb", "src/electrical/widget.kicad_sch", "src/electrical/README.md"):
         assert (dst / f).exists() == has_pcb, f

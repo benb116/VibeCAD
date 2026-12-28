@@ -1,0 +1,1 @@
+- `docs/dev-environment.md` moved to `.vibecad/docs/dev-environment.md`: it describes the template's tooling, not your project. **Action needed**: none; `copier update` brings it. If you had edited the old file and the update leaves it behind, move your notes elsewhere and delete it.
