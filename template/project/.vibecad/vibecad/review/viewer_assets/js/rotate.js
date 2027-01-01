@@ -1,8 +1,9 @@
-// Free rotation about all three screen axes: drag turns the model, Alt-drag rolls it.
+// Free rotation about all three screen axes: drag turns the model, Alt-drag rolls it, arrow keys turn it in steps.
 // OrbitControls still pans and zooms; its own rotation keeps Z up and stops at the poles.
 import * as THREE from "three";
 import { renderer, controls, state } from "./state.js";
 import { hitAt } from "./pointer.js";
+import { stopTurn } from "./cube.js";
 
 const canvas = renderer.domElement;
 const q = new THREE.Quaternion(), axis = new THREE.Vector3();
@@ -46,3 +47,15 @@ canvas.addEventListener("pointermove", (e) => {
   }
 });
 for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, (e) => { down.delete(e.pointerId); last = null; });
+
+// Arrow keys turn the model 15° about the orbit target, the way a drag in the arrow's direction does.
+const STEP = THREE.MathUtils.degToRad(15);
+const ARROWS = { ArrowLeft: [0, 1, 1], ArrowRight: [0, 1, -1], ArrowUp: [1, 0, 1], ArrowDown: [1, 0, -1] };   // camera x, camera y, sign
+addEventListener("keydown", (e) => {
+  const key = ARROWS[e.key];
+  if (!key || state.tab !== "3d" || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;     // leave browser shortcuts alone
+  if (e.target.closest?.("select, textarea, input:not([type=checkbox])")) return;                 // the arrows belong to the field
+  e.preventDefault();
+  stopTurn();                                                                                     // a view cube turn still running
+  turn(controls.target, key[0], key[1], 0, key[2] * STEP);
+});

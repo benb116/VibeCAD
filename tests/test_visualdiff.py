@@ -2,6 +2,7 @@
 import functools
 import http.server
 import json
+import math
 import shutil
 import socket
 import subprocess
@@ -292,6 +293,23 @@ def test_viewer_in_a_browser(served):
         click_cube(1, 0, 0)
         assert page.evaluate("window.__viewer.camera.position.clone().sub(window.__viewer.controls.target).normalize().toArray()") == pytest.approx([1, 0, 0], abs=1e-3)
         page.click('#proj button[data-proj="perspective"]')
+        page.click("#reset")
+        # arrow keys orbit in 15 degree steps, the same way as a drag in that direction
+        seen = "(() => { const c = window.__viewer.camera; return c.position.clone().sub(window.__viewer.controls.target).normalize().toArray() })()"
+        near, far = math.cos(math.radians(15)), math.sin(math.radians(15))
+        for key, want in (("ArrowLeft", [far, -near, 0]), ("ArrowRight", [-far, -near, 0]),
+                          ("ArrowUp", [0, -near, -far]), ("ArrowDown", [0, -near, far])):
+            click_cube(0, -1, 0)
+            page.keyboard.press(key)
+            assert page.evaluate(seen) == pytest.approx(want, abs=1e-3), key
+        click_cube(0, -1, 0)
+        page.focus("#scene")                                    # a focused field keeps its arrow keys
+        page.keyboard.press("ArrowLeft")
+        assert page.evaluate(seen) == pytest.approx([0, -1, 0], abs=1e-3)
+        corner = page.locator("#c").bounding_box()
+        page.mouse.click(corner["x"] + 5, corner["y"] + 5)
+        page.keyboard.press("ArrowLeft")                        # a click on the model takes the keys back
+        assert page.evaluate(seen) == pytest.approx([far, -near, 0], abs=1e-3)
         page.click("#reset")
         # edges are drawn on request, one set per mesh
         assert page.evaluate("window.__viewer.edges.children.length") == 0

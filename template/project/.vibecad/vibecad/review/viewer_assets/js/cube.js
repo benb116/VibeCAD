@@ -56,9 +56,9 @@ export function viewFrom(dir, ms = 350) {
   const cam = state.camera, d = dir.clone().normalize();
   anim = { from: cam.quaternion.clone(), to: viewQuaternion(d), dist: cam.position.distanceTo(controls.target), t0: performance.now(), ms };
 }
-const stop = () => { anim = null; };
+export const stopTurn = () => { anim = null; };
 const canvas = controls.domElement;
-for (const t of ["pointerdown", "wheel"]) canvas.addEventListener(t, stop, { passive: true });
+for (const t of ["pointerdown", "wheel"]) canvas.addEventListener(t, stopTurn, { passive: true });
 
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), el = $("cube");
 let over = null;
