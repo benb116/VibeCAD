@@ -1,5 +1,6 @@
-"""Patent reports: docs/patents/<number>.toml (the report), .claims.txt (the claims, verbatim), .review.toml (a person's
-changes to its judgements) and .html (the page made from them).
+"""Patent reports: docs/patents/<number>.toml (the report and the claims, word for word) and, once a person has changed a
+judgement, <number>.review.toml with only those changes. `./vibecad patents --view` shows them in one page, patent_report.html;
+no page is stored in the project. The folder appears with the first report (`--new`).
 
 The report holds one judgement per claim element: met, unclear or not met. Everything above that is worked out here and,
 with the same rules, in patent_report.html, so a changed judgement flows to the claim, to every claim that depends on it
@@ -38,7 +39,6 @@ NUMBER_RE = re.compile(r"^[A-Z]{2}[A-Z0-9]{4,}$")
 PARENT_RE = re.compile(r"\bclaims?\s+(\d+)((?:\s*(?:,|or|and|to|-|\u2013|through)\s*(?:claims?\s+)?\d+)*)", re.I)
 GLUE = {"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "and", "or", "wherein", "whereby", "comprising", "comprises", "further",
         "including", "the", "ii", "iii", "iv", "said", "that", "which", "characterized", "in", "by", "having"}
-EMBED = re.compile(r'<script type="application/json" id="data">(.*?)</script>', re.S)
 
 
 class PatentError(ValueError):
@@ -131,17 +131,14 @@ def load(path: Path) -> Report:
     number, data = path.stem, _toml(path)
     if not NUMBER_RE.match(number):
         raise PatentError(f"{path.name}: name the file after the patent, such as US6265984B1.toml")
-    text = path.with_name(f"{number}.claims.txt")
-    if not text.is_file():
-        raise PatentError(f"{path.name}: {text.name} is missing; paste the patent's claims into it, word for word")
-    claims = parse_claims(text.read_text(encoding="utf-8"))
+    claims = parse_claims(str(data.get("text", {}).get("claims", "")))
     if not claims:
-        raise PatentError(f"{text.name}: no numbered claims (each starts on its own line: `1. A device ...`)")
+        raise PatentError(f"{path.name}: no numbered claims in [text] claims: paste them there word for word, each on its own line (`1. A device ...`)")
     entries = data.get("claim", [])
     for c in entries:
         n = c.get("number")
         if n not in claims:
-            raise PatentError(f"{path.name}: [[claim]] number = {n} is not in {text.name}")
+            raise PatentError(f"{path.name}: [[claim]] number = {n} is not in [text] claims")
         for it in c.get("element", [c]):
             if it.get("match", UNCHECKED) not in ORDER:
                 raise PatentError(f"{path.name}: claim {n}: match = {it.get('match')!r} is not one of {', '.join(ORDER)}")
@@ -197,14 +194,14 @@ def clean_review(rep: Report, rows: object, where: str) -> dict[str, dict]:
 def review_text(rep: Report, review: dict[str, dict]) -> str:
     q = functools.partial(json.dumps, ensure_ascii=False)  # a JSON string is a valid TOML basic string
     lines = [f"# Judgements in {rep.number} changed by a person; they win over the report's own.",
-             f"# Written by the report page (`./vibecad patents --edit {rep.number}`); fine to edit by hand, then run `./vibecad patents`."]
+             f"# Written by the report page (`./vibecad patents --view {rep.number}`); fine to edit by hand, then run `./vibecad patents`."]
     for r in review.values():
         lines += ["", "[[judgement]]", *(f"{k} = {q(r[k])}" for k in ("id", "match", "was", "note", "date") if r[k])]
     return "\n".join(lines) + "\n"
 
 
 def save_review(rep: Report, rows: object) -> None:
-    """Store a person's judgements and remake the page. A judgement equal to the report's own is not a change."""
+    """Store a person's judgements. A judgement equal to the report's own is not a change."""
     today = datetime.date.today().isoformat()
     review = {}
     for ident, r in clean_review(rep, rows, "review").items():
@@ -387,10 +384,6 @@ def lint(root: Path) -> list[Finding]:
             continue
         reports.append(rep)
         out += lint_report(root, rep)
-        page = f.with_suffix(".html")
-        m = EMBED.search(page.read_text(encoding="utf-8")) if page.is_file() else None
-        if not m or m[1] != _embedded(page_data(root, rep)):  # only the data: a newer template's page layout is not an error
-            out.append(Finding(NAME, f"{page.name} is out of date: run `./vibecad patents`", file=f"{FOLDER}/{page.name}"))
     index = root / FOLDER / "README.md"
     if not out and reports and (not index.is_file() or index.read_text(encoding="utf-8") != index_text(root, reports)):
         out.append(Finding(NAME, "the index is out of date: run `./vibecad patents`", file=f"{FOLDER}/README.md"))
@@ -441,7 +434,7 @@ def index_text(root: Path, reports: list[Report]) -> str:
         result = RESULT_TEXT[n] + (f" (claim {', '.join(which)})" if n in (MET, UNCLEAR) else "")
         title = str(p.get("title", "")).replace("|", "\\|")
         design = f"`{d.get('commit', '?')}`" + (f" ({d['version']})" if d.get("version") else "") + f", {d.get('date', '')}"
-        return (f"| [{r.number}]({r.number}.html) | {title} | {p.get('status', 'unknown')}, checked {p.get('status_checked', '?')} | {result} | {design} "
+        return (f"| [{r.number}]({r.number}.toml) | {title} | {p.get('status', 'unknown')}, checked {p.get('status_checked', '?')} | {result} | {design} "
                 f"| {len(r.review) or ''} |")
 
     reports = sorted(reports, key=lambda r: (ORDER.index(r.result()), r.number))
@@ -449,27 +442,37 @@ def index_text(root: Path, reports: list[Report]) -> str:
     return "\n".join([
         "# Patent reports", "", "<!-- Generated by `./vibecad patents` from the reports in this folder. Do not edit. -->", "",
         "An engineering screen, not legal advice: \"no match as read\" does not mean a design is clear to make or sell. Each report names the",
-        "design version it was made against. The pages open in a browser (GitHub shows their source instead); `./vibecad patents --edit` opens",
-        "them with saving, to change a judgement.", "", *log,
+        "design version it was made against. `./vibecad patents --view` opens them as claim trees, where any judgement can be changed.", "", *log,
         "| Patent | Title | Status | Result | Design checked | Changed by hand |", "| --- | --- | --- | --- | --- | --- |", *(row(r) for r in reports), ""])
 
 
-def write(root: Path) -> list[Path]:
-    """Every page and the index. Raises PatentError for a report that cannot be read."""
+def write_index(root: Path) -> Path | None:
+    """The index, if there are reports. Raises PatentError for a report that cannot be read."""
     reports = [load(f) for f in report_files(root)]
-    out = []
-    for r in reports:
-        page = r.path.with_suffix(".html")
-        page.write_text(page_html(root, r), encoding="utf-8")
-        out.append(page)
-    if reports:
-        index = root / FOLDER / "README.md"
-        index.write_text(index_text(root, reports), encoding="utf-8")
-        out.append(index)
+    if not reports:
+        return None
+    index = root / FOLDER / "README.md"
+    index.write_text(index_text(root, reports), encoding="utf-8")
+    return index
+
+
+def export(root: Path, number: str) -> Path:
+    """One report as a single file that opens anywhere, to send to someone: build/patents/<number>.html (not committed)."""
+    out = root / "build" / "patents" / f"{number}.html"
+    page = page_html(root, load(find(root, number)))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(page, encoding="utf-8")
     return out
 
 
-SKELETON = '''# Patent report: see the patent-review skill. The claims go in {number}.claims.txt, word for word.
+def find(root: Path, number: str) -> Path:
+    f = root / FOLDER / f"{number}.toml"
+    if f not in report_files(root):
+        raise PatentError(f"no report {FOLDER}/{number}.toml")
+    return f
+
+
+SKELETON = """# Patent report: see the patent-review skill. The claims go in [text] at the end, word for word.
 
 [patent]
 title = ""
@@ -486,11 +489,18 @@ status_checked = ""         # YYYY-MM-DD
 [notes]
 # older_work = ""           # what it is worth as prior art
 # not_read = ""             # what was not read: description, drawings, examination history, family
+
+# [[claim]], [[claim.element]] and [[change]] tables go here
+
+[text]
+claims = '''
+
 '''
+"""
 
 
-def new(root: Path, number: str) -> list[Path]:
-    """An empty report and claims file, stamped with the current design version."""
+def new(root: Path, number: str) -> Path:
+    """An empty report, stamped with the current design version."""
     if not NUMBER_RE.match(number):
         raise PatentError(f"{number!r} is not a patent number such as US6265984B1")
     f = root / FOLDER / f"{number}.toml"
@@ -500,15 +510,12 @@ def new(root: Path, number: str) -> list[Path]:
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(SKELETON.format(number=number), encoding="utf-8")
     stamp(root, f)
-    text = f.with_name(f"{number}.claims.txt")
-    if not text.exists():
-        text.write_text("", encoding="utf-8")
-    return [f, text]
+    return f
 
 
-# --- the editor --------------------------------------------------------------------------------------------------------
+# --- the viewer --------------------------------------------------------------------------------------------------------
 
-class _Editor(http.server.BaseHTTPRequestHandler):
+class _Viewer(http.server.BaseHTTPRequestHandler):
     def __init__(self, *a, root: Path, token: str, **k):
         self.root, self.token = root, token
         super().__init__(*a, **k)
@@ -548,7 +555,7 @@ class _Editor(http.server.BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         # The token is in the page this server sent, and the custom header makes other sites' requests fail: only that page can save.
         if not self._local() or not secrets.compare_digest(self.headers.get("X-Vibecad", "").encode(), self.token.encode()):
-            return self._send(403, "open the page from ./vibecad patents --edit")
+            return self._send(403, "open the page from ./vibecad patents --view")
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 2_000_000:
@@ -557,23 +564,24 @@ class _Editor(http.server.BaseHTTPRequestHandler):
             if rep is None:
                 return self._send(404, "no such report")
             save_review(rep, json.loads(self.rfile.read(size)))
-            write(self.root)
+            write_index(self.root)
         except (PatentError, ValueError) as ex:
             return self._send(400, str(ex))
         return self._send(200, json.dumps(list(rep.review.values())), "application/json")
 
 
-def editor(root: Path, port: int) -> http.server.ThreadingHTTPServer:
-    return http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(_Editor, root=root, token=secrets.token_urlsafe(16)))
+def viewer(root: Path, port: int) -> http.server.ThreadingHTTPServer:
+    return http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(_Viewer, root=root, token=secrets.token_urlsafe(16)))
 
 
-def edit(root: Path, number: str | None, port: int) -> int:
-    """Serve the reports on this machine with saving: a changed judgement goes to <number>.review.toml and the pages are remade."""
-    if not report_files(root):
-        print(f"patents: no reports in {FOLDER}/", file=sys.stderr)
-        return 2
+def view(root: Path, number: str | None, port: int) -> int:
+    """Show the reports on this machine, read from the files at each load. A changed judgement is saved to <number>.review.toml."""
+    if number:
+        find(root, number)
+    elif not report_files(root):
+        raise PatentError(f"no reports in {FOLDER}/: the patent-review skill makes them")
     try:
-        srv = editor(root, port)
+        srv = viewer(root, port)
     except OSError as ex:
         print(f"patents: cannot serve on port {port} ({ex.strerror}); choose another with --port", file=sys.stderr)
         return 2
@@ -589,18 +597,19 @@ def run(root: Path, a) -> tuple[int | None, list[Finding]]:
     """`./vibecad patents`: (exit code, None to go by the findings; findings)."""
     try:
         if a.new:
-            print("wrote " + ", ".join(str(p.relative_to(root)) for p in new(root, a.new)))
+            print(f"wrote {new(root, a.new).relative_to(root)}")
             return 0, []
         if a.stamp:
-            f = root / FOLDER / f"{a.stamp}.toml"
-            if f not in report_files(root):
-                raise PatentError(f"no report {FOLDER}/{a.stamp}.toml")
+            f = find(root, a.stamp)
             v = stamp(root, f)
             print(f"{f.name}: design {v['commit']}" + (" with uncommitted changes" if v.get("uncommitted") else ""))
-        for p in write(root):
-            print(f"wrote {p.relative_to(root)}")
-        if a.edit is not None:
-            return edit(root, a.edit or None, a.port), []
+        if a.export:
+            print(f"wrote {export(root, a.export).relative_to(root)}")
+            return 0, []
+        if a.view is not None:
+            return view(root, a.view or None, a.port), []
+        index = write_index(root)
+        print(f"wrote {index.relative_to(root)}" if index else f"patents: no reports in {FOLDER}/")
     except PatentError as ex:
         return None, [Finding(NAME, str(ex))]
     return None, lint(root)

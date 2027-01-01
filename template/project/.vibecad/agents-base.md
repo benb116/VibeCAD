@@ -27,7 +27,7 @@ A mechatronic project (board, printed/machined parts, firmware) in one repo, bui
 | the schematic or board | `./vibecad electrical`, then `./vibecad check` (ERC/DRC, `kicad-params`) |
 | firmware or `[pins]` | `./vibecad firmware` |
 | docs, requirements or decisions | `./vibecad docs`, `./vibecad decisions`, `./vibecad requirements` |
-| a patent report | `./vibecad patents` (pages and index in `docs/patents/`; `--new <number>`, `--stamp <number>`, `--edit` to change judgements by hand) |
+| a patent report | `./vibecad patents` (index and lint of `docs/patents/`; `--new <number>`, `--stamp <number>`, `--view` to read them and change judgements, `--export <number>`) |
 | everything, as CI runs it | `./vibecad ci [--base origin/main]` (or `./vibecad all`) |
 | a PR's visual diff and 3D viewer | `./vibecad diff --base origin/main` (writes `build/site/`) |
 | what is unreleased, what blocks a tag | `./vibecad status`; release with `./vibecad release check <tag>` |

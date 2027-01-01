@@ -1,4 +1,4 @@
-# docs/patents/<number>.toml, next to <number>.claims.txt (the claims, word for word). Invented example.
+# docs/patents/<number>.toml. Invented example.
 
 [patent]
 title = "Spinning top with a steady display"
@@ -26,7 +26,7 @@ name = "Top with a steady image"
 
 [[claim.element]]
 id = "1a"
-claim = "a plurality of light sources carried by the body"
+claim = "A spinning top comprising a plurality of light sources carried by the body"
 short = "several lights"               # used in the summary: "The design lacks ..."
 design = "Four LEDs, one per face"
 match = "met"                          # met | unclear | not met
@@ -53,4 +53,10 @@ evidence = ["D3"]
 kind = "avoid"                         # avoid | closer
 change = "Let the lit side drift instead of holding it steady"
 effect = "Changes R3."
-sets = {"1b" = "not met"}              # the judgements it would change; the page works out the result
+sets = {"1b" = "not met"}              # the judgements it would change; the viewer works out the result
+
+[text]                                 # the claims, word for word, each on its own line; last, because it is long
+claims = '''
+1. A spinning top comprising a plurality of light sources carried by the body, such that a displayed image appears stationary.
+2. The top of claim 1, wherein the sensor is a magnetometer.
+'''

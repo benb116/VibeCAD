@@ -66,7 +66,10 @@ match = "not met"
 kind = "closer"
 change = "Add a sensor"
 sets = {"1b" = "met"}
-"""
+
+[text]
+claims = '''
+""" + CLAIMS + "'''\n"
 
 
 @pytest.fixture
@@ -79,9 +82,8 @@ def project(tmp_path):
     f = dst / "docs" / "patents" / "US1234567B2.toml"
     f.parent.mkdir()
     f.write_text(REPORT)
-    f.with_name("US1234567B2.claims.txt").write_text(CLAIMS)
     patents.stamp(dst, f)
-    patents.write(dst)
+    patents.write_index(dst)
     return dst
 
 
@@ -109,7 +111,7 @@ def test_a_changed_judgement_flows_downstream(project):
     rep = report(project)
     assert (rep.whole(1), rep.whole(2), rep.whole(3), rep.whole(4)) == ("met", "unclear", "not checked", "not met")
     assert rep.result() == "met" and rep.review["1b"]["note"] == 'why "so" \\ now' and rep.review["1b"]["was"] == "not met"
-    patents.write(project)
+    patents.write_index(project)
     assert "**Matches as read** (claim 1)" in (project / "docs/patents/README.md").read_text()
     assert any("claim 3 is not checked" in m for m in messages(project))   # it was ruled out before
     patents.save_review(rep, [{"id": "1b", "match": "not met"}])   # back to the report's own: nothing left to keep
@@ -117,12 +119,11 @@ def test_a_changed_judgement_flows_downstream(project):
 
 
 def test_a_claim_that_depends_on_several_takes_the_best_parent(project):
-    f = project / "docs/patents/US1234567B2.claims.txt"
-    f.write_text(CLAIMS.replace("The top of claim 1, further comprising a whistle", "The top of claim 1 or 4, further comprising a whistle"))
+    f = project / "docs/patents/US1234567B2.toml"
+    f.write_text(f.read_text().replace("The top of claim 1, further comprising a whistle", "The top of claim 1 or 4, further comprising a whistle"))
     with pytest.raises(patents.PatentError, match="claim 5 names more than one"):
         report(project)
-    t = f.with_name("US1234567B2.toml")
-    t.write_text(t.read_text() + '\n[[claim]]\nnumber = 5\ndepends_on = [1, 4]\nadds = "A whistle"\ndesign = "One"\nmatch = "met"\n')
+    f.write_text(f.read_text() + '\n[[claim]]\nnumber = 5\ndepends_on = [1, 4]\nadds = "A whistle"\ndesign = "One"\nmatch = "met"\n')
     rep = report(project)
     rep.review = {"4a": {"id": "4a", "match": "met", "was": "not met"}}
     assert rep.whole(1) == "not met" and rep.whole(5) == "met"
@@ -151,7 +152,7 @@ def test_check_warns_when_the_report_moved_under_a_hand_made_judgement(project):
     patents.save_review(report(project), [{"id": "1b", "match": "met"}])
     f = project / "docs/patents/US1234567B2.toml"
     f.write_text(f.read_text().replace('design = "None"\nmatch = "not met"', 'design = "None"\nmatch = "unclear"\nquestion = "q"'))
-    patents.write(project)
+    patents.write_index(project)
     assert any('1b: changed by hand from "not met", but the report now says "unclear"' in m for m in messages(project))
 
 
@@ -171,10 +172,9 @@ def test_stamp_keeps_the_rest_of_the_report_and_marks_uncommitted_work(project):
 def test_the_page_data_cannot_close_its_script(project):
     f = project / "docs/patents/US1234567B2.toml"
     f.write_text(f.read_text().replace("A <b>top</b>", "</script><script>alert(1)</script>"))
-    patents.write(project)
-    page = f.with_suffix(".html").read_text()
+    page = patents.export(project, "US1234567B2").read_text()
     assert "<script>alert(1)" not in page and "@@" not in page
-    assert json.loads(patents.EMBED.search(page)[1])["patent"]["title"].startswith("</script>")
+    assert json.loads(page.split('id="data">')[1].split("</script>")[0])["patent"]["title"].startswith("</script>")
 
 
 def test_cli_starts_a_report_and_lists_the_check(project):
@@ -189,16 +189,26 @@ def test_cli_starts_a_report_and_lists_the_check(project):
     assert sh("patents").returncode == 0 and sh("check", "patents").returncode == 0
 
 
-def test_the_sample_report_in_the_skill_is_valid():
-    d = tomllib.loads((TOOLS / "skills/patent-review/references/report.toml").read_text())
-    assert d["patent"]["status"] in patents.STATUSES
-    items = [e for c in d["claim"] for e in c.get("element", [c])]
-    assert {i["match"] for i in items} <= set(patents.JUDGEMENTS)
+def test_the_sample_report_in_the_skill_is_valid(project):
+    f = project / "docs/patents/US0000000B2.toml"
+    f.write_text((TOOLS / "skills/patent-review/references/report.toml").read_text())
+    found = [x.message for x in patents.lint_report(project, patents.load(f))]
+    assert all("evidence" in m for m in found), found   # it cites an invented project
+
+
+def test_a_new_project_has_no_patents_folder_until_the_first_report(tmp_path):
+    dst = render(tmp_path / "p", ANSWER_SETS["no-firmware"])
+    git_init(dst)
+    for cmd in (["patents"], ["check", "patents"], ["patents", "--view"]):
+        subprocess.run([sys.executable, "./vibecad", *cmd], cwd=dst, capture_output=True, timeout=60)
+        assert not (dst / "docs/patents").exists(), cmd
+    f = patents.new(dst, "US1234567B2")
+    assert [p.name for p in f.parent.iterdir()] == ["US1234567B2.toml"]   # one file per patent
 
 
 @pytest.fixture
-def editor(project):
-    srv = patents.editor(project, 0)
+def viewer(project):
+    srv = patents.viewer(project, 0)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}"
     srv.shutdown()
@@ -213,27 +223,28 @@ def post(url, body, **headers):
         return ex.code
 
 
-def test_the_editor_saves_only_for_its_own_page(project, editor):
-    page = urllib.request.build_opener(urllib.request.ProxyHandler({})).open(editor + "/US1234567B2.html").read().decode()
+def test_the_viewer_saves_only_for_its_own_page(project, viewer):
+    page = urllib.request.build_opener(urllib.request.ProxyHandler({})).open(viewer + "/US1234567B2.html").read().decode()
     token = page.split("TOKEN = '")[1].split("'")[0]
-    url, rows = editor + "/US1234567B2.html", [{"id": "1b", "match": "met"}]
+    url, rows = viewer + "/US1234567B2.html", [{"id": "1b", "match": "met"}]
     assert post(url, rows) == 403 and post(url, rows, **{"X-Vibecad": "guess"}) == 403
     assert post(url, rows, **{"X-Vibecad": token, "Host": "evil.example"}) == 403
     assert post(url, [{"id": "1b", "match": "maybe"}], **{"X-Vibecad": token}) == 400
     assert not (project / "docs/patents/US1234567B2.review.toml").exists()
     assert post(url, rows, **{"X-Vibecad": token}) == 200
     assert report(project).result() == "met"
-    assert token not in (project / "docs/patents/US1234567B2.html").read_text()   # the saved page cannot be used to save
+    assert token not in patents.export(project, "US1234567B2").read_text()   # an exported page cannot save
+    assert sorted(p.name for p in (project / "docs/patents").iterdir()) == ["README.md", "US1234567B2.review.toml", "US1234567B2.toml"]
 
 
-def test_page_and_tool_agree_and_changes_are_saved(project, editor):
+def test_page_and_tool_agree_and_changes_are_saved(project, viewer):
     pw = pytest.importorskip("playwright.sync_api")
     with pw.sync_playwright() as p:
         b = launch_chromium(p)
         page = b.new_page()
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(editor + "/US1234567B2.html")
+        page.goto(viewer + "/US1234567B2.html")
 
         def shown():
             return [page.text_content(f"[data-{'own' if not ps else 'whole'}='{n}']").split(" ", 1)[1] for n, ps in report(project).parents.items()]
@@ -250,8 +261,8 @@ def test_page_and_tool_agree_and_changes_are_saved(project, editor):
         assert shown() == [rep.whole(n) for n in rep.claims] and rep.review["1b"]["note"] == "because"
         page.reload()
         assert page.input_value("[id='j-1b']") == "met"
-        # opened as a plain file there is nothing to save to: changes are copied instead
-        page.goto((project / "docs/patents/US1234567B2.html").as_uri())
+        # exported as a plain file there is nothing to save to: changes are copied instead
+        page.goto(patents.export(project, "US1234567B2").as_uri())
         page.select_option("[id='j-4a']", "unclear")
         assert page.text_content("#keep") == "Copy changes"
         b.close()

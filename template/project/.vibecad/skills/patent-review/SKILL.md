@@ -26,7 +26,7 @@ Read `docs/requirements.md`, `docs/architecture.md`, the decisions and the sourc
 
 ## 3. Chart the claims
 
-`./vibecad patents --new US1234567B2` makes `docs/patents/US1234567B2.toml`, marked with the design's commit, and an empty `.claims.txt`. Put the claims in the text file **word for word from the source, never from memory**. The format is in [references/report.toml](references/report.toml).
+`./vibecad patents --new US1234567B2` makes `docs/patents/US1234567B2.toml` (and the folder, the first time), marked with the design's commit. Put the claims in its `[text]` table **word for word from the source, never from memory**. The format is in [references/report.toml](references/report.toml).
 
 1. **Independent claims first.** Split each into elements that quote the claim, skipping nothing: `./vibecad check patents` lists any language you left out. All elements must be present for a match, so a skipped one can turn a miss into a match.
 2. **Judge each element:** `met`, `unclear` or `not met`, with what the design has and the evidence (a requirement, a decision or a file). Extra features in the design do not avoid a claim that says "comprising".
@@ -48,7 +48,7 @@ Results are worked out, not written: a claim is as good as its worst element, an
 
 ## 5. Hand over
 
-Run `./vibecad patents`. It writes one page per patent and the index `docs/patents/README.md`. Tell the engineer the result, the one or two elements it turns on, and that `./vibecad patents --edit` opens the pages so they can change any judgement and have the results follow. Their changes are kept in `<number>.review.toml` and win over the report: never edit or delete that file unless asked, and never change your own judgement just to agree with it.
+Run `./vibecad patents`, which writes the index `docs/patents/README.md`. Tell the engineer the result, the one or two elements it turns on, and that `./vibecad patents --view` shows each report as a claim tree, where they can change any judgement and have the results follow. `--export <number>` writes one report as a single page, for example for an attorney. Their changes are kept in `<number>.review.toml` and win over the report: never edit or delete that file unless asked, and never change your own judgement just to agree with it.
 
 When the design changes, `./vibecad check patents` names the evidence that changed and the elements to re-check. Re-check those, then `./vibecad patents --stamp <number>`.
 
