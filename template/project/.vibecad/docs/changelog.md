@@ -4,6 +4,11 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+## v0.5.3
+
+- **McMaster-Carr lookups and pack sizes.** `part-selection` now says how an agent can look up McMaster parts, to confirm each on its `/product/<number>/` page, and to ask the engineer for prices early. `hardware.toml` takes an optional `pack_qty` (pieces per pack): the distributor order list then gives whole packs, rounded up, while `qty` and `price_usd` stay per piece. **Action needed:** none; `copier update` brings it. Add `pack_qty` to any line already in `hardware.toml` that is sold in packs. (Issue #59.)\n
+- **Patent reports: the `patent-review` skill and `./vibecad patents`.** The skill searches for patents near the design and charts claims against it. Each report is one file in `docs/patents/` (made with the first report) that names the design version it checked. `./vibecad patents --view` shows the claims as a tree: change a judgement and the claims below it, the result and the index follow. `./vibecad check patents` fails on claim language no element covers and warns when cited evidence has changed since. A screen, not legal advice. **Action needed:** none; `copier update` brings it.
+
 ## v0.5.2
 
 - New skill `verify-requirements`: splits each requirement into claims, cites the tests and checks that already cover them, writes the missing ones and shows that each can fail. **Action needed:** none; `copier update` brings it.
