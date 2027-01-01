@@ -192,11 +192,12 @@ def test_hardware_toml_feeds_distributor_bom_without_a_board(proj):
     d.mkdir(parents=True, exist_ok=True)
     (d / "hardware.toml").write_text(
         '[[part]]\ndistributor = "McMaster"\npart_number = "91290A115"\nqty = 4\ndescription = "M3 x 8 screw"\n'
+        '[[part]]\ndistributor = "mcmaster"\npart_number = "PACKED"\nqty = 101\npack_qty = 100\n'
         '[[part]]\ndistributor = "amazon"\npart_number = "B0TEST"\nqty = 1\ndescription = "USB cable"\n')
     r = fab(proj, "--for", "mcmaster-bom")
     assert r.returncode == 0, r.stderr + r.stdout
     rows = list(csv.DictReader((proj / "build/fab/mcmaster-bom/bom.csv").open()))
-    assert [(x["McMaster-Carr Part Number"], x["Quantity"]) for x in rows] == [("91290A115", "4")]
+    assert [(x["McMaster-Carr Part Number"], x["Quantity"]) for x in rows] == [("91290A115", "4"), ("PACKED", "2")]
     r = fab(proj, "--for", "digikey-bom")
     assert "skipped" in r.stdout
 

@@ -124,7 +124,7 @@ def _hardware_rows(root: Path, s: P.Bom, profile: str) -> list[dict]:
         row = {}
         for c in s.columns:
             if c.field == "${QUANTITY}":
-                row[c.header] = str(p["qty"])
+                row[c.header] = str(hardware.order_qty(p))
             elif c is part_col:
                 row[c.header] = str(p["part_number"])
             elif c.field == "MPN":
