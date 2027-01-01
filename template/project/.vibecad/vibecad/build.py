@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .agents import files as agents
 from .electrical import boardsync, build as electrical, kicad_reports
-from .records import bot, decisions, outputs
+from .records import bot, decisions, outputs, patents
 from .checks import budget, fit, machinability, projectchecks, requirements, results, solderability, templatecheck
 from .fab import capabilities, packages as fab, orders, quote, tracking
 from . import changes, config, env, mechanical
@@ -231,6 +231,11 @@ def build_parser() -> argparse.ArgumentParser:
     m.add_argument("--no-check", action="store_true")
     sub.add_parser("firmware", help="build and test the firmware with the toolchain chosen in project.toml")
     sub.add_parser("decisions", help="rewrite docs/decisions/README.md (the index) and lint the decision records")
+    pt = sub.add_parser("patents", help="rewrite the patent report pages and index in docs/patents/ from their .toml, .claims.txt and .review.toml files, and lint them")
+    pt.add_argument("--new", metavar="NUMBER", help="start a report for this patent (such as US6265984B1), marked with the current design version")
+    pt.add_argument("--stamp", metavar="NUMBER", help="mark this report as made against the current design version (after re-checking it)")
+    pt.add_argument("--edit", nargs="?", const="", metavar="NUMBER", help="open the pages on this machine with saving, to change judgements by hand")
+    pt.add_argument("--port", type=int, default=8010)
     st = sub.add_parser("status", help="change and release status: what is unreleased on each line, and whether the next release would pass")
     st.add_argument("--brief", action="store_true", help="short form, for the session-start hook")
     st.add_argument("--json", action="store_true")
@@ -352,6 +357,10 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "decisions":
             print(f"wrote {decisions.write_index(root).relative_to(root)}")
             findings = decisions.lint(root)
+        elif a.cmd == "patents":
+            code, findings = patents.run(root, a)
+            if code is not None:
+                return code
         elif a.cmd == "docs":
             if a.merge:
                 print("docs: manifest entries from the jobs: " + ", ".join(outputs.merge_manifests(root, a.merge)))

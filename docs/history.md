@@ -132,6 +132,7 @@ Research, not purchasing ([vision.md](vision.md#supplier-and-fab-integrations-mc
 | Schematic and layout: edit KiCad files, run ERC/DRC, explain findings | Now |
 | Part selection (web, later MCP) | Now |
 | Trade study | Built (`trade-study`, with `docs/studies/TEMPLATE.md`) |
+| Patent review: search, claim charts, ways around a claim | Built (`patent-review` and `./vibecad patents`) |
 | Design review: walk a PR against requirements and decisions | Built (`design-review`) |
 | Release: checklist, tag, verify the package, order notes | Built (`release`) |
 | Status | Built (`status`); `pr-walkthrough` too |

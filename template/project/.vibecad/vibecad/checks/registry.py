@@ -237,6 +237,12 @@ def _decisions(root: Path, assemblies: dict | None) -> list[Finding]:
     return decisions.lint(root)
 
 
+def _patents(root: Path, assemblies: dict | None) -> list[Finding]:
+    from ..records import patents
+
+    return patents.lint(root)
+
+
 def _requirements(root: Path, assemblies: dict | None) -> list[Finding]:
     from . import requirements
 
@@ -295,6 +301,8 @@ CHECKS: tuple[Check, ...] = (
     Check("kicad-params", "the KiCad board matches src/system.toml (outline, thickness, mounting holes)", _kicad_params_state, _kicad_params),
     Check("pins", "the firmware pin map matches [pins] in src/system.toml", _pins_state, _pins),
     Check("decisions", "decision records in docs/decisions/: header, status, history, superseded links", _exists("docs/decisions/0*.md"), _decisions),
+    Check("patents", "patent reports in docs/patents/: claims fully covered, evidence exists and is unchanged, pages up to date",
+          _exists("docs/patents/*.toml"), _patents),
     Check("stale-outputs", "committed documentation outputs are rebuilt from their current inputs (fix: ./vibecad docs)",
           _exists(".github/outputs.toml"), _stale_outputs),
     Check("bom", "every part has a manufacturer part number ([sourcing] require_mpn)", _bom_state, _bom),

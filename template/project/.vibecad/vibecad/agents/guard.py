@@ -25,6 +25,7 @@ PROTECTED: list[tuple[str, str]] = [
                    "(src/, docs/, project.toml), or send the fix to the template (skill `template-feedback`)."),
     ("src/*/generated/*", "`src/<discipline>/generated/` is generated and rebuilt by CI's bot. Edit the source it comes from "
                           "(`src/mechanical/parts/*.py`, the KiCad files, `docs/`) and run `./vibecad <electrical|mechanical|docs>`."),
+    ("docs/patents/*.html", "The pages in `docs/patents/` are generated. Edit the report (`docs/patents/<number>.toml`) and run `./vibecad patents`."),
     ("CLAUDE.md", "`CLAUDE.md` is generated. Edit `AGENTS.md` and run `./vibecad agents`."),
     (".mcp.json", "`.mcp.json` is generated from `[sourcing] mcp` in `project.toml`. Edit that and run `./vibecad agents`."),
 ]

@@ -1,0 +1,56 @@
+# docs/patents/<number>.toml, next to <number>.claims.txt (the claims, word for word). Invented example.
+
+[patent]
+title = "Spinning top with a steady display"
+url = "https://patents.google.com/patent/US0000000B2"
+status = "in force"                    # in force | expired | pending | abandoned | unknown
+status_source = "USPTO Patent Center"  # or "Google Patents (an estimate, not confirmed with USPTO)"
+status_checked = "2027-01-01"
+expires = "2037-05-02 (estimate)"      # optional
+
+[design]                               # written by `./vibecad patents --stamp <number>`
+commit = "8bcd67a012"
+version = "v1.0.0-proto.2-5-g8bcd67a012"
+date = "2027-01-01"
+configuration = "Firmware with the magnetometer on"   # optional: the variant that was checked
+
+[notes]                                # all optional
+not_read = "The examination history."
+older_work = "What it is worth as prior art."
+
+# An independent claim: its elements quote the claim and together cover all of it. `**` marks the words that decide it,
+# ` ... ` skips words that another element quotes.
+[[claim]]
+number = 1
+name = "Top with a steady image"
+
+[[claim.element]]
+id = "1a"
+claim = "a plurality of light sources carried by the body"
+short = "several lights"               # used in the summary: "The design lacks ..."
+design = "Four LEDs, one per face"
+match = "met"                          # met | unclear | not met
+evidence = ["D9", "src/firmware/src/main.c"]   # R<n>, D<n> or a path
+
+[[claim.element]]
+id = "1b"
+claim = "such that a **displayed image** appears stationary"
+short = "a displayed image"
+design = "One backlit letter stays steady in the room"
+match = "unclear"
+question = "Is one backlit letter a displayed image? See how the description uses the term."
+evidence = ["R3"]
+
+# A dependent claim: only what it adds. Its parent comes from the claim text (`depends_on = [1, 2]` if it names several).
+[[claim]]
+number = 2
+adds = "The sensor is a magnetometer"
+design = "LSM303AGR magnetometer"
+match = "met"
+evidence = ["D3"]
+
+[[change]]
+kind = "avoid"                         # avoid | closer
+change = "Let the lit side drift instead of holding it steady"
+effect = "Changes R3."
+sets = {"1b" = "not met"}              # the judgements it would change; the page works out the result

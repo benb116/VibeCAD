@@ -94,6 +94,7 @@ my-widget/
     requirements.md         R1..Rn, each with the checks that verify it
     decisions/              one file per decision (id, status, supersedes, requirements), plus a generated README index
     studies/                trade studies in full (options, criteria, scores); decisions link to them
+    patents/                patent reports, once there is one: claims, judgements, a person's changes, a page per patent and an index
     vendors/                guides for the chosen board house, print service, distributors
     bench/                  physical test results as reference: YYYY-MM-DD-topic.md + photos/data
     next-steps.md           open questions and to-do

@@ -27,6 +27,7 @@ A mechatronic project (board, printed/machined parts, firmware) in one repo, bui
 | the schematic or board | `./vibecad electrical`, then `./vibecad check` (ERC/DRC, `kicad-params`) |
 | firmware or `[pins]` | `./vibecad firmware` |
 | docs, requirements or decisions | `./vibecad docs`, `./vibecad decisions`, `./vibecad requirements` |
+| a patent report | `./vibecad patents` (pages and index in `docs/patents/`; `--new <number>`, `--stamp <number>`, `--edit` to change judgements by hand) |
 | everything, as CI runs it | `./vibecad ci [--base origin/main]` (or `./vibecad all`) |
 | a PR's visual diff and 3D viewer | `./vibecad diff --base origin/main` (writes `build/site/`) |
 | what is unreleased, what blocks a tag | `./vibecad status`; release with `./vibecad release check <tag>` |
@@ -42,4 +43,4 @@ Packages beyond the tooling's go in `src/requirements.txt`; `./vibecad setup` (o
 
 ### Skills (in `.vibecad/skills/`, copied for each chosen agent)
 
-`concept-brainstorm`, `new-project`, `mechanical-design`, `dfm-print`, `dfm-machining`, `fits-and-tolerances`, `fasteners-and-joints`, `schematic-layout`, `pcb-layout-rules`, `power-design`, `firmware`, `part-selection`, `trade-study`, `decision-record`, `bench-results`, `verify-requirements`, `design-review`, `pr-walkthrough`, `fab-handoff`, `status`, `release`, `template-update`, `template-feedback`. Each says which neighbouring skill to use instead. Template docs (updating, changelog, other agents) are in `.vibecad/docs/`; the rest of `docs/` is about this project.
+`concept-brainstorm`, `new-project`, `mechanical-design`, `dfm-print`, `dfm-machining`, `fits-and-tolerances`, `fasteners-and-joints`, `schematic-layout`, `pcb-layout-rules`, `power-design`, `firmware`, `part-selection`, `trade-study`, `patent-review`, `decision-record`, `bench-results`, `verify-requirements`, `design-review`, `pr-walkthrough`, `fab-handoff`, `status`, `release`, `template-update`, `template-feedback`. Each says which neighbouring skill to use instead. Template docs (updating, changelog, other agents) are in `.vibecad/docs/`; the rest of `docs/` is about this project.
