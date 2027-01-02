@@ -4,6 +4,11 @@ What changed in the VibeCAD template, newest first. A project reads the entries 
 
 ## Unreleased
 
+## v0.5.4
+
+- The 3D viewer draws only when something changes instead of on every screen refresh, so a viewer left open (as with `./vibecad watch`) no longer drains the battery. **Action needed:** none; `copier update` brings it.
+- The 3D viewer's arrow keys orbit the model in 15° steps, each the way a drag in that direction would. **Action needed:** none; `copier update` brings it.
+
 ## v0.5.3
 
 - **McMaster-Carr lookups and pack sizes.** `part-selection` now says how an agent can look up McMaster parts, to confirm each on its `/product/<number>/` page, and to ask the engineer for prices early. `hardware.toml` takes an optional `pack_qty` (pieces per pack): the distributor order list then gives whole packs, rounded up, while `qty` and `price_usd` stay per piece. **Action needed:** none; `copier update` brings it. Add `pack_qty` to any line already in `hardware.toml` that is sold in packs. (Issue #59.)\n

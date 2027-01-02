@@ -1,1 +1,0 @@
-- The 3D viewer's arrow keys orbit the model in 15° steps, each the way a drag in that direction would. **Action needed:** none; `copier update` brings it.

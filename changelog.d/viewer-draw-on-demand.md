@@ -1,1 +1,0 @@
-- The 3D viewer draws only when something changes instead of on every screen refresh, so a viewer left open (as with `./vibecad watch`) no longer drains the battery. **Action needed:** none; `copier update` brings it.
