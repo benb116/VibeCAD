@@ -202,15 +202,16 @@ def test_viewer_draws_only_when_something_changes(served):
     pw = pytest.importorskip("playwright.sync_api")
     with pw.sync_playwright() as p:
         b = launch_chromium(p)
-        page = b.new_page(viewport={"width": 1200, "height": 800})
+        page = b.new_page(viewport={"width": 800, "height": 500})
         page.goto(served + "#scene=assembly-widget&mode=head")
         page.wait_for_function("window.__viewer && window.__viewer.group.children.length === 1", timeout=20000)
         frames = "window.__viewer.frames"
 
         def settle():
-            """Wait until no frame is drawn for half a second; fails if the viewer never stops."""
-            n = page.evaluate(frames)
-            for _ in range(20):
+            """Wait until no frame is drawn for half a second; fails if the viewer never stops. The limit is in frames,
+            not seconds: a pan glides for about 130 frames, which takes many seconds with slow software rendering."""
+            n = start = page.evaluate(frames)
+            while n - start < 400:
                 page.wait_for_timeout(500)
                 n, last = page.evaluate(frames), n
                 if n == last:
@@ -244,7 +245,7 @@ def test_viewer_draws_only_when_something_changes(served):
         redraws(lambda: page.click("#edges"))
         redraws(lambda: page.click("#axis button[data-axis=x]"))
         redraws(lambda: page.click("button[data-mode=diff]"))    # loads another model
-        redraws(lambda: page.set_viewport_size({"width": 1000, "height": 700}))
+        redraws(lambda: page.set_viewport_size({"width": 700, "height": 450}))
         redraws(lambda: page.evaluate("window.__viewer.group.visible = false; window.__viewer.redraw()"))   # scripting
         b.close()
 
