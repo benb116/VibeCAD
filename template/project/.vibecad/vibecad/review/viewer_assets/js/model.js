@@ -1,6 +1,6 @@
 // Loading the model on show, and choosing the scene and version.
 import * as THREE from "three";
-import { $, MM, clip, group, caps, edges, xray, loader, state, nameOf, hash } from "./state.js";
+import { $, MM, clip, group, caps, edges, xray, loader, state, nameOf, hash, redraw } from "./state.js";
 import { fitView } from "./camera.js";
 import { buildEdges } from "./selection.js";
 import { drawParts } from "./parts.js";
@@ -25,7 +25,7 @@ function nodeColor(name, i) {
 }
 
 async function load() {
-  group.clear(); caps.clear(); edges.clear(); xray.clear(); clearMeasure();
+  group.clear(); caps.clear(); edges.clear(); xray.clear(); clearMeasure(); redraw();
   const { current: s, mode, manifest } = state, url = `models/${mode}/${s.name}.glb${manifest.watch || manifest.build ? `?b=${manifest.watch || manifest.build}` : ""}`;
   $("msg").textContent = "Loading…"; $("msg").hidden = false;
   let gltf;
@@ -52,7 +52,7 @@ async function load() {
   if (fitted !== group_) { fitView(); fitted = group_; }   // After / Before / Changes keep the view
   if (mode === "diff") { const groups = ["context", "added", "removed"]; drawParts(groups, (n) => nodeColor(n, groups.indexOf(n))); }
   else drawParts(s.tree || s.nodes, (n) => nodeColor(n, s.nodes.indexOf(n)));
-  buildCaps(); buildEdges(); updateClip(); drawFeatures(); applyFeature(); restoreView();
+  buildCaps(); buildEdges(); updateClip(); drawFeatures(); applyFeature(); restoreView(); redraw();
 }
 
 export function setMode(m) {

@@ -49,6 +49,17 @@ export const state = {
   measuring: false,
 };
 
+// Drawing on demand: the view is drawn on the next frame after redraw(), not all the time, so an idle viewer uses no
+// battery. Input events and camera moves ask for a frame themselves (main.js); code that changes the picture at any other
+// time (after an await, from a timer) must call redraw().
+let drawFrame = null, queued = false;
+export function setDraw(draw) { drawFrame = draw; redraw(); }
+export function redraw() {
+  if (queued || !drawFrame) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; drawFrame(); });
+}
+
 // The top-level node a mesh belongs to: the part's name in the sidebar.
 export function nameOf(o) { let n = o; while (n.parent && n.parent.type !== "Scene" && n.parent.name !== state.current.name) n = n.parent; return n.name || o.name; }
 

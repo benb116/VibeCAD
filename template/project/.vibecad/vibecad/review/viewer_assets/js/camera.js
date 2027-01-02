@@ -1,12 +1,12 @@
 // Camera: canvas size, perspective or parallel projection, fitting the view to the model.
 import * as THREE from "three";
-import { $, TAN, renderer, perspective, parallel, controls, state } from "./state.js";
+import { $, TAN, renderer, perspective, parallel, controls, state, redraw } from "./state.js";
 
 let aspect = 1;
 
 export function resize() {
   const m = $("c").parentElement; renderer.setSize(m.clientWidth, m.clientHeight, false);
-  aspect = m.clientWidth / m.clientHeight; updateFrustum();
+  aspect = m.clientWidth / m.clientHeight; updateFrustum(); redraw();   // resizing clears the canvas
 }
 function updateFrustum() {
   const { halfH } = state;

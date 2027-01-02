@@ -1,6 +1,6 @@
 // Named features: the geometry a name in the part's design-intent note stands for, drawn over the part.
 import * as THREE from "three";
-import { $, MM, HIGHLIGHT, clip, group, overlay, loader, state, hash } from "./state.js";
+import { $, MM, HIGHLIGHT, clip, group, overlay, loader, state, hash, redraw } from "./state.js";
 import { updateEdges } from "./selection.js";
 
 export function drawFeatures() {
@@ -39,5 +39,5 @@ export async function applyFeature() {
       clippingPlanes: state.axis ? [clip] : [] });
     o.renderOrder = 5;
   });
-  overlay.add(root);
+  overlay.add(root); redraw();
 }

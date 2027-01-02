@@ -1,6 +1,6 @@
 // Entry point: the sidebar and tab controls, then loading the site's manifest.
 import * as THREE from "three";
-import { $, renderer, scene, controls, group, overlay, caps, edges, xray, state, hash } from "./state.js";
+import { $, renderer, scene, controls, group, overlay, caps, edges, xray, state, hash, redraw, setDraw } from "./state.js";
 import { resize, setProjection, fitView } from "./camera.js";
 import { buildEdges } from "./selection.js";
 import { updateClip } from "./section.js";
@@ -12,7 +12,22 @@ import { updateScale } from "./actual.js";
 import "./rotate.js";
 
 addEventListener("resize", resize); resize();
-(function tick() { updateCube(); updateScale(); controls.update(); renderer.render(scene, state.camera); requestAnimationFrame(tick); })();
+// Draw only when something may have changed (see redraw in state.js). Any input asks for a frame, caught before its handler
+// runs; the frame is drawn after it. While the camera still moves (damping, a view cube turn) each frame asks for the next.
+let frames = 0;
+setDraw(() => {
+  updateScale();
+  if (state.tab !== "3d") return;             // the model is hidden
+  frames += 1;
+  if (updateCube()) redraw();
+  controls.update(); renderer.render(scene, state.camera);
+});
+controls.addEventListener("change", redraw);
+for (const type of ["pointerdown", "pointermove", "pointerup", "pointerout", "wheel", "click", "keydown", "input", "change"])
+  addEventListener(type, redraw, { capture: true, passive: true });
+for (const id of ["c", "cube"]) $(id).addEventListener("webglcontextrestored", redraw);
+// KiCanvas loads and zooms on its own, so on its tabs the scale readout is refreshed by a slow timer.
+setInterval(() => { if (state.tab !== "3d" && !document.hidden) updateScale(); }, 250);
 
 // View preferences, kept in the browser (storage can be unavailable, e.g. blocked by its settings).
 function remember(key, value) { try { localStorage.setItem(`vibecad-${key}`, value); } catch (e) {} }
@@ -84,4 +99,4 @@ state.mode = q.get("mode") || (manifest.scenes.some((s) => s.diff) ? "diff" : "h
 if (manifest.scenes.length) setScene(q.get("scene") || (manifest.scenes.find((s) => s.diff) || manifest.scenes[0]).name);
 else { $("msg").textContent = "No mechanical models yet" + (hasE ? ": see the Board and Schematic tabs." : "."); $("msg").hidden = false; }
 setTab(q.get("tab") || (manifest.scenes.length || !hasE ? "3d" : "board"));
-window.__viewer = { scene, get camera() { return state.camera; }, controls, group, edges, overlay, caps, xray };   // for tests and scripting
+window.__viewer = { scene, get camera() { return state.camera; }, controls, group, edges, overlay, caps, xray, redraw, get frames() { return frames; } };   // for tests and scripting; redraw() after changing the scene or camera
