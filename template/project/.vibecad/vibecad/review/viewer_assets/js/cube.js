@@ -2,7 +2,7 @@
 // one of 26 directions: the 6 faces (Front, Back, Left, Right, Top, Bottom), the 12 edges and the 8 corners (isometric).
 // It draws on its own small canvas with its own renderer; the model's scene and camera are untouched.
 import * as THREE from "three";
-import { $, controls, state } from "./state.js";
+import { $, controls, state, redraw } from "./state.js";
 
 const SIZE = 128, CUT = 0.62;                  // canvas size in px; a face's centre spans -CUT..CUT of the cube's half-width
 // Face names by outward normal in the CAD frame (Z up, front is the -Y side; the default view looks at front/right/top).
@@ -55,6 +55,7 @@ let anim = null;
 export function viewFrom(dir, ms = 350) {
   const cam = state.camera, d = dir.clone().normalize();
   anim = { from: cam.quaternion.clone(), to: viewQuaternion(d), dist: cam.position.distanceTo(controls.target), t0: performance.now(), ms };
+  redraw();
 }
 export const stopTurn = () => { anim = null; };
 const canvas = controls.domElement;
@@ -85,7 +86,12 @@ el.addEventListener("pointermove", (e) => highlight(pick(e)));
 el.addEventListener("pointerleave", () => highlight(null));
 el.addEventListener("click", (e) => { const m = pick(e); if (m) viewFrom(m.userData.dir); });
 
-// Called every frame: advance the turn, then show the cube from where the camera is.
+function orient() {
+  const { camera } = state;
+  cam.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(6);
+  cam.up.copy(camera.up); cam.lookAt(0, 0, 0);
+}
+// Called for each frame drawn: advance the turn, then show the cube from where the camera is. True while the turn runs.
 export function updateCube() {
   const camera = state.camera;
   if (anim) {
@@ -95,13 +101,13 @@ export function updateCube() {
     camera.position.set(0, 0, anim.dist).applyQuaternion(camera.quaternion).add(controls.target);
     if (k >= 1) anim = null;
   }
-  cam.position.copy(camera.position).sub(controls.target).normalize().multiplyScalar(6);
-  cam.up.copy(camera.up); cam.lookAt(0, 0, 0);
+  orient();
   renderer.render(scene, cam);
+  return !!anim;
 }
 // Where the middle of a face, edge or corner (given by its direction, e.g. 1,-1,0) is on the cube's canvas, in CSS px; for tests.
 function screenOf(dir) {
-  cam.updateMatrixWorld();
+  orient(); cam.updateMatrixWorld();         // the frame that shows the latest view may not be drawn yet
   const v = new THREE.Vector3(Math.sign(dir.x) * 0.8, Math.sign(dir.y) * 0.8, Math.sign(dir.z) * 0.8).project(cam);
   return [(v.x + 1) / 2 * SIZE, (1 - v.y) / 2 * SIZE];
 }

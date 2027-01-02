@@ -197,6 +197,58 @@ def served(proj):
     srv.shutdown()
 
 
+def test_viewer_draws_only_when_something_changes(served):
+    """An idle viewer must not draw (it drained the battery), and everything that changes the picture must."""
+    pw = pytest.importorskip("playwright.sync_api")
+    with pw.sync_playwright() as p:
+        b = launch_chromium(p)
+        page = b.new_page(viewport={"width": 1200, "height": 800})
+        page.goto(served + "#scene=assembly-widget&mode=head")
+        page.wait_for_function("window.__viewer && window.__viewer.group.children.length === 1", timeout=20000)
+        frames = "window.__viewer.frames"
+
+        def settle():
+            """Wait until no frame is drawn for half a second; fails if the viewer never stops."""
+            n = page.evaluate(frames)
+            for _ in range(20):
+                page.wait_for_timeout(500)
+                n, last = page.evaluate(frames), n
+                if n == last:
+                    return n
+            raise AssertionError("the idle viewer keeps drawing")
+
+        def redraws(act):
+            """`act` changes what the canvas shows, without any other event to bring the change on screen."""
+            n, old = settle(), page.locator("#c").screenshot()
+            act()
+            assert settle() > n
+            assert page.locator("#c").screenshot() != old
+
+        c = page.locator("#c").bounding_box()
+        cx, cy = c["x"] + c["width"] / 2, c["y"] + c["height"] / 2
+
+        def drag(button):
+            page.mouse.move(cx, cy)
+            page.mouse.down(button=button)
+            page.mouse.move(cx + 80, cy + 40, steps=4)
+            page.mouse.up(button=button)
+
+        assert settle() > 0
+        redraws(lambda: drag("left"))                           # rotate
+        redraws(lambda: drag("right"))                          # pan, with damping
+        redraws(lambda: page.mouse.wheel(0, -300))
+        redraws(lambda: page.keyboard.press("ArrowLeft"))
+        redraws(lambda: page.evaluate("window.__viewCube.viewFrom(window.__viewer.camera.up.clone().set(0, 0, 1))"))   # animated
+        assert page.evaluate("window.__viewer.camera.position.clone().sub(window.__viewer.controls.target).normalize().z") == pytest.approx(1, abs=1e-3)
+        redraws(lambda: page.click("#reset"))
+        redraws(lambda: page.click("#edges"))
+        redraws(lambda: page.click("#axis button[data-axis=x]"))
+        redraws(lambda: page.click("button[data-mode=diff]"))    # loads another model
+        redraws(lambda: page.set_viewport_size({"width": 1000, "height": 700}))
+        redraws(lambda: page.evaluate("window.__viewer.group.visible = false; window.__viewer.redraw()"))   # scripting
+        b.close()
+
+
 def test_viewer_in_a_browser(served):
     pw = pytest.importorskip("playwright.sync_api")
     with pw.sync_playwright() as p:
